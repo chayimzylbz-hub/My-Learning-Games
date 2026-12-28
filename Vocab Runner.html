@@ -318,7 +318,141 @@
         </div>
     </div>
 
-    <script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Cloud Sync Setup ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const syncStatusEl = document.getElementById('cloud-sync-status');
+        let db = null;
+        let auth = null;
+        let cloudUser = null;
+        let cloudReady = false;
+
+        function setSyncStatus(text) {
+            if (syncStatusEl) syncStatusEl.textContent = text;
+        }
+
+        function playerDocId(name) {
+            return encodeURIComponent(String(name || '').trim().toLowerCase());
+        }
+
+        async function initCloudSync() {
+            if (typeof __firebase_config === 'undefined') {
+                setSyncStatus('💻 Local mode (this device only)');
+                return;
+            }
+            try {
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                setSyncStatus('☁️ Connecting...');
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    cloudUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    cloudUser = cred.user;
+                }
+                if (!cloudUser) return;
+
+                cloudReady = true;
+                setSyncStatus('☁️ Synced across devices');
+
+                const playersCol = collection(db, 'artifacts', appId, 'public', 'data', 'players');
+                onSnapshot(playersCol, (snapshot) => {
+                    const synced = [];
+                    snapshot.forEach(d => {
+                        const data = d.data();
+                        if (data && data.name) {
+                            synced.push({
+                                name: String(data.name).trim(),
+                                highScore: Number(data.highScore) || 0,
+                                points: Number(data.points) || 0,
+                                keys: Number(data.keys) || 0,
+                                cards: Array.isArray(data.cards) ? data.cards.map((c, idx) => ({
+                                    id: c.id || ('c_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
+                                    he: String(c.he || '').trim(),
+                                    en: String(c.en || '').trim(),
+                                    img: String(c.img || '').trim()
+                                })).filter(c => c.he) : cloneDefaultDeck()
+                            });
+                        }
+                    });
+                    if (synced.length > 0) {
+                        players = synced;
+                        if (!players.some(p => p.name === currentPlayerName)) {
+                            currentPlayerName = players[0].name;
+                        }
+                        renderPlayerList();
+                        updateHUD();
+                        if (!manageModal.classList.contains('hidden')) {
+                            renderManagePlayers();
+                            populateStudentSelect();
+                            renderManageCards();
+                        }
+                    }
+                    setSyncStatus('☁️ Synced across devices');
+                }, (err) => {
+                    console.warn('Cloud players sync error:', err);
+                    setSyncStatus('⚠️ Sync paused (offline)');
+                });
+
+                const pinRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'teacher');
+                onSnapshot(pinRef, (snap) => {
+                    if (snap.exists() && snap.data().pin) {
+                        teacherPin = String(snap.data().pin);
+                    }
+                }, (err) => {
+                    console.warn('Cloud PIN sync error:', err);
+                });
+            } catch (err) {
+                console.warn('Cloud init error:', err);
+                setSyncStatus('⚠️ Cloud unavailable (local mode)');
+            }
+        }
+
+        async function savePlayerToCloud(playerObj) {
+            if (!cloudReady || !cloudUser || !db || !playerObj) return;
+            try {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'players', playerDocId(playerObj.name));
+                await setDoc(ref, {
+                    name: playerObj.name,
+                    highScore: Number(playerObj.highScore) || 0,
+                    points: Number(playerObj.points) || 0,
+                    keys: Number(playerObj.keys) || 0,
+                    cards: Array.isArray(playerObj.cards) ? playerObj.cards : []
+                });
+            } catch (err) {
+                console.warn('Cloud save error:', err);
+                setSyncStatus('⚠️ Save failed (check connection)');
+            }
+        }
+
+        async function deletePlayerFromCloud(name) {
+            if (!cloudReady || !cloudUser || !db) return;
+            try {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'players', playerDocId(name));
+                await deleteDoc(ref);
+            } catch (err) {
+                console.warn('Cloud delete error:', err);
+            }
+        }
+
+        async function savePinToCloud(newPin) {
+            if (!cloudReady || !cloudUser || !db) return;
+            try {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'teacher');
+                await setDoc(ref, { pin: String(newPin) });
+            } catch (err) {
+                console.warn('Cloud PIN save error:', err);
+            }
+        }
+
         // --- Default Starter Vocabulary ---
         const DEFAULT_VOCAB = [
             { he: 'אָב', en: 'Father', img: 'https://i.postimg.cc/59Lx19Yw/IMG-4738.jpg' },
@@ -496,6 +630,7 @@
                 localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
                 localStorage.setItem(STORAGE_CURRENT_KEY, currentPlayerName);
             } catch (e) { console.warn(e); }
+            players.forEach(p => savePlayerToCloud(p));
         }
 
         function getCurrentPlayer() {
@@ -1028,8 +1163,10 @@
                 });
                 row.querySelector('.del-player-btn').addEventListener('click', () => {
                     if (players.length <= 1) return;
+                    const removedName = p.name;
                     players = players.filter(x => x !== p);
                     if (currentPlayerName === p.name) currentPlayerName = players[0].name;
+                    deletePlayerFromCloud(removedName);
                     savePlayers(); renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList(); updateHUD();
                 });
                 managePlayersList.appendChild(row);
@@ -1118,7 +1255,7 @@
         loadState();
         renderPlayerList();
         syncModeUI();
-
+        initCloudSync();
         document.querySelectorAll('.mode-opt').forEach(btn => {
             btn.addEventListener('click', () => {
                 gateMode = btn.getAttribute('data-mode');
@@ -1232,6 +1369,7 @@
             if (n !== c) { pinSaveMsg.textContent = 'PINs do not match.'; pinSaveMsg.className = 'text-xs font-bold text-center text-rose-600'; return; }
             teacherPin = n;
             try { localStorage.setItem(STORAGE_PIN_KEY, teacherPin); } catch (e) {}
+            savePinToCloud(teacherPin);
             newPinInput.value = ''; confirmPinInput.value = '';
             pinSaveMsg.textContent = '✅ PIN updated!'; pinSaveMsg.className = 'text-xs font-bold text-center text-emerald-600';
         });
