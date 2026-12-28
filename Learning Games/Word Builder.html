@@ -1,0 +1,1849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CVC &amp; Digraph Builder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(135deg, #e0f2fe 0%, #fef9c3 50%, #fce7f3 100%);
+      --card-bg: rgba(255, 255, 255, 0.94);
+      --primary: #3b82f6;
+      --primary-dark: #2563eb;
+      --success: #22c55e;
+      --success-dark: #16a34a;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --slot-bg: #f1f5f9;
+      --slot-border: #cbd5e1;
+      --shadow-soft: 0 12px 30px rgba(30, 41, 59, 0.1);
+      --shadow-tile: 0 6px 0 rgba(30, 41, 59, 0.14), 0 10px 18px rgba(30, 41, 59, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-gradient);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      color: var(--text-main);
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 820px;
+      background: var(--card-bg);
+      border-radius: 28px;
+      padding: 22px 24px 28px;
+      box-shadow: var(--shadow-soft);
+      border: 3px solid rgba(255, 255, 255, 0.9);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      position: relative;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .app-title {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      letter-spacing: 0.3px;
+    }
+
+    .controls-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progress-badge {
+      background: #e0f2fe;
+      color: #0369a1;
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 2px solid #bae6fd;
+    }
+
+    .icon-btn {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 8px 13px;
+      border-radius: 14px;
+      border: 2px solid #e2e8f0;
+      background: #ffffff;
+      color: var(--text-main);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: #f8fafc;
+      transform: translateY(-1px);
+    }
+
+    .icon-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* Teacher Mode Visibility */
+    .teacher-only {
+      display: none !important;
+    }
+
+    body.teacher-mode .teacher-only {
+      display: inline-flex !important;
+    }
+
+    body.teacher-mode .mode-bar.teacher-only {
+      display: flex !important;
+    }
+
+    #teacher-toggle-btn.active {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #92400e;
+    }
+
+    /* Progress Bar */
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #3b82f6, #8b5cf6);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    /* Mode / Level / Vowel Bar (Teacher Only) */
+    .mode-bar {
+      background: #f8fafc;
+      border: 2px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 12px 14px;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mode-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mode-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      min-width: 72px;
+    }
+
+    .pill-btn {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 2px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill-btn.active {
+      background: var(--primary);
+      border-color: var(--primary-dark);
+      color: #ffffff;
+    }
+
+    .pill-btn.vowel-btn.active {
+      background: #8b5cf6;
+      border-color: #7c3aed;
+      color: #ffffff;
+    }
+
+    /* Prompt / Audio Area */
+    .prompt-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 0;
+    }
+
+    .hint-badge {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #475569;
+      background: #f1f5f9;
+      padding: 5px 14px;
+      border-radius: 999px;
+      display: none;
+    }
+
+    .hint-badge.visible {
+      display: inline-block;
+    }
+
+    .speak-btn {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 600;
+      padding: 12px 26px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      color: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #1d4ed8, 0 8px 16px rgba(37, 99, 235, 0.25);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .speak-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 #1d4ed8, 0 12px 20px rgba(37, 99, 235, 0.3);
+    }
+
+    .speak-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #1d4ed8;
+    }
+
+    .feedback-text {
+      min-height: 28px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .feedback-text.success {
+      color: var(--success-dark);
+    }
+
+    .feedback-text.gentle {
+      color: #475569;
+    }
+
+    /* Slots Row */
+    .slots-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      min-height: 112px;
+      padding: 10px 4px;
+    }
+
+    .slot {
+      width: 96px;
+      height: 96px;
+      border-radius: 22px;
+      background: var(--slot-bg);
+      border: 4px dashed var(--slot-border);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .slot.wide {
+      width: 124px;
+    }
+
+    .slot.fixed-slot {
+      background: #e2e8f0;
+      border-style: solid;
+      border-color: #cbd5e1;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 2.8rem;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .slot.fixed-slot.has-mnemonic {
+      background: #ffffff;
+      border-color: #cbd5e1;
+    }
+
+    .slot.drag-over {
+      border-color: var(--primary);
+      background: #eff6ff;
+      transform: scale(1.06);
+    }
+
+    .slot.filled {
+      border-style: solid;
+      border-color: #94a3b8;
+      background: #ffffff;
+    }
+
+    .slot.correct {
+      border-style: solid;
+      border-color: var(--success);
+      background: #f0fdf4;
+    }
+
+    /* Gentle Pop-Out Animation for Incorrect Position (NO red color!) */
+    @keyframes gentlePopOut {
+      0%, 100% {
+        transform: scale(1) translateY(0);
+        box-shadow: 0 0 0 rgba(59, 130, 246, 0);
+      }
+      45% {
+        transform: scale(1.18) translateY(-10px);
+        box-shadow: 0 14px 22px rgba(30, 41, 59, 0.2);
+      }
+    }
+
+    .slot.pop-hint,
+    .slot.pop-hint .tile {
+      animation: gentlePopOut 0.65s ease-in-out 3;
+      z-index: 5;
+    }
+
+    @keyframes gentleBounce {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    .slot.correct-bounce {
+      animation: gentleBounce 0.45s ease;
+    }
+
+    /* Letter Tiles Tray */
+    .tray-area {
+      background: #f8fafc;
+      border: 3px solid #e2e8f0;
+      border-radius: 22px;
+      padding: 18px;
+      min-height: 128px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .tile {
+      width: 88px;
+      height: 88px;
+      border-radius: 20px;
+      background: #ffffff;
+      border: 3px solid #cbd5e1;
+      box-shadow: var(--shadow-tile);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 2.75rem;
+      font-weight: 700;
+      color: var(--text-main);
+      cursor: grab;
+      touch-action: none;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      position: relative;
+    }
+
+    .tile.wide {
+      width: 116px;
+      font-size: 2.4rem;
+    }
+
+    .tile.vowel-tile {
+      color: #7c3aed;
+      border-color: #c4b5fd;
+      background: #faf5ff;
+    }
+
+    .tile.digraph-tile {
+      color: #0369a1;
+      border-color: #7dd3fc;
+      background: #f0f9ff;
+    }
+
+    .tile:active {
+      cursor: grabbing;
+    }
+
+    .tile.dragging {
+      position: fixed;
+      z-index: 1000;
+      pointer-events: none;
+      transform: scale(1.1);
+      box-shadow: 0 18px 28px rgba(30, 41, 59, 0.25);
+    }
+
+    .tile img,
+    .slot.fixed-slot img {
+      width: 86%;
+      height: 86%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    /* Action Buttons */
+    .actions-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-top: 4px;
+    }
+
+    .action-btn {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 600;
+      padding: 12px 24px;
+      border-radius: 16px;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .action-btn:hover {
+      filter: brightness(1.05);
+      transform: translateY(-1px);
+    }
+
+    .action-btn:active {
+      transform: translateY(2px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #ffffff;
+      box-shadow: 0 4px 0 #15803d;
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: var(--text-main);
+      box-shadow: 0 4px 0 #cbd5e1;
+    }
+
+    .btn-next {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      color: #ffffff;
+      box-shadow: 0 4px 0 #1d4ed8;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Modal (Select & Order Words) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      z-index: 2000;
+    }
+
+    .modal-card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 760px;
+      max-height: 88vh;
+      border-radius: 24px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .modal-title {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.35rem;
+      color: var(--primary-dark);
+    }
+
+    .task-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      overflow: hidden;
+      min-height: 260px;
+      max-height: 52vh;
+    }
+
+    .task-col {
+      background: #f8fafc;
+      border: 2px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+
+    .task-col-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .word-chip-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .word-chip {
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 10px;
+      border: 2px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .word-chip.selected {
+      background: #dbeafe;
+      border-color: var(--primary);
+      color: var(--primary-dark);
+    }
+
+    .order-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #ffffff;
+      border: 2px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .order-controls {
+      display: flex;
+      gap: 4px;
+    }
+
+    .mini-btn {
+      border: 1px solid #cbd5e1;
+      background: #f1f5f9;
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Confetti Canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1500;
+    }
+
+    @media (max-width: 640px) {
+      .app-container {
+        padding: 16px 14px 22px;
+      }
+      .slot {
+        width: 78px;
+        height: 78px;
+      }
+      .slot.wide {
+        width: 104px;
+      }
+      .tile {
+        width: 72px;
+        height: 72px;
+        font-size: 2.2rem;
+      }
+      .tile.wide {
+        width: 98px;
+        font-size: 2rem;
+      }
+      .task-columns {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <main class="app-container">
+    <header class="top-bar">
+      <h1 class="app-title">🌟 CVC &amp; Digraph Builder</h1>
+      <div class="controls-group">
+        <select id="student-select" class="icon-btn" aria-label="Select student" style="padding: 7px 10px; max-width: 150px;"></select>
+        <div id="sync-status" class="progress-badge" style="background: #f1f5f9; color: #475569; border-color: #cbd5e1; font-size: 0.78rem; padding: 5px 10px;">⏳ Syncing...</div>
+        <div id="score-badge" class="progress-badge" style="background: #fef9c3; color: #a16207; border-color: #fde047;">⭐ 0 pts</div>
+        <div id="progress-badge" class="progress-badge">Word 1 of 10</div>
+        <button id="toggle-case-btn" class="icon-btn teacher-only" type="button">Aa: lower</button>
+        <button id="toggle-mnemonics-btn" class="icon-btn teacher-only" type="button">Mnemonics: OFF</button>
+        <button id="open-task-btn" class="icon-btn teacher-only" type="button">📋 Select &amp; Order Words</button>
+        <button id="mute-btn" class="icon-btn" type="button" aria-label="Toggle sound">
+          <span id="mute-icon">🔊</span>
+          <span id="mute-label">Sound</span>
+        </button>
+        <button id="teacher-toggle-btn" class="icon-btn" type="button">🔒 Teacher</button>
+      </div>
+    </header>
+
+    <div class="progress-track">
+      <div id="progress-fill" class="progress-fill"></div>
+    </div>
+
+    <section class="mode-bar teacher-only">
+      <div class="mode-row">
+        <span class="mode-label">Students</span>
+        <input id="new-student-name" type="text" placeholder="New student name..." class="icon-btn" style="font-weight: 600; cursor: text; min-width: 150px;" />
+        <button id="add-student-btn" class="pill-btn active" type="button">➕ Add</button>
+        <button id="reset-score-btn" class="pill-btn" type="button">Clear Points</button>
+        <button id="remove-student-btn" class="pill-btn" type="button">✖ Remove</button>
+      </div>
+
+      <div id="mode-selector" class="mode-row">
+        <span class="mode-label">Mode</span>
+        <button class="pill-btn active" type="button" data-mode="cvc">CVC Words</button>
+        <button class="pill-btn" type="button" data-mode="digraph">Digraphs (th, sh, ch)</button>
+      </div>
+
+      <div id="cvc-level-row" class="mode-row">
+        <span class="mode-label">Level</span>
+        <button class="pill-btn active" type="button" data-cvc-level="1">1. Rime Spelled</button>
+        <button class="pill-btn" type="button" data-cvc-level="2">2. Vowel Given</button>
+        <button class="pill-btn" type="button" data-cvc-level="3">3. All 3 Empty</button>
+      </div>
+
+      <div id="vowel-selector" class="mode-row">
+        <span class="mode-label">Vowels</span>
+        <button class="pill-btn vowel-btn active" type="button" data-vowel="A">a</button>
+        <button class="pill-btn vowel-btn active" type="button" data-vowel="E">e</button>
+        <button class="pill-btn vowel-btn active" type="button" data-vowel="I">i</button>
+        <button class="pill-btn vowel-btn active" type="button" data-vowel="O">o</button>
+        <button class="pill-btn vowel-btn active" type="button" data-vowel="U">u</button>
+      </div>
+    </section>
+
+    <section class="prompt-area">
+      <div id="hint-badge" class="hint-badge"></div>
+      <button id="speak-word-btn" class="speak-btn" type="button">🔊 Hear Word</button>
+      <div id="feedback-text" class="feedback-text">Listen and build the word!</div>
+    </section>
+
+    <section id="slots-row" class="slots-row"></section>
+    <section id="tray-area" class="tray-area"></section>
+
+    <section class="actions-row">
+      <button id="reset-btn" class="action-btn btn-secondary" type="button">↺ Reset</button>
+      <button id="done-btn" class="action-btn btn-primary hidden" type="button">✓ Done</button>
+      <button id="next-btn" class="action-btn btn-next hidden" type="button">Next Word ➜</button>
+    </section>
+  </main>
+
+  <!-- Task Selection & Ordering Modal -->
+  <div id="task-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="task-modal-title" class="modal-title">Select &amp; Order Words</h2>
+        <button id="close-task-btn" class="icon-btn" type="button">✖ Close</button>
+      </div>
+      <div class="task-columns">
+        <div class="task-col">
+          <div class="task-col-title">Available Words</div>
+          <div id="available-words-grid" class="word-chip-grid"></div>
+        </div>
+        <div class="task-col">
+          <div class="task-col-title">Selected Order (<span id="selected-count">0</span>)</div>
+          <div id="selected-order-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
+        </div>
+      </div>
+      <div class="actions-row" style="justify-content: flex-end;">
+        <button id="clear-task-btn" class="icon-btn" type="button">Clear All</button>
+        <button id="shuffle-task-btn" class="icon-btn" type="button">🎲 Shuffle</button>
+        <button id="start-task-btn" class="action-btn btn-primary" type="button">▶ Start Task</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Teacher PIN Modal -->
+  <div id="pin-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width: 360px;">
+      <div class="modal-header">
+        <h2 class="modal-title">🔒 Teacher PIN</h2>
+        <button id="close-pin-btn" class="icon-btn" type="button">✖</button>
+      </div>
+      <p style="font-size: 0.9rem; color: var(--text-muted);">Enter the teacher PIN to unlock settings.</p>
+      <input id="pin-input" type="password" inputmode="numeric" placeholder="Enter PIN" class="icon-btn" style="width: 100%; font-size: 1.1rem; padding: 10px 12px; cursor: text;" />
+      <div id="pin-error" style="min-height: 20px; font-size: 0.85rem; font-weight: 700; color: #dc2626;"></div>
+      <div class="actions-row" style="justify-content: flex-end;">
+        <button id="cancel-pin-btn" class="icon-btn" type="button">Cancel</button>
+        <button id="submit-pin-btn" class="action-btn btn-primary" type="button">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      getDocs,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCRMLHs8-nkN6Mmbze1QTshjntLMnlKra4",
+      authDomain: "learning-games-4817c.firebaseapp.com",
+      projectId: "learning-games-4817c",
+      storageBucket: "learning-games-4817c.firebasestorage.app",
+      messagingSenderId: "1094063459646",
+      appId: "1:1094063459646:web:80c1ee367983bf802eb06f",
+      measurementId: "G-H5Z3F55H7F"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const playersCol = collection(db, "players");
+    const syncStatusEl = document.getElementById("sync-status");
+
+    function setSyncStatus(state, text) {
+      if (!syncStatusEl) return;
+      syncStatusEl.textContent = text;
+      if (state === "synced") {
+        syncStatusEl.style.background = "#dcfce7";
+        syncStatusEl.style.color = "#166534";
+        syncStatusEl.style.borderColor = "#86efac";
+      } else if (state === "offline") {
+        syncStatusEl.style.background = "#fef3c7";
+        syncStatusEl.style.color = "#92400e";
+        syncStatusEl.style.borderColor = "#fcd34d";
+      } else {
+        syncStatusEl.style.background = "#f1f5f9";
+        syncStatusEl.style.color = "#475569";
+        syncStatusEl.style.borderColor = "#cbd5e1";
+      }
+    }
+
+    function getPlayerDocId(name) {
+      return encodeURIComponent(String(name || "student").trim().toLowerCase());
+    }
+
+    window.syncPlayerScoreToCloud = async function (name, score) {
+      if (!name) return;
+      const docId = getPlayerDocId(name);
+      try {
+        setSyncStatus("syncing", "⏳ Saving...");
+        await setDoc(
+          doc(db, "players", docId),
+          {
+            name: String(name).trim(),
+            highScore: Number(score) || 0,
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+        setSyncStatus("synced", "☁ Synced");
+      } catch (err) {
+        console.warn("Firestore save failed (offline fallback active):", err);
+        setSyncStatus("offline", "⚠ Offline");
+      }
+    };
+
+    function mergeCloudPlayers(snapshot) {
+      if (typeof window.mergeCloudPlayerScores !== "function") return;
+      const cloudList = [];
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data();
+        if (data && data.name) {
+          cloudList.push({
+            name: data.name,
+            highScore: typeof data.highScore === "number" ? data.highScore : 0
+          });
+        }
+      });
+      window.mergeCloudPlayerScores(cloudList);
+    }
+
+    async function initFirestoreSync() {
+      try {
+        const snap = await getDocs(playersCol);
+        mergeCloudPlayers(snap);
+        setSyncStatus("synced", "☁ Synced");
+      } catch (err) {
+        console.warn("Initial Firestore load failed (using localStorage):", err);
+        setSyncStatus("offline", "⚠ Offline");
+      }
+
+      onSnapshot(
+        playersCol,
+        (snap) => {
+          mergeCloudPlayers(snap);
+          setSyncStatus("synced", "☁ Synced");
+        },
+        (err) => {
+          console.warn("Firestore listener error:", err);
+          setSyncStatus("offline", "⚠ Offline");
+        }
+      );
+    }
+
+    initFirestoreSync();
+  </script>
+  <script>
+    // Your exact CVC word list
+    const CVC_WORDS = [
+      // Short A
+      'BAD', 'DAD', 'HAD', 'MAD', 'PAD', 'SAD',
+      'BAG', 'RAG', 'TAG', 'WAG',
+      'CAN', 'FAN', 'MAN', 'PAN', 'RAN', 'TAN', 'VAN',
+      'CAP', 'LAP', 'MAP', 'NAP', 'TAP', 'ZAP',
+      'BAT', 'CAT', 'FAT', 'HAT', 'MAT', 'PAT', 'RAT', 'SAT',
+      // Short E
+      'WEB',
+      'BED', 'FED', 'LED', 'RED',
+      'BEG', 'LEG', 'PEG',
+      'HEN', 'MEN', 'PEN', 'TEN',
+      'GET', 'JET', 'LET', 'MET', 'NET', 'PET', 'SET', 'WET', 'YET',
+      // Short I
+      'BIB', 'RIB',
+      'DID', 'HID', 'KID', 'LID',
+      'BIG', 'DIG', 'FIG', 'WIG',
+      'DIP', 'LIP', 'RIP', 'SIP', 'TIP', 'ZIP',
+      'BIT', 'FIT', 'HIT', 'KIT', 'LIT', 'PIT', 'SIT',
+      'FIX', 'MIX', 'SIX',
+      // Short O
+      'JOB', 'ROB',
+      'COP', 'HOP', 'MOP', 'POP', 'TOP',
+      'DOT', 'GOT', 'HOT', 'NOT', 'POT',
+      'BOX', 'FOX',
+      // Short U
+      'CUB', 'RUB', 'SUB', 'TUB',
+      'BUD', 'MUD',
+      'BUG', 'DUG', 'HUG', 'JUG', 'MUG', 'RUG',
+      'GUM', 'HUM', 'YUM',
+      'BUN', 'FUN', 'RUN', 'SUN',
+      'CUP', 'PUP',
+      'BUT', 'CUT', 'HUT', 'NUT'
+    ];
+
+    const WORD_HINTS = {
+      TIP: 'tip over',
+      POP: 'popped balloon'
+    };
+
+    const DIGRAPH_WORDS = [
+      'THAT', 'THIS', 'THEM', 'THEN', 'THIN', 'THUD', 'PATH', 'MATH', 'BATH', 'MOTH',
+      'SHOP', 'SHIP', 'SHED', 'SHIN', 'FISH', 'WISH', 'DISH', 'CASH', 'RASH', 'MASH',
+      'CHAT', 'CHOP', 'CHIN', 'CHIP', 'MUCH', 'SUCH', 'RICH', 'INCH'
+    ];
+
+    // Embedded mnemonic image URLs (A-Z)
+    const customMnemonicImages = {
+      A: 'https://i.postimg.cc/MGnf0sqs/IMG-4396.jpg',
+      B: 'https://i.postimg.cc/FKYkbPNq/IMG-4402.jpg',
+      C: 'https://i.postimg.cc/W4dqm9T8/IMG-4397.jpg',
+      D: 'https://i.postimg.cc/pdm5Q0Rg/IMG-4403.jpg',
+      E: 'https://i.postimg.cc/DzRJxqwB/IMG-4407.jpg',
+      F: 'https://i.postimg.cc/zf4bxnGP/IMG-4408.jpg',
+      G: 'https://i.postimg.cc/W4xF5M1H/IMG-4409.jpg',
+      H: 'https://i.postimg.cc/jjBwMzS9/IMG-4410.jpg',
+      I: 'https://i.postimg.cc/rpDRGhM3/IMG-4401.jpg',
+      J: 'https://i.postimg.cc/9fsRLGQK/IMG-4412.jpg',
+      K: 'https://i.postimg.cc/fb1t8xb4/IMG-4413.jpg',
+      L: 'https://i.postimg.cc/zf4bxnfr/IMG-4414.jpg',
+      M: 'https://i.postimg.cc/8CxJZhCg/IMG-4415.jpg',
+      N: 'https://i.postimg.cc/s2bQTp2y/IMG-4416.jpg',
+      O: 'https://i.postimg.cc/N0Z9d10s/IMG-4417.jpg',
+      P: 'https://i.postimg.cc/k52RNjqY/IMG-4400.jpg',
+      Q: 'https://i.postimg.cc/TPBLtrP3/IMG-4418.jpg',
+      R: 'https://i.postimg.cc/VN2rKjN6/IMG-4419.jpg',
+      S: 'https://i.postimg.cc/jjBwMzj2/IMG-4420.jpg',
+      T: 'https://i.postimg.cc/yND3hfsP/IMG-4398.jpg',
+      U: 'https://i.postimg.cc/rmWd3Kdc/IMG-4421.jpg',
+      V: 'https://i.postimg.cc/tTP1wY1q/IMG-4422.jpg',
+      W: 'https://i.postimg.cc/C1DZXzZL/IMG-4423.jpg',
+      X: 'https://i.postimg.cc/MTRcNvcp/IMG-4424.jpg',
+      Y: 'https://i.postimg.cc/V6MSpdS6/IMG-4425.jpg',
+      Z: 'https://i.postimg.cc/k52RNjqw/IMG-4399.jpg'
+    };
+
+    const DIGRAPHS = new Set(['TH', 'SH', 'CH']);
+    const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
+    const CONSONANTS = 'BCDFGHJKLMNPQRSTVWXYZ'.split('');
+
+    // State (per-student profiles persisted in localStorage)
+    const STORAGE_KEY = 'cvc_builder_students_v1';
+
+    function createDefaultStudent(name) {
+      return {
+        id: 'stu_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name,
+        points: 0,
+        mode: 'cvc',
+        cvcLevel: 1,
+        activeVowels: ['A', 'E', 'I', 'O', 'U'],
+        useLowercase: true,
+        useMnemonics: false,
+        customTaskQueues: {
+          'cvc-1': [],
+          'cvc-2': [],
+          'cvc-3': [],
+          'digraph': []
+        }
+      };
+    }
+
+    let students = [];
+    let activeStudentId = null;
+
+    let currentMode = 'cvc'; // 'cvc' | 'digraph'
+    let cvcLevel = 1;        // 1 | 2 | 3
+    let activeVowels = new Set(['A', 'E', 'I', 'O', 'U']);
+    let customTaskQueues = {
+      'cvc-1': [],
+      'cvc-2': [],
+      'cvc-3': [],
+      'digraph': []
+    };
+    let wordQueue = [];
+    let currentIndex = 0;
+    let currentWord = '';
+    let currentUnits = [];
+    let isMuted = false;
+    let useLowercase = true;
+    let useMnemonics = false;
+    let isTeacherMode = false;
+    const TEACHER_PIN = '1234';
+    let isWordSolved = false;
+    let currentWordAttempts = 0;
+    let draggedTile = null;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+    let audioCtx = null;
+
+    // DOM Elements
+    const studentSelect = document.getElementById('student-select');
+    const scoreBadge = document.getElementById('score-badge');
+    const newStudentNameInput = document.getElementById('new-student-name');
+    const addStudentBtn = document.getElementById('add-student-btn');
+    const resetScoreBtn = document.getElementById('reset-score-btn');
+    const removeStudentBtn = document.getElementById('remove-student-btn');
+    const progressBadge = document.getElementById('progress-badge');
+    const progressFill = document.getElementById('progress-fill');
+    const toggleCaseBtn = document.getElementById('toggle-case-btn');
+    const toggleMnemonicsBtn = document.getElementById('toggle-mnemonics-btn');
+    const openTaskBtn = document.getElementById('open-task-btn');
+    const teacherToggleBtn = document.getElementById('teacher-toggle-btn');
+    const muteBtn = document.getElementById('mute-btn');
+    const muteIcon = document.getElementById('mute-icon');
+    const muteLabel = document.getElementById('mute-label');
+    const modeSelector = document.getElementById('mode-selector');
+    const cvcLevelRow = document.getElementById('cvc-level-row');
+    const vowelSelector = document.getElementById('vowel-selector');
+    const hintBadge = document.getElementById('hint-badge');
+    const speakWordBtn = document.getElementById('speak-word-btn');
+    const feedbackText = document.getElementById('feedback-text');
+    const slotsRow = document.getElementById('slots-row');
+    const trayArea = document.getElementById('tray-area');
+    const resetBtn = document.getElementById('reset-btn');
+    const doneBtn = document.getElementById('done-btn');
+    const nextBtn = document.getElementById('next-btn');
+
+    // Modal DOM
+    const taskModal = document.getElementById('task-modal');
+    const taskModalTitle = document.getElementById('task-modal-title');
+    const closeTaskBtn = document.getElementById('close-task-btn');
+    const availableWordsGrid = document.getElementById('available-words-grid');
+    const selectedOrderList = document.getElementById('selected-order-list');
+    const selectedCount = document.getElementById('selected-count');
+    const clearTaskBtn = document.getElementById('clear-task-btn');
+    const shuffleTaskBtn = document.getElementById('shuffle-task-btn');
+    const startTaskBtn = document.getElementById('start-task-btn');
+
+    // PIN Modal DOM
+    const pinModal = document.getElementById('pin-modal');
+    const closePinBtn = document.getElementById('close-pin-btn');
+    const cancelPinBtn = document.getElementById('cancel-pin-btn');
+    const submitPinBtn = document.getElementById('submit-pin-btn');
+    const pinInput = document.getElementById('pin-input');
+    const pinError = document.getElementById('pin-error');
+
+    function loadStudentsFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.students) && parsed.students.length > 0) {
+            students = parsed.students;
+            activeStudentId = parsed.activeStudentId || students[0].id;
+            return;
+          }
+        }
+      } catch (e) {}
+      students = [createDefaultStudent('Student 1')];
+      activeStudentId = students[0].id;
+    }
+
+    function saveStudentsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ students, activeStudentId }));
+      } catch (e) {}
+    }
+
+    function getActiveStudent() {
+      return students.find(s => s.id === activeStudentId) || students[0];
+    }
+
+    function syncActiveStudentState() {
+      const stu = getActiveStudent();
+      if (!stu) return;
+      stu.mode = currentMode;
+      stu.cvcLevel = cvcLevel;
+      stu.activeVowels = Array.from(activeVowels);
+      stu.useLowercase = useLowercase;
+      stu.useMnemonics = useMnemonics;
+      stu.customTaskQueues = customTaskQueues;
+      saveStudentsToStorage();
+    }
+
+    function updateScoreBadge() {
+      const stu = getActiveStudent();
+      const pts = stu && typeof stu.points === 'number' ? stu.points : 0;
+      scoreBadge.textContent = `⭐ ${pts} ${pts === 1 ? 'pt' : 'pts'}`;
+    }
+
+    window.mergeCloudPlayerScores = function (cloudPlayers) {
+      let changed = false;
+      cloudPlayers.forEach(({ name, highScore }) => {
+        const norm = String(name).trim().toLowerCase();
+        const existing = students.find(s => s.name.trim().toLowerCase() === norm);
+        if (existing) {
+          const merged = Math.max(existing.points || 0, highScore || 0);
+          if (merged !== existing.points) {
+            existing.points = merged;
+            changed = true;
+          }
+        } else {
+          const newStu = createDefaultStudent(name.trim());
+          newStu.points = highScore || 0;
+          students.push(newStu);
+          changed = true;
+        }
+      });
+      if (changed) {
+        saveStudentsToStorage();
+        renderStudentDropdown();
+        updateScoreBadge();
+      }
+    };
+
+    function renderStudentDropdown() {
+      studentSelect.innerHTML = '';
+      students.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = s.name;
+        if (s.id === activeStudentId) opt.selected = true;
+        studentSelect.appendChild(opt);
+      });
+    }
+
+    function applyStudentToUI(stu) {
+      if (!stu) return;
+      currentMode = stu.mode || 'cvc';
+      cvcLevel = stu.cvcLevel || 1;
+      activeVowels = new Set(Array.isArray(stu.activeVowels) && stu.activeVowels.length ? stu.activeVowels : ['A', 'E', 'I', 'O', 'U']);
+      useLowercase = typeof stu.useLowercase === 'boolean' ? stu.useLowercase : true;
+      useMnemonics = !!stu.useMnemonics;
+      customTaskQueues = stu.customTaskQueues || { 'cvc-1': [], 'cvc-2': [], 'cvc-3': [], 'digraph': [] };
+
+      updateScoreBadge();
+      toggleCaseBtn.textContent = useLowercase ? 'Aa: lower' : 'Aa: UPPER';
+      toggleMnemonicsBtn.textContent = useMnemonics ? 'Mnemonics: ON' : 'Mnemonics: OFF';
+      modeSelector.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === currentMode));
+      cvcLevelRow.style.display = currentMode === 'cvc' ? 'flex' : 'none';
+      cvcLevelRow.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.cvcLevel, 10) === cvcLevel));
+      vowelSelector.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', activeVowels.has(b.dataset.vowel)));
+
+      buildWordQueue();
+      loadCurrentWord();
+    }
+
+    function getCurrentTaskKey() {
+      return currentMode === 'cvc' ? `cvc-${cvcLevel}` : 'digraph';
+    }
+
+    function formatDisplay(str) {
+      return useLowercase ? str.toLowerCase() : str.toUpperCase();
+    }
+
+    function renderUnitContent(el, unit) {
+      el.innerHTML = '';
+      const upper = unit.toUpperCase();
+      if (useMnemonics && upper.length === 1 && customMnemonicImages[upper]) {
+        const img = document.createElement('img');
+        img.src = customMnemonicImages[upper];
+        img.alt = upper;
+        img.onerror = () => {
+          el.innerHTML = '';
+          el.textContent = formatDisplay(upper);
+        };
+        el.appendChild(img);
+      } else {
+        el.textContent = formatDisplay(upper);
+      }
+    }
+
+    function splitWordIntoUnits(word) {
+      const units = [];
+      let i = 0;
+      const upper = word.toUpperCase();
+      while (i < upper.length) {
+        if (i + 1 < upper.length && DIGRAPHS.has(upper.slice(i, i + 2))) {
+          units.push(upper.slice(i, i + 2));
+          i += 2;
+        } else {
+          units.push(upper[i]);
+          i += 1;
+        }
+      }
+      return units;
+    }
+
+    function getWordPool() {
+      const base = currentMode === 'cvc' ? CVC_WORDS : DIGRAPH_WORDS;
+      return base.filter(w => {
+        for (const ch of w) {
+          if (VOWELS.has(ch) && activeVowels.has(ch)) return true;
+        }
+        return false;
+      });
+    }
+
+    function buildWordQueue() {
+      const key = getCurrentTaskKey();
+      const custom = customTaskQueues[key];
+      if (custom && custom.length > 0) {
+        wordQueue = [...custom];
+      } else {
+        const pool = getWordPool();
+        wordQueue = shuffleArray([...pool]);
+      }
+      currentIndex = 0;
+    }
+
+    function shuffleArray(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // Gentle Voice & Sound Effects
+    let cachedGentleVoice = null;
+
+    function getGentleVoice() {
+      if (cachedGentleVoice) return cachedGentleVoice;
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices();
+      if (!voices || voices.length === 0) return null;
+      const preferred = [
+        'Samantha', 'Karen', 'Moira', 'Tessa', 'Serena',
+        'Google US English', 'Microsoft Aria', 'Microsoft Jenny', 'Microsoft Zira'
+      ];
+      for (const name of preferred) {
+        const found = voices.find(v => v.name.includes(name));
+        if (found) {
+          cachedGentleVoice = found;
+          return found;
+        }
+      }
+      const fallback = voices.find(v => v.lang && v.lang.startsWith('en')) || voices[0] || null;
+      if (fallback) cachedGentleVoice = fallback;
+      return fallback;
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        cachedGentleVoice = null;
+        getGentleVoice();
+      };
+    }
+
+    function speakText(text, rate = 0.78, pitch = 0.98) {
+      if (isMuted || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        const voice = getGentleVoice();
+        if (voice) utter.voice = voice;
+        utter.lang = 'en-US';
+        utter.rate = rate;
+        utter.pitch = pitch;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function speakWord(word) {
+      const lower = word.toLowerCase();
+      speakText(lower, 0.78, 0.98);
+    }
+
+    function speakAttemptAsSingleWord(attemptWord) {
+      const lower = attemptWord.toLowerCase();
+      speakText(`That sounds like ${lower}`, 0.8, 0.98);
+    }
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, duration = 0.12, type = 'sine', vol = 0.14) {
+      if (isMuted) return;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playPopSound() {
+      playTone(520, 0.08, 'sine', 0.12);
+    }
+
+    function playSuccessChime() {
+      playTone(523.25, 0.18, 'sine', 0.16);
+      setTimeout(() => playTone(659.25, 0.18, 'sine', 0.16), 110);
+      setTimeout(() => playTone(783.99, 0.3, 'sine', 0.16), 220);
+    }
+
+    // Build & Render Current Word
+    function loadCurrentWord() {
+      isWordSolved = false;
+      currentWordAttempts = 0;
+      doneBtn.classList.add('hidden');
+      nextBtn.classList.add('hidden');
+      slotsRow.innerHTML = '';
+      trayArea.innerHTML = '';
+
+      if (wordQueue.length === 0) {
+        feedbackText.textContent = 'Please select at least one vowel in Teacher Mode!';
+        feedbackText.className = 'feedback-text gentle';
+        progressBadge.textContent = '0 words';
+        progressFill.style.width = '0%';
+        return;
+      }
+
+      currentWord = wordQueue[currentIndex];
+      currentUnits = splitWordIntoUnits(currentWord);
+
+      progressBadge.textContent = `Word ${currentIndex + 1} of ${wordQueue.length}`;
+      progressFill.style.width = `${Math.round(((currentIndex) / wordQueue.length) * 100)}%`;
+
+      if (WORD_HINTS[currentWord]) {
+        hintBadge.textContent = `(${WORD_HINTS[currentWord]})`;
+        hintBadge.classList.add('visible');
+      } else {
+        hintBadge.classList.remove('visible');
+      }
+
+      feedbackText.textContent = 'Listen and build the word!';
+      feedbackText.className = 'feedback-text';
+
+      // Create slots
+      let tileUnits = [];
+      currentUnits.forEach((unit, idx) => {
+        const slot = document.createElement('div');
+        slot.className = 'slot';
+        if (unit.length > 1) slot.classList.add('wide');
+        slot.dataset.index = idx;
+        slot.dataset.expected = unit;
+
+        let isFixed = false;
+        if (currentMode === 'cvc') {
+          if (cvcLevel === 1 && idx > 0) isFixed = true;   // Rime spelled
+          if (cvcLevel === 2 && idx === 1) isFixed = true; // Middle vowel given
+        }
+
+        if (isFixed) {
+          slot.classList.add('fixed-slot');
+          slot.dataset.fixed = 'true';
+          if (useMnemonics && unit.length === 1 && customMnemonicImages[unit]) {
+            slot.classList.add('has-mnemonic');
+          }
+          renderUnitContent(slot, unit);
+        } else {
+          tileUnits.push(unit);
+        }
+
+        slotsRow.appendChild(slot);
+      });
+
+      // CVC Level 1: add 1 distractor consonant so there are 2 options
+      if (currentMode === 'cvc' && cvcLevel === 1) {
+        const correctFirst = currentUnits[0];
+        const choices = CONSONANTS.filter(c => c !== correctFirst);
+        const distractor = choices[Math.floor(Math.random() * choices.length)];
+        tileUnits.push(distractor);
+      }
+
+      shuffleArray(tileUnits);
+      tileUnits.forEach(unit => trayArea.appendChild(createTile(unit)));
+
+      speakWord(currentWord);
+    }
+
+    function createTile(unit) {
+      const tile = document.createElement('div');
+      tile.className = 'tile';
+      if (unit.length > 1) tile.classList.add('wide', 'digraph-tile');
+      else if (VOWELS.has(unit)) tile.classList.add('vowel-tile');
+      tile.dataset.unit = unit;
+      renderUnitContent(tile, unit);
+
+      tile.addEventListener('pointerdown', onPointerDown);
+      return tile;
+    }
+
+    function updateDoneButtonVisibility() {
+      if (isWordSolved) return;
+      const openSlots = Array.from(slotsRow.querySelectorAll('.slot:not(.fixed-slot)'));
+      const allFilled = openSlots.every(s => s.querySelector('.tile'));
+      if (allFilled) {
+        doneBtn.classList.remove('hidden');
+      } else {
+        doneBtn.classList.add('hidden');
+      }
+    }
+
+    // Drag & Drop (Pointer Events for mouse + touch)
+    function onPointerDown(e) {
+      if (isWordSolved) return;
+      const tile = e.currentTarget;
+      draggedTile = tile;
+      const rect = tile.getBoundingClientRect();
+      dragOffsetX = e.clientX - rect.left;
+      dragOffsetY = e.clientY - rect.top;
+
+      tile.classList.add('dragging');
+      tile.style.width = `${rect.width}px`;
+      tile.style.height = `${rect.height}px`;
+      tile.style.left = `${rect.left}px`;
+      tile.style.top = `${rect.top}px`;
+
+      document.body.appendChild(tile);
+      playPopSound();
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+    }
+
+    function onPointerMove(e) {
+      if (!draggedTile) return;
+      draggedTile.style.left = `${e.clientX - dragOffsetX}px`;
+      draggedTile.style.top = `${e.clientY - dragOffsetY}px`;
+
+      document.querySelectorAll('.slot').forEach(s => s.classList.remove('drag-over'));
+      const nearest = getNearestSlot(e.clientX, e.clientY);
+      if (nearest) nearest.classList.add('drag-over');
+    }
+
+    function onPointerUp(e) {
+      if (!draggedTile) return;
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+
+      document.querySelectorAll('.slot').forEach(s => s.classList.remove('drag-over'));
+      const tile = draggedTile;
+      draggedTile = null;
+
+      tile.classList.remove('dragging');
+      tile.style.left = '';
+      tile.style.top = '';
+      tile.style.width = '';
+      tile.style.height = '';
+
+      const targetSlot = getNearestSlot(e.clientX, e.clientY);
+      if (targetSlot) {
+        const existing = targetSlot.querySelector('.tile');
+        if (existing) trayArea.appendChild(existing);
+        targetSlot.appendChild(tile);
+        targetSlot.classList.add('filled');
+        playPopSound();
+      } else {
+        trayArea.appendChild(tile);
+      }
+
+      // Update filled state on all slots
+      slotsRow.querySelectorAll('.slot:not(.fixed-slot)').forEach(s => {
+        s.classList.toggle('filled', !!s.querySelector('.tile'));
+      });
+
+      updateDoneButtonVisibility();
+    }
+
+    function getNearestSlot(x, y) {
+      const slots = Array.from(slotsRow.querySelectorAll('.slot:not(.fixed-slot)'));
+      let best = null;
+      let bestDist = 95;
+      slots.forEach(slot => {
+        const r = slot.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const dist = Math.hypot(x - cx, y - cy);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = slot;
+        }
+      });
+      return best;
+    }
+
+    // Check Answer
+    function checkAnswer() {
+      if (isWordSolved) return;
+      const slots = Array.from(slotsRow.querySelectorAll('.slot'));
+      const wrongSlots = [];
+      let attemptWord = '';
+
+      slots.forEach(slot => {
+        let actual = '';
+        if (slot.dataset.fixed === 'true') {
+          actual = slot.dataset.expected;
+        } else {
+          const tile = slot.querySelector('.tile');
+          actual = tile ? tile.dataset.unit : '';
+        }
+        attemptWord += actual;
+        if (actual !== slot.dataset.expected) {
+          wrongSlots.push(slot);
+        }
+      });
+
+      if (wrongSlots.length === 0) {
+        isWordSolved = true;
+        const earned = currentWordAttempts === 0 ? 2 : 1;
+        const stu = getActiveStudent();
+        if (stu) {
+          stu.points = (typeof stu.points === 'number' ? stu.points : 0) + earned;
+          saveStudentsToStorage();
+          updateScoreBadge();
+          if (typeof window.syncPlayerScoreToCloud === 'function') {
+            window.syncPlayerScoreToCloud(stu.name, stu.points);
+          }
+        }
+        doneBtn.classList.add('hidden');
+        nextBtn.classList.remove('hidden');
+        slots.forEach(s => s.classList.add('correct', 'correct-bounce'));
+        feedbackText.textContent = `Great job! ${formatDisplay(currentWord)}! (+${earned} ${earned === 1 ? 'point' : 'points'})`;
+        feedbackText.className = 'feedback-text success';
+        progressFill.style.width = `${Math.round(((currentIndex + 1) / wordQueue.length) * 100)}%`;
+        playSuccessChime();
+        fireConfetti();
+        speakText(`Great job! ${currentWord.toLowerCase()}`, 0.82, 1.0);
+      } else {
+        currentWordAttempts++;
+        feedbackText.textContent = 'Listen closely and try again!';
+        feedbackText.className = 'feedback-text gentle';
+        wrongSlots.forEach(slot => {
+          slot.classList.remove('pop-hint');
+          void slot.offsetWidth;
+          slot.classList.add('pop-hint');
+        });
+        speakAttemptAsSingleWord(attemptWord);
+      }
+    }
+
+    // Refresh displayed tiles/slots when toggling case or mnemonics
+    function refreshAllDisplayedUnits() {
+      document.querySelectorAll('.tile').forEach(tile => {
+        renderUnitContent(tile, tile.dataset.unit);
+      });
+      document.querySelectorAll('.slot.fixed-slot').forEach(slot => {
+        const unit = slot.dataset.expected;
+        slot.classList.toggle('has-mnemonic', useMnemonics && unit.length === 1 && !!customMnemonicImages[unit]);
+        renderUnitContent(slot, unit);
+      });
+    }
+
+    // Task Selection & Ordering Modal
+    function openTaskModal() {
+      const key = getCurrentTaskKey();
+      const label = currentMode === 'cvc' ? `CVC Level ${cvcLevel}` : 'Digraphs (th, sh, ch)';
+      taskModalTitle.textContent = `Select & Order Words — ${label}`;
+      renderTaskModal();
+      taskModal.classList.remove('hidden');
+    }
+
+    function renderTaskModal() {
+      const key = getCurrentTaskKey();
+      const pool = getWordPool();
+      const selected = customTaskQueues[key];
+
+      availableWordsGrid.innerHTML = '';
+      pool.forEach(w => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'word-chip' + (selected.includes(w) ? ' selected' : '');
+        chip.textContent = formatDisplay(w);
+        chip.addEventListener('click', () => {
+          if (!selected.includes(w)) {
+            selected.push(w);
+          } else {
+            const idx = selected.indexOf(w);
+            if (idx > -1) selected.splice(idx, 1);
+          }
+          renderTaskModal();
+        });
+        availableWordsGrid.appendChild(chip);
+      });
+
+      selectedCount.textContent = selected.length;
+      selectedOrderList.innerHTML = '';
+      selected.forEach((w, idx) => {
+        const row = document.createElement('div');
+        row.className = 'order-item';
+        const label = document.createElement('span');
+        label.textContent = `${idx + 1}. ${formatDisplay(w)}`;
+
+        const ctrls = document.createElement('div');
+        ctrls.className = 'order-controls';
+
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = 'mini-btn';
+        upBtn.textContent = '↑';
+        upBtn.disabled = idx === 0;
+        upBtn.addEventListener('click', () => {
+          [selected[idx - 1], selected[idx]] = [selected[idx], selected[idx - 1]];
+          renderTaskModal();
+        });
+
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.className = 'mini-btn';
+        downBtn.textContent = '↓';
+        downBtn.disabled = idx === selected.length - 1;
+        downBtn.addEventListener('click', () => {
+          [selected[idx + 1], selected[idx]] = [selected[idx], selected[idx + 1]];
+          renderTaskModal();
+        });
+
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'mini-btn';
+        rmBtn.textContent = '✖';
+        rmBtn.addEventListener('click', () => {
+          selected.splice(idx, 1);
+          renderTaskModal();
+        });
+
+        ctrls.append(upBtn, downBtn, rmBtn);
+        row.append(label, ctrls);
+        selectedOrderList.appendChild(row);
+      });
+    }
+
+    // Confetti
+    function fireConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#38bdf8', '#22c55e', '#facc15', '#f472b6', '#a78bfa'];
+      const particles = Array.from({ length: 55 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -10,
+        r: 5 + Math.random() * 6,
+        dx: (Math.random() - 0.5) * 4,
+        dy: 3 + Math.random() * 4,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      }));
+      let frames = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          p.x += p.dx;
+          p.y += p.dy;
+        });
+        frames++;
+        if (frames < 75) requestAnimationFrame(draw);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      draw();
+    }
+
+    // Event Listeners
+    studentSelect.addEventListener('change', () => {
+      activeStudentId = studentSelect.value;
+      saveStudentsToStorage();
+      applyStudentToUI(getActiveStudent());
+    });
+
+    addStudentBtn.addEventListener('click', () => {
+      const name = newStudentNameInput.value.trim();
+      if (!name) return;
+      const newStu = createDefaultStudent(name);
+      students.push(newStu);
+      activeStudentId = newStu.id;
+      newStudentNameInput.value = '';
+      saveStudentsToStorage();
+      renderStudentDropdown();
+      applyStudentToUI(newStu);
+      if (typeof window.syncPlayerScoreToCloud === 'function') {
+        window.syncPlayerScoreToCloud(newStu.name, newStu.points);
+      }
+    });
+
+    function closePinModal() {
+      pinModal.classList.add('hidden');
+      pinInput.value = '';
+      pinError.textContent = '';
+    }
+
+    function verifyTeacherPin() {
+      if (pinInput.value.trim() === TEACHER_PIN) {
+        closePinModal();
+        isTeacherMode = true;
+        document.body.classList.add('teacher-mode');
+        teacherToggleBtn.classList.add('active');
+        teacherToggleBtn.textContent = '🔓 Done';
+      } else {
+        pinError.textContent = 'Incorrect PIN. Please try again.';
+        pinInput.value = '';
+        pinInput.focus();
+      }
+    }
+
+    teacherToggleBtn.addEventListener('click', () => {
+      if (isTeacherMode) {
+        isTeacherMode = false;
+        document.body.classList.remove('teacher-mode');
+        teacherToggleBtn.classList.remove('active');
+        teacherToggleBtn.textContent = '🔒 Teacher';
+      } else {
+        pinModal.classList.remove('hidden');
+        pinInput.value = '';
+        pinError.textContent = '';
+        pinInput.focus();
+      }
+    });
+
+    closePinBtn.addEventListener('click', closePinModal);
+    cancelPinBtn.addEventListener('click', closePinModal);
+    submitPinBtn.addEventListener('click', verifyTeacherPin);
+    pinInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') verifyTeacherPin();
+    });
+
+    resetScoreBtn.addEventListener('click', () => {
+      const stu = getActiveStudent();
+      if (!stu) return;
+      stu.points = 0;
+      saveStudentsToStorage();
+      updateScoreBadge();
+      if (typeof window.syncPlayerScoreToCloud === 'function') {
+        window.syncPlayerScoreToCloud(stu.name, 0);
+      }
+    });
+
+    toggleCaseBtn.addEventListener('click', () => {
+      useLowercase = !useLowercase;
+      toggleCaseBtn.textContent = useLowercase ? 'Aa: lower' : 'Aa: UPPER';
+      syncActiveStudentState();
+      refreshAllDisplayedUnits();
+    });
+
+    toggleMnemonicsBtn.addEventListener('click', () => {
+      useMnemonics = !useMnemonics;
+      toggleMnemonicsBtn.textContent = useMnemonics ? 'Mnemonics: ON' : 'Mnemonics: OFF';
+      syncActiveStudentState();
+      refreshAllDisplayedUnits();
+    });
+
+    speakWordBtn.addEventListener('click', () => {
+      if (currentWord) speakWord(currentWord);
+    });
+
+    resetBtn.addEventListener('click', loadCurrentWord);
+    doneBtn.addEventListener('click', checkAnswer);
+    nextBtn.addEventListener('click', () => {
+      if (currentIndex + 1 < wordQueue.length) {
+        currentIndex++;
+        nextBtn.textContent = 'Next Word ➜';
+        loadCurrentWord();
+      } else {
+        slotsRow.innerHTML = '';
+        trayArea.innerHTML = '';
+        hintBadge.classList.remove('visible');
+        doneBtn.classList.add('hidden');
+        nextBtn.classList.remove('hidden');
+        nextBtn.textContent = '↺ Play Again';
+        progressFill.style.width = '100%';
+        feedbackText.textContent = 'All done! You finished the task! 🎉';
+        feedbackText.className = 'feedback-text success';
+        speakText('All done! Great job finishing the task!', 0.82, 1.0);
+        fireConfetti();
+        currentIndex = -1;
+      }
+    });
+
+    modeSelector.addEventListener('click', e => {
+      const btn = e.target.closest('.pill-btn');
+      if (!btn) return;
+      currentMode = btn.dataset.mode;
+      modeSelector.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b === btn));
+      cvcLevelRow.style.display = currentMode === 'cvc' ? 'flex' : 'none';
+      syncActiveStudentState();
+      buildWordQueue();
+      loadCurrentWord();
+    });
+
+    cvcLevelRow.addEventListener('click', e => {
+      const btn = e.target.closest('.pill-btn');
+      if (!btn) return;
+      cvcLevel = parseInt(btn.dataset.cvcLevel, 10);
+      cvcLevelRow.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b === btn));
+      syncActiveStudentState();
+      buildWordQueue();
+      loadCurrentWord();
+    });
+
+    vowelSelector.addEventListener('click', e => {
+      const btn = e.target.closest('.pill-btn');
+      if (!btn) return;
+      const v = btn.dataset.vowel;
+      if (activeVowels.has(v)) {
+        if (activeVowels.size > 1) {
+          activeVowels.delete(v);
+          btn.classList.remove('active');
+        }
+      } else {
+        activeVowels.add(v);
+        btn.classList.add('active');
+      }
+      syncActiveStudentState();
+      buildWordQueue();
+      loadCurrentWord();
+    });
+
+    openTaskBtn.addEventListener('click', openTaskModal);
+    closeTaskBtn.addEventListener('click', () => taskModal.classList.add('hidden'));
+    clearTaskBtn.addEventListener('click', () => {
+      customTaskQueues[getCurrentTaskKey()] = [];
+      syncActiveStudentState();
+      renderTaskModal();
+    });
+    shuffleTaskBtn.addEventListener('click', () => {
+      const list = customTaskQueues[getCurrentTaskKey()];
+      shuffleArray(list);
+      syncActiveStudentState();
+      renderTaskModal();
+    });
+    startTaskBtn.addEventListener('click', () => {
+      syncActiveStudentState();
+      taskModal.classList.add('hidden');
+      buildWordQueue();
+      loadCurrentWord();
+    });
+
+    // Initialize
+    window.addEventListener('load', () => {
+      if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+      loadStudentsFromStorage();
+      renderStudentDropdown();
+      applyStudentToUI(getActiveStudent());
+    });
+  </script>
+</body>
+</html>
