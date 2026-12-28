@@ -23,6 +23,7 @@
         .hebrew-font { font-family: 'Heebo', sans-serif; }
         #game-container { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; }
         canvas { display: block; width: 100%; height: 100%; }
+        .allow-select { user-select: text; -webkit-user-select: text; touch-action: auto; }
     </style>
 </head>
 <body>
@@ -31,7 +32,7 @@
     <!-- Top HUD (Mobile-safe wrapping so hearts never clip off-screen) -->
     <div id="hud" class="hidden fixed inset-x-0 top-0 p-2 sm:p-4 pointer-events-none z-20 flex flex-col gap-1.5 sm:gap-2 max-w-full overflow-x-hidden">
         <div class="flex flex-wrap items-center justify-between gap-1.5 w-full">
-            <!-- Row 1 Left: Pause + Hearts (always visible on narrow phones) -->
+            <!-- Row 1 Left: Pause + Hearts -->
             <div class="flex items-center gap-1.5 pointer-events-auto order-1">
                 <button id="pause-btn" class="bg-white/95 hover:bg-amber-50 backdrop-blur-sm px-3 py-1.5 sm:px-4 sm:py-2.5 rounded-2xl shadow-lg border-2 border-indigo-400 text-lg sm:text-2xl leading-none active:scale-90 transition-transform" title="Pause Game">⏸️</button>
                 <div class="bg-white/90 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full shadow-md border-2 border-rose-400 flex items-center gap-0.5 text-sm sm:text-base leading-none shrink-0" id="lives-display">❤️❤️❤️</div>
@@ -55,7 +56,7 @@
                 <button id="sfx-btn" class="pointer-events-auto bg-white/90 backdrop-blur-sm px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full shadow-md border-2 border-emerald-400 text-base sm:text-lg leading-none active:scale-90 transition-transform" title="Toggle Sound Effects (Footsteps & Impacts)">👟</button>
             </div>
 
-            <!-- Row 2 (wraps full-width on narrow phones): Score, Best, Keys -->
+            <!-- Row 2: Score, Best, Keys -->
             <div class="flex items-center gap-1.5 pointer-events-auto order-3 w-full sm:w-auto justify-start sm:justify-end">
                 <div class="bg-white/90 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-2xl shadow-md border-2 border-amber-400 flex items-center gap-1">
                     <span class="text-sm sm:text-lg">⭐</span>
@@ -74,7 +75,7 @@
 
         <div class="flex flex-col items-center gap-1 mt-0.5">
             <div class="bg-white/95 backdrop-blur-md px-5 py-1.5 sm:px-6 sm:py-2 rounded-3xl shadow-xl border-4 border-indigo-500 flex flex-col items-center">
-                <div class="text-[10px] font-bold uppercase tracking-widest text-indigo-400">Find the Picture</div>
+                <div id="hud-mode-label" class="text-[10px] font-bold uppercase tracking-widest text-indigo-400">Find the Picture</div>
                 <div id="word-display" class="hebrew-font text-2xl sm:text-4xl font-extrabold text-slate-900 leading-tight" dir="rtl">---</div>
             </div>
             <div class="bg-slate-900/75 backdrop-blur-sm text-white px-3 py-0.5 sm:px-3.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold flex items-center gap-2.5 shadow-md">
@@ -102,23 +103,32 @@
 
     <!-- Start Screen -->
     <div id="start-screen" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 z-30">
-        <div class="bg-white rounded-3xl shadow-2xl p-4 sm:p-6 max-w-sm w-full text-center border-4 border-indigo-500 max-h-[92dvh] overflow-y-auto">
+        <div class="bg-white rounded-3xl shadow-2xl p-4 sm:p-6 max-w-sm w-full text-center border-4 border-indigo-500 max-h-[92dvh] overflow-y-auto allow-select">
             <div class="text-4xl sm:text-5xl mb-1.5">🏃‍♂️</div>
             <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 mb-0.5">Hebrew Vocab Runner</h1>
-            <p class="text-xs sm:text-sm text-slate-600 mb-1.5">Choose a player, pick your music, and start running!</p>
+            <p class="text-xs sm:text-sm text-slate-600 mb-1.5">Choose a player, pick your mode & music, and start running!</p>
             <div id="cloud-sync-status" class="text-[11px] font-bold text-slate-500 mb-2.5">☁️ Checking Firestore...</div>
 
-            <!-- Player Selector + Teacher Controls -->
+            <!-- Player Selector + Teacher Manage Button -->
             <div class="bg-indigo-50 rounded-2xl p-2.5 sm:p-3 mb-2.5 text-left border border-indigo-200">
                 <div class="flex items-center justify-between mb-1.5">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">👤 Player</span>
-                    <button id="manage-players-btn" type="button" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-100 transition">✏️ Manage</button>
+                    <button id="manage-players-btn" type="button" class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-100 active:scale-95 transition">✏️ Manage</button>
                 </div>
                 <div class="flex gap-1.5 mb-2">
                     <input id="new-player-input" type="text" maxlength="16" placeholder="Student name..." class="flex-1 min-w-0 px-3 py-1.5 rounded-xl border-2 border-indigo-200 text-sm font-bold text-slate-800 focus:outline-none focus:border-indigo-500" />
                     <button id="add-player-btn" type="button" class="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-sm rounded-xl active:scale-95 transition shrink-0">+ Add</button>
                 </div>
-                <div id="player-list" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto"></div>
+                <div id="player-list" class="flex flex-col gap-1.5 max-h-32 overflow-y-auto"></div>
+            </div>
+
+            <!-- Student Play-Mode Toggle (Pictures vs English) -->
+            <div class="bg-indigo-50 rounded-2xl p-2.5 sm:p-3 mb-2.5 text-left border border-indigo-200">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 mb-1.5">🎮 Gate Display Mode</div>
+                <div class="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-xl border border-indigo-200">
+                    <button id="mode-pictures-btn" type="button" class="py-1.5 rounded-lg text-xs font-bold transition bg-indigo-600 text-white shadow-sm">🖼️ Pictures</button>
+                    <button id="mode-english-btn" type="button" class="py-1.5 rounded-lg text-xs font-bold transition text-slate-700 hover:bg-indigo-50">🔤 English</button>
+                </div>
             </div>
 
             <!-- Music Selector on Start Screen -->
@@ -141,14 +151,168 @@
         </div>
     </div>
 
+    <!-- Teacher PIN Modal -->
+    <div id="pin-modal" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 z-40">
+        <div class="bg-white rounded-3xl shadow-2xl p-6 max-w-xs w-full text-center border-4 border-indigo-500 allow-select">
+            <div class="text-4xl mb-1">🔒</div>
+            <h2 class="text-xl font-bold text-slate-900 mb-1">Teacher Access</h2>
+            <p class="text-xs text-slate-500 mb-3">Enter teacher PIN to manage students & vocab cards.</p>
+            <input id="pin-input" type="password" inputmode="numeric" maxlength="12" placeholder="Enter PIN" class="w-full text-center tracking-widest text-xl font-bold px-3 py-2.5 rounded-2xl border-2 border-indigo-200 focus:outline-none focus:border-indigo-500 mb-2" />
+            <div id="pin-error" class="hidden text-xs font-bold text-rose-600 mb-2">Incorrect PIN. Try again.</div>
+            <div class="flex gap-2">
+                <button id="pin-cancel-btn" type="button" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-2xl transition">Cancel</button>
+                <button id="pin-submit-btn" type="button" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm rounded-2xl shadow transition">Unlock</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Teacher Manage Modal -->
+    <div id="manage-modal" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-40">
+        <div class="bg-white rounded-3xl shadow-2xl p-4 sm:p-5 max-w-2xl w-full border-4 border-indigo-500 max-h-[92dvh] flex flex-col allow-select">
+            <!-- Header -->
+            <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-200">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-bold text-slate-900">👩‍🏫 Teacher Manage</h2>
+                    <div class="text-[11px] text-slate-500">Edit players, custom Hebrew/English/picture cards & PIN</div>
+                </div>
+                <button id="close-manage-btn" type="button" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm rounded-xl active:scale-95 transition">✓ Done</button>
+            </div>
+
+            <!-- Scrollable Body -->
+            <div class="overflow-y-auto flex-1 pr-1 flex flex-col gap-3">
+                <!-- Change PIN -->
+                <div class="bg-amber-50 rounded-2xl p-3 border border-amber-200">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1.5">🔑 Change Teacher PIN</div>
+                    <div class="flex flex-wrap gap-2 items-center">
+                        <input id="new-pin-input" type="password" inputmode="numeric" maxlength="12" placeholder="New PIN (min 4 chars)" class="flex-1 min-w-[140px] px-3 py-1.5 rounded-xl border-2 border-amber-300 text-sm font-bold text-slate-800 focus:outline-none focus:border-amber-500 bg-white" />
+                        <button id="save-pin-btn" type="button" class="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-white font-bold text-xs sm:text-sm rounded-xl active:scale-95 transition">Save PIN</button>
+                    </div>
+                    <div id="pin-save-msg" class="hidden text-[11px] font-bold mt-1.5 text-emerald-700"></div>
+                </div>
+
+                <!-- Player Management -->
+                <div class="bg-indigo-50 rounded-2xl p-3 border border-indigo-200">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">👥 Students</span>
+                        <span class="text-[10px] font-bold text-indigo-500">Select a student to edit their cards</span>
+                    </div>
+                    <div id="manage-player-list" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto"></div>
+                </div>
+
+                <!-- Inline Player Edit Box (replaces browser prompt) -->
+                <div id="edit-player-box" class="hidden bg-slate-50 rounded-2xl p-3 border-2 border-indigo-300">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-2">✏️ Edit Student</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input id="edit-player-name-input" type="text" maxlength="16" placeholder="Name" class="sm:col-span-2 px-3 py-1.5 rounded-xl border-2 border-slate-300 text-sm font-bold focus:outline-none focus:border-indigo-500" />
+                        <input id="edit-player-score-input" type="number" min="0" placeholder="High Score" class="px-3 py-1.5 rounded-xl border-2 border-slate-300 text-sm font-bold focus:outline-none focus:border-indigo-500" />
+                    </div>
+                    <div class="flex justify-end gap-2 mt-2">
+                        <button id="cancel-edit-player-btn" type="button" class="px-3 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl">Cancel</button>
+                        <button id="save-edit-player-btn" type="button" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl">Save</button>
+                    </div>
+                </div>
+
+                <!-- Card Editor for Selected Player -->
+                <div class="bg-emerald-50 rounded-2xl p-3 border border-emerald-200">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">🃏 Vocab Cards for <span id="manage-cards-player-name" class="underline">---</span></div>
+                            <div class="text-[10px] font-bold text-emerald-600"><span id="manage-cards-count">0</span> cards in this student's deck</div>
+                        </div>
+                        <button id="reset-deck-btn" type="button" class="px-2.5 py-1 bg-white hover:bg-emerald-100 border border-emerald-400 text-emerald-800 font-bold text-[11px] rounded-xl transition">↺ Reset Starter Deck</button>
+                    </div>
+
+                    <!-- Add / Edit Card Form -->
+                    <div class="bg-white rounded-2xl p-2.5 border border-emerald-200 mb-2.5">
+                        <div class="text-[11px] font-bold text-slate-700 mb-1.5" id="card-form-title">➕ Add New Card</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Hebrew Word (RTL)</label>
+                                <input id="card-he-input" type="text" dir="rtl" placeholder="לדוגמה: אָב" class="hebrew-font w-full px-3 py-1.5 rounded-xl border-2 border-slate-200 text-base font-bold text-slate-900 focus:outline-none focus:border-emerald-500" />
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">English Translation</label>
+                                <input id="card-en-input" type="text" placeholder="e.g. Father" class="w-full px-3 py-1.5 rounded-xl border-2 border-slate-200 text-sm font-bold text-slate-900 focus:outline-none focus:border-emerald-500" />
+                            </div>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end mb-2">
+                            <div class="flex-1 min-w-0">
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Picture URL or Upload Image</label>
+                                <input id="card-img-url-input" type="text" placeholder="https://... (optional)" class="w-full px-3 py-1.5 rounded-xl border-2 border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-500" />
+                            </div>
+                            <label class="px-3 py-1.5 bg-sky-100 hover:bg-sky-200 border border-sky-300 text-sky-800 font-bold text-xs rounded-xl cursor-pointer text-center shrink-0 transition">
+                                📷 Upload Photo
+                                <input id="card-img-file-input" type="file" accept="image/*" class="hidden" />
+                            </label>
+                            <div class="w-12 h-12 rounded-xl border-2 border-slate-200 bg-slate-100 overflow-hidden flex items-center justify-center shrink-0 self-center">
+                                <img id="card-img-preview" src="" alt="" class="hidden w-full h-full object-cover" />
+                                <span id="card-img-placeholder" class="text-lg">🖼️</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-end gap-2">
+                            <button id="card-clear-img-btn" type="button" class="hidden px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs rounded-xl">Clear Img</button>
+                            <button id="card-cancel-edit-btn" type="button" class="hidden px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl">Cancel</button>
+                            <button id="card-save-btn" type="button" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow active:scale-95 transition">Save Card</button>
+                        </div>
+                    </div>
+
+                    <!-- Batch Import Table Section -->
+                    <div class="bg-sky-50 rounded-2xl p-2.5 border border-sky-200 mb-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                            <div>
+                                <div class="text-[11px] font-bold uppercase tracking-wider text-sky-800">📥 Batch Import Table</div>
+                                <div class="text-[10px] font-bold text-sky-600">Columns: Hebrew · English · Photo URL (optional)</div>
+                            </div>
+                            <label class="px-2.5 py-1 bg-white hover:bg-sky-100 border border-sky-300 text-sky-800 font-bold text-[11px] rounded-xl cursor-pointer transition">
+                                📄 Upload CSV/TSV
+                                <input id="batch-file-input" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" class="hidden" />
+                            </label>
+                        </div>
+                        <textarea id="batch-table-input" rows="3" placeholder="Paste rows from Excel / Google Sheets / Word (tab or comma separated)&#10;Example:&#10;אָב, Father, https://example.com/father.jpg&#10;אֵם, Mother, https://example.com/mother.jpg" class="w-full px-2.5 py-1.5 rounded-xl border-2 border-sky-200 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:border-sky-500 mb-2"></textarea>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-3 text-[11px] font-bold text-slate-700">
+                                <label class="flex items-center gap-1 cursor-pointer">
+                                    <input type="radio" name="batch-import-mode" value="append" checked class="accent-sky-600" />
+                                    <span>Append (Add to existing)</span>
+                                </label>
+                                <label class="flex items-center gap-1 cursor-pointer">
+                                    <input type="radio" name="batch-import-mode" value="replace" class="accent-rose-600" />
+                                    <span>Replace all</span>
+                                </label>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span id="batch-preview-count" class="text-[11px] font-bold text-sky-700"></span>
+                                <button id="batch-import-btn" type="button" class="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl shadow active:scale-95 transition">Import Table</button>
+                            </div>
+                        </div>
+                        <div id="batch-import-status" class="hidden text-[11px] font-bold mt-1.5 px-2.5 py-1 rounded-lg bg-white text-emerald-700 border border-emerald-200"></div>
+                    </div>
+
+                    <!-- Cards List -->
+                    <div id="manage-cards-list" class="flex flex-col gap-1.5 max-h-52 overflow-y-auto"></div>
+                </div>
+
+                <div id="manage-status-msg" class="hidden text-center text-xs font-bold py-1.5 px-3 rounded-xl bg-slate-100 text-slate-700"></div>
+            </div>
+        </div>
+    </div>
+
     <!-- Pause Screen -->
     <div id="pause-screen" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 z-30">
         <div class="bg-white rounded-3xl shadow-2xl p-6 max-w-sm w-full text-center border-4 border-indigo-400">
             <div class="text-4xl mb-1">⏸️</div>
             <h2 class="text-2xl font-bold text-slate-900 mb-3">Paused</h2>
-            <div class="bg-slate-100 rounded-2xl p-3 mb-4 flex justify-around text-sm font-bold text-slate-700">
+            <div class="bg-slate-100 rounded-2xl p-3 mb-3 flex justify-around text-sm font-bold text-slate-700">
                 <div>📏 <span id="pause-distance">0</span>m</div>
                 <div>⚡ <span id="pause-speed">18</span> m/s</div>
+            </div>
+            <!-- Gate Display Mode Toggle (also accessible while paused) -->
+            <div class="bg-indigo-50 rounded-2xl p-2.5 mb-3 text-left border border-indigo-200">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 mb-1.5">🎮 Gate Display Mode</div>
+                <div class="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-xl border border-indigo-200">
+                    <button id="pause-mode-pictures-btn" type="button" class="py-1.5 rounded-lg text-xs font-bold transition bg-indigo-600 text-white shadow-sm">🖼️ Pictures</button>
+                    <button id="pause-mode-english-btn" type="button" class="py-1.5 rounded-lg text-xs font-bold transition text-slate-700 hover:bg-indigo-50">🔤 English</button>
+                </div>
             </div>
             <div class="bg-indigo-50 rounded-2xl p-3 mb-4 text-left border border-indigo-200">
                 <div class="flex items-center justify-between mb-2">
@@ -206,6 +370,7 @@
             getFirestore,
             collection,
             doc,
+            getDoc,
             setDoc,
             deleteDoc,
             getDocs,
@@ -232,6 +397,7 @@
 
         let db = null;
         let playersCol = null;
+        let teacherSettingsRef = null;
         let cloudReady = false;
         const deletedPlayerIds = new Set();
 
@@ -248,30 +414,47 @@
                              window.location.hostname.includes('scf.usercontent.goog') ||
                              window.location.hostname === 'localhost';
 
-        const vocab = [
-            { he: 'אָב', img: 'https://i.postimg.cc/59Lx19Yw/IMG-4738.jpg', en: 'אָב' },
-            { he: 'אָדוֹן', img: 'https://i.postimg.cc/KcBZFckp/IMG-4730.jpg', en: 'אָדוֹן' },
-            { he: 'אָדָם', img: 'https://i.postimg.cc/mZCbRZzw/IMG-4731.jpg', en: 'אָדָם' },
-            { he: 'אַדָמָה', img: 'https://i.postimg.cc/wxL6HxyF/IMG-4732.jpg', en: 'אַדָמָה' },
-            { he: 'אֹהֶל', img: 'https://i.postimg.cc/G3Gcr38q/IMG-4733.jpg', en: 'אֹהֶל' },
-            { he: 'אוּלַי', img: 'https://i.postimg.cc/fWmwZWtg/IMG-4656.jpg', en: 'אוּלַי' },
-            { he: 'אָח', img: 'https://i.postimg.cc/zDKJ5DbS/IMG-4734.jpg', en: 'אָח' },
-            { he: 'אֶחָד', img: 'https://i.postimg.cc/h4TSg4z5/IMG-4658.jpg', en: 'אֶחָד' },
-            { he: 'אָחוֹת', img: 'https://i.postimg.cc/dQrqvQkj/IMG-4735.jpg', en: 'אָחוֹת' },
-            { he: 'אֵין', img: 'https://i.postimg.cc/c1wsZ1gc/IMG-4736.jpg', en: 'אֵין' },
-            { he: 'אִיֹש', img: 'https://i.postimg.cc/mZCbRZzw/IMG-4731.jpg', en: 'אִיֹש' },
-            { he: 'אוֹכֶל', img: 'https://i.postimg.cc/xjM0YjJZ/IMG-4657.jpg', en: 'אוֹכֶל' },
-            { he: 'אֶל', img: 'https://i.postimg.cc/9XZWVXRK/aa71b8b3-38e6-32b2-e969-e997f28ff491.jpg', en: 'אֶל' },
-            { he: 'אֵם', img: 'https://i.postimg.cc/CMkFYMBq/IMG-4742.jpg', en: 'אֵם' },
-            { he: 'אָמַר', img: 'https://i.postimg.cc/G3Gcr386/IMG-4654.jpg', en: 'אָמַר' },
-            { he: 'גָדוֹל', img: 'https://i.postimg.cc/xjM0YjJ6/df180ef6-88af-ce15-0cb8-d7245291f9ea.jpg', en: 'גָדוֹל' },
-            { he: 'הָלַךְ', img: 'https://i.postimg.cc/kMKn9M6Z/IMG-4631.jpg', en: 'הָלַךְ' },
-            { he: 'יֵֹש', img: 'https://i.postimg.cc/ZYpTZYBp/IMG-4737.jpg', en: 'יֵֹש' },
-            { he: 'לָקַח', img: 'https://i.postimg.cc/9XZWVXRP/IMG-4739.jpg', en: 'לָקַח' },
-            { he: 'נָתַן', img: 'https://i.postimg.cc/SQCyqQ28/IMG-4740.jpg', en: 'נָתַן' },
-            { he: 'עַל', img: 'https://i.postimg.cc/fWmwZWtY/IMG-4741.jpg', en: 'עַל' },
-            { he: 'קָטָן', img: 'https://i.postimg.cc/59Lx19YP/25e91370-3aa8-c76d-d052-b2aeab51ee85.jpg', en: 'קָטָן' }
+        // Default 22-word starter deck (each player gets their own editable copy)
+        const DEFAULT_VOCAB = [
+            { he: 'אָב', img: 'https://i.postimg.cc/59Lx19Yw/IMG-4738.jpg', en: 'Father' },
+            { he: 'אָדוֹן', img: 'https://i.postimg.cc/KcBZFckp/IMG-4730.jpg', en: 'Master / Lord' },
+            { he: 'אָדָם', img: 'https://i.postimg.cc/mZCbRZzw/IMG-4731.jpg', en: 'Person / Man' },
+            { he: 'אַדָמָה', img: 'https://i.postimg.cc/wxL6HxyF/IMG-4732.jpg', en: 'Ground / Land' },
+            { he: 'אֹהֶל', img: 'https://i.postimg.cc/G3Gcr38q/IMG-4733.jpg', en: 'Tent' },
+            { he: 'אוּלַי', img: 'https://i.postimg.cc/fWmwZWtg/IMG-4656.jpg', en: 'Maybe' },
+            { he: 'אָח', img: 'https://i.postimg.cc/zDKJ5DbS/IMG-4734.jpg', en: 'Brother' },
+            { he: 'אֶחָד', img: 'https://i.postimg.cc/h4TSg4z5/IMG-4658.jpg', en: 'One' },
+            { he: 'אָחוֹת', img: 'https://i.postimg.cc/dQrqvQkj/IMG-4735.jpg', en: 'Sister' },
+            { he: 'אֵין', img: 'https://i.postimg.cc/c1wsZ1gc/IMG-4736.jpg', en: 'There is not' },
+            { he: 'אִיֹש', img: 'https://i.postimg.cc/mZCbRZzw/IMG-4731.jpg', en: 'Man' },
+            { he: 'אוֹכֶל', img: 'https://i.postimg.cc/xjM0YjJZ/IMG-4657.jpg', en: 'Food' },
+            { he: 'אֶל', img: 'https://i.postimg.cc/9XZWVXRK/aa71b8b3-38e6-32b2-e969-e997f28ff491.jpg', en: 'To / Toward' },
+            { he: 'אֵם', img: 'https://i.postimg.cc/CMkFYMBq/IMG-4742.jpg', en: 'Mother' },
+            { he: 'אָמַר', img: 'https://i.postimg.cc/G3Gcr386/IMG-4654.jpg', en: 'Said' },
+            { he: 'גָדוֹל', img: 'https://i.postimg.cc/xjM0YjJ6/df180ef6-88af-ce15-0cb8-d7245291f9ea.jpg', en: 'Big' },
+            { he: 'הָלַךְ', img: 'https://i.postimg.cc/kMKn9M6Z/IMG-4631.jpg', en: 'Walked / Went' },
+            { he: 'יֵֹש', img: 'https://i.postimg.cc/ZYpTZYBp/IMG-4737.jpg', en: 'There is' },
+            { he: 'לָקַח', img: 'https://i.postimg.cc/9XZWVXRP/IMG-4739.jpg', en: 'Took' },
+            { he: 'נָתַן', img: 'https://i.postimg.cc/SQCyqQ28/IMG-4740.jpg', en: 'Gave' },
+            { he: 'עַל', img: 'https://i.postimg.cc/fWmwZWtY/IMG-4741.jpg', en: 'On / Upon' },
+            { he: 'קָטָן', img: 'https://i.postimg.cc/59Lx19YP/25e91370-3aa8-c76d-d052-b2aeab51ee85.jpg', en: 'Small' }
         ];
+
+        function cloneDefaultVocab() {
+            return DEFAULT_VOCAB.map(c => ({ he: c.he, en: c.en, img: c.img }));
+        }
+
+        function normalizeCards(cards) {
+            if (!Array.isArray(cards) || cards.length === 0) return cloneDefaultVocab();
+            const cleaned = cards
+                .filter(c => c && typeof c.he === 'string' && c.he.trim() !== '')
+                .map(c => ({
+                    he: c.he.trim(),
+                    en: typeof c.en === 'string' && c.en.trim() !== '' ? c.en.trim() : c.he.trim(),
+                    img: typeof c.img === 'string' ? c.img.trim() : ''
+                }));
+            return cleaned.length > 0 ? cleaned : cloneDefaultVocab();
+        }
 
         function shuffleArray(arr) {
             const copy = arr.slice();
@@ -282,8 +465,10 @@
             return copy;
         }
 
+        // --- DOM Elements ---
         const container = document.getElementById('game-container');
         const hud = document.getElementById('hud');
+        const hudModeLabel = document.getElementById('hud-mode-label');
         const touchControls = document.getElementById('touch-controls');
         const startScreen = document.getElementById('start-screen');
         const pauseScreen = document.getElementById('pause-screen');
@@ -312,6 +497,53 @@
         const switchPlayerBtn = document.getElementById('switch-player-btn');
         const feedbackBanner = document.getElementById('feedback-banner');
         const feedbackText = document.getElementById('feedback-text');
+
+        const modePicturesBtn = document.getElementById('mode-pictures-btn');
+        const modeEnglishBtn = document.getElementById('mode-english-btn');
+        const pauseModePicturesBtn = document.getElementById('pause-mode-pictures-btn');
+        const pauseModeEnglishBtn = document.getElementById('pause-mode-english-btn');
+
+        // PIN & Manage modal elements
+        const pinModal = document.getElementById('pin-modal');
+        const pinInput = document.getElementById('pin-input');
+        const pinError = document.getElementById('pin-error');
+        const pinCancelBtn = document.getElementById('pin-cancel-btn');
+        const pinSubmitBtn = document.getElementById('pin-submit-btn');
+
+        const manageModal = document.getElementById('manage-modal');
+        const closeManageBtn = document.getElementById('close-manage-btn');
+        const newPinInput = document.getElementById('new-pin-input');
+        const savePinBtn = document.getElementById('save-pin-btn');
+        const pinSaveMsg = document.getElementById('pin-save-msg');
+        const managePlayerList = document.getElementById('manage-player-list');
+        const editPlayerBox = document.getElementById('edit-player-box');
+        const editPlayerNameInput = document.getElementById('edit-player-name-input');
+        const editPlayerScoreInput = document.getElementById('edit-player-score-input');
+        const cancelEditPlayerBtn = document.getElementById('cancel-edit-player-btn');
+        const saveEditPlayerBtn = document.getElementById('save-edit-player-btn');
+
+        const manageCardsPlayerName = document.getElementById('manage-cards-player-name');
+        const manageCardsCount = document.getElementById('manage-cards-count');
+        const resetDeckBtn = document.getElementById('reset-deck-btn');
+        const cardFormTitle = document.getElementById('card-form-title');
+        const cardHeInput = document.getElementById('card-he-input');
+        const cardEnInput = document.getElementById('card-en-input');
+        const cardImgUrlInput = document.getElementById('card-img-url-input');
+        const cardImgFileInput = document.getElementById('card-img-file-input');
+        const cardImgPreview = document.getElementById('card-img-preview');
+        const cardImgPlaceholder = document.getElementById('card-img-placeholder');
+        const cardClearImgBtn = document.getElementById('card-clear-img-btn');
+        const cardCancelEditBtn = document.getElementById('card-cancel-edit-btn');
+        const cardSaveBtn = document.getElementById('card-save-btn');
+        const manageCardsList = document.getElementById('manage-cards-list');
+        const manageStatusMsg = document.getElementById('manage-status-msg');
+
+        // Batch Import elements
+        const batchFileInput = document.getElementById('batch-file-input');
+        const batchTableInput = document.getElementById('batch-table-input');
+        const batchPreviewCount = document.getElementById('batch-preview-count');
+        const batchImportBtn = document.getElementById('batch-import-btn');
+        const batchImportStatus = document.getElementById('batch-import-status');
 
         const startBtn = document.getElementById('start-btn');
         const pauseBtn = document.getElementById('pause-btn');
@@ -532,24 +764,19 @@
         const capMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
 
         const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 1.05, 16), bodyMat);
-        torso.position.y = 1.45;
-        player.add(torso);
+        torso.position.y = 1.45; player.add(torso);
 
         const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.68, 0.28), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 }));
-        backpack.position.set(0, 1.5, 0.36);
-        player.add(backpack);
+        backpack.position.set(0, 1.5, 0.36); player.add(backpack);
 
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 20), skinMat);
-        head.position.y = 2.38;
-        player.add(head);
+        head.position.y = 2.38; player.add(head);
 
         const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
-        capDome.position.y = 2.48;
-        player.add(capDome);
+        capDome.position.y = 2.48; player.add(capDome);
 
         const capBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.08, 16, 1, false, -Math.PI * 0.4, Math.PI * 0.8), capMat);
-        capBrim.position.set(0, 2.5, -0.2);
-        player.add(capBrim);
+        capBrim.position.set(0, 2.5, -0.2); player.add(capBrim);
 
         const legL = new THREE.Group(); legL.position.set(-0.22, 0.9, 0);
         const legLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.78, 12), pantsMat); legLMesh.position.y = -0.39;
@@ -581,21 +808,40 @@
         let currentTargetWord = null, currentTargetLane = 1;
         let activeGates = [], activeObstacles = [];
 
-        // --- Players & Teacher Management ---
+        // --- Play Mode, Players, Cards & Teacher PIN ---
         const STORAGE_PLAYERS_KEY = 'hebrewVocabRunner_players';
         const STORAGE_CURRENT_PLAYER_KEY = 'hebrewVocabRunner_currentPlayer';
         const STORAGE_MUSIC_TRACK_KEY = 'hebrewVocabRunner_musicTrack';
         const STORAGE_SFX_KEY = 'hebrewVocabRunner_sfxEnabled';
+        const STORAGE_PLAY_MODE_KEY = 'hebrewVocabRunner_playMode';
+        const STORAGE_TEACHER_PIN_KEY = 'hebrewVocabRunner_teacherPin';
 
-        let players = [{ name: 'Player 1', highScore: 0 }];
+        let players = [{ name: 'Player 1', highScore: 0, cards: cloneDefaultVocab() }];
         let currentPlayerName = 'Player 1';
-        let isManageMode = false;
+        let playMode = 'pictures'; // 'pictures' | 'english'
+        let teacherPin = '1234';
+
+        // Manage modal local state
+        let manageSelectedPlayerName = 'Player 1';
+        let editingPlayerOldName = null;
+        let editingCardIndex = null;
+        let uploadedCardImageDataUrl = '';
 
         function savePlayersToStorage() {
             try {
                 localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
                 localStorage.setItem(STORAGE_CURRENT_PLAYER_KEY, currentPlayerName);
-            } catch (err) { console.warn(err); }
+            } catch (err) {
+                console.warn('localStorage save error:', err);
+            }
+        }
+
+        function savePinToStorage() {
+            try { localStorage.setItem(STORAGE_TEACHER_PIN_KEY, teacherPin); } catch (err) { console.warn(err); }
+        }
+
+        function savePlayModeToStorage() {
+            try { localStorage.setItem(STORAGE_PLAY_MODE_KEY, playMode); } catch (err) { console.warn(err); }
         }
 
         function saveAudioPrefsToStorage() {
@@ -607,17 +853,29 @@
 
         function loadSavedStateFromStorage() {
             try {
+                const savedPin = localStorage.getItem(STORAGE_TEACHER_PIN_KEY);
+                if (savedPin && savedPin.trim().length > 0) teacherPin = savedPin.trim();
+
+                const savedMode = localStorage.getItem(STORAGE_PLAY_MODE_KEY);
+                if (savedMode === 'english' || savedMode === 'pictures') playMode = savedMode;
+
                 const rawPlayers = localStorage.getItem(STORAGE_PLAYERS_KEY);
                 if (rawPlayers) {
                     const parsed = JSON.parse(rawPlayers);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        players = parsed.filter(p => p && typeof p.name === 'string' && p.name.trim() !== '')
-                            .map(p => ({ name: p.name.trim(), highScore: Number(p.highScore) || 0 }));
+                        players = parsed
+                            .filter(p => p && typeof p.name === 'string' && p.name.trim() !== '')
+                            .map(p => ({
+                                name: p.name.trim(),
+                                highScore: Number(p.highScore) || 0,
+                                cards: normalizeCards(p.cards)
+                            }));
                     }
                 }
                 const savedCurrent = localStorage.getItem(STORAGE_CURRENT_PLAYER_KEY);
                 if (savedCurrent && players.some(p => p.name === savedCurrent)) currentPlayerName = savedCurrent;
                 else if (players.length > 0) currentPlayerName = players[0].name;
+                manageSelectedPlayerName = currentPlayerName;
 
                 const savedTrack = localStorage.getItem(STORAGE_MUSIC_TRACK_KEY);
                 if (savedTrack !== null) {
@@ -636,7 +894,13 @@
             const byKey = new Map();
             players.forEach(p => {
                 const id = playerDocId(p.name);
-                if (!deletedPlayerIds.has(id)) byKey.set(id, { name: p.name, highScore: Number(p.highScore) || 0 });
+                if (!deletedPlayerIds.has(id)) {
+                    byKey.set(id, {
+                        name: p.name,
+                        highScore: Number(p.highScore) || 0,
+                        cards: normalizeCards(p.cards)
+                    });
+                }
             });
             cloudEntries.forEach(cp => {
                 const id = playerDocId(cp.name);
@@ -644,23 +908,72 @@
                 const existing = byKey.get(id);
                 byKey.set(id, {
                     name: cp.name,
-                    highScore: existing ? Math.max(existing.highScore, Number(cp.highScore) || 0) : (Number(cp.highScore) || 0)
+                    highScore: existing ? Math.max(existing.highScore, Number(cp.highScore) || 0) : (Number(cp.highScore) || 0),
+                    cards: Array.isArray(cp.cards) && cp.cards.length > 0
+                        ? normalizeCards(cp.cards)
+                        : (existing ? existing.cards : cloneDefaultVocab())
                 });
             });
             const merged = Array.from(byKey.values());
             if (merged.length > 0) {
                 players = merged;
                 if (!players.some(p => p.name === currentPlayerName)) currentPlayerName = players[0].name;
+                if (!players.some(p => p.name === manageSelectedPlayerName)) manageSelectedPlayerName = currentPlayerName;
             }
+        }
+
+        function getPlayerByName(name) {
+            return players.find(x => x.name === name) || players[0];
         }
 
         function getCurrentPlayer() {
             let p = players.find(x => x.name === currentPlayerName);
             if (!p) {
-                p = players[0] || { name: 'Player 1', highScore: 0 };
+                p = players[0] || { name: 'Player 1', highScore: 0, cards: cloneDefaultVocab() };
                 currentPlayerName = p.name;
             }
+            if (!Array.isArray(p.cards) || p.cards.length === 0) p.cards = cloneDefaultVocab();
             return p;
+        }
+
+        function syncPlayModeUI() {
+            const isPic = playMode === 'pictures';
+            const activeCls = 'py-1.5 rounded-lg text-xs font-bold transition bg-indigo-600 text-white shadow-sm';
+            const inactiveCls = 'py-1.5 rounded-lg text-xs font-bold transition text-slate-700 hover:bg-indigo-50';
+            modePicturesBtn.className = isPic ? activeCls : inactiveCls;
+            modeEnglishBtn.className = !isPic ? activeCls : inactiveCls;
+            if (pauseModePicturesBtn) pauseModePicturesBtn.className = isPic ? activeCls : inactiveCls;
+            if (pauseModeEnglishBtn) pauseModeEnglishBtn.className = !isPic ? activeCls : inactiveCls;
+            hudModeLabel.textContent = isPic ? 'Find the Picture' : 'Find the Translation';
+        }
+
+        function setPlayMode(mode) {
+            playMode = mode;
+            savePlayModeToStorage();
+            syncPlayModeUI();
+        }
+
+        modePicturesBtn.addEventListener('click', () => setPlayMode('pictures'));
+        modeEnglishBtn.addEventListener('click', () => setPlayMode('english'));
+        if (pauseModePicturesBtn) pauseModePicturesBtn.addEventListener('click', () => setPlayMode('pictures'));
+        if (pauseModeEnglishBtn) pauseModeEnglishBtn.addEventListener('click', () => setPlayMode('english'));
+
+        async function savePlayerToFirestore(playerObj, isNewHighScore = false) {
+            if (!cloudReady || !playersCol) return;
+            try {
+                const ref = doc(playersCol, playerDocId(playerObj.name));
+                const payload = {
+                    name: playerObj.name,
+                    highScore: Number(playerObj.highScore) || 0,
+                    cards: normalizeCards(playerObj.cards),
+                    updatedAt: serverTimestamp()
+                };
+                if (isNewHighScore) payload.lastDistance = Math.floor(distanceTraveled);
+                await setDoc(ref, payload, { merge: true });
+            } catch (err) {
+                console.warn('Firestore write failed:', err);
+                setSyncStatus('⚠️ Cloud write error (kept locally)');
+            }
         }
 
         async function deletePlayerFromFirestore(name) {
@@ -673,86 +986,33 @@
             }
         }
 
+        async function savePinToFirestore(pin) {
+            if (!cloudReady || !teacherSettingsRef) return;
+            try {
+                await setDoc(teacherSettingsRef, { pin, updatedAt: serverTimestamp() }, { merge: true });
+            } catch (err) {
+                console.warn('Firestore PIN save failed:', err);
+            }
+        }
+
         function renderPlayerList() {
             playerList.innerHTML = '';
             players.forEach(p => {
-                const row = document.createElement('div');
                 const active = p.name === currentPlayerName;
-                row.className = 'flex items-center justify-between gap-1.5';
-
+                const count = Array.isArray(p.cards) ? p.cards.length : DEFAULT_VOCAB.length;
                 const selectBtn = document.createElement('button');
                 selectBtn.type = 'button';
                 selectBtn.className = active
-                    ? 'flex-1 text-left px-2.5 py-1 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm truncate'
-                    : 'flex-1 text-left px-2.5 py-1 rounded-xl text-xs font-bold bg-white text-slate-700 border border-indigo-200 hover:bg-indigo-100 truncate';
-                selectBtn.textContent = `${p.name} (👑${p.highScore})`;
+                    ? 'w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm flex items-center justify-between gap-2'
+                    : 'w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-indigo-200 hover:bg-indigo-100 flex items-center justify-between gap-2';
+                selectBtn.innerHTML = `<span class="truncate">${p.name}</span><span class="shrink-0 opacity-90">🃏${count} · 👑${p.highScore}</span>`;
                 selectBtn.addEventListener('click', () => {
                     currentPlayerName = p.name;
                     savePlayersToStorage();
                     renderPlayerList();
                     updateHUD();
                 });
-                row.appendChild(selectBtn);
-
-                if (isManageMode) {
-                    const editBtn = document.createElement('button');
-                    editBtn.type = 'button';
-                    editBtn.className = 'px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-900 hover:bg-amber-200';
-                    editBtn.textContent = 'Edit';
-                    editBtn.title = 'Rename or edit high score';
-                    editBtn.addEventListener('click', async () => {
-                        const nextName = prompt('Player name:', p.name);
-                        if (nextName === null) return;
-                        const trimmed = nextName.trim();
-                        if (!trimmed) return;
-                        const nextScoreRaw = prompt('High score:', String(p.highScore));
-                        if (nextScoreRaw === null) return;
-                        const nextScore = Math.max(0, parseInt(nextScoreRaw, 10) || 0);
-
-                        const oldId = playerDocId(p.name);
-                        const newId = playerDocId(trimmed);
-                        if (oldId !== newId) {
-                            deletedPlayerIds.add(oldId);
-                            await deletePlayerFromFirestore(p.name);
-                        }
-                        deletedPlayerIds.delete(newId);
-                        p.name = trimmed;
-                        p.highScore = nextScore;
-                        if (currentPlayerName === p.name || active) currentPlayerName = trimmed;
-
-                        savePlayersToStorage();
-                        renderPlayerList();
-                        renderLeaderboard();
-                        updateHUD();
-                        await savePlayerToFirestore(p, false);
-                    });
-                    row.appendChild(editBtn);
-
-                    const delBtn = document.createElement('button');
-                    delBtn.type = 'button';
-                    delBtn.className = 'px-2 py-1 rounded-lg text-[11px] font-bold bg-rose-100 text-rose-800 hover:bg-rose-200';
-                    delBtn.textContent = 'Del';
-                    delBtn.title = 'Delete player';
-                    delBtn.addEventListener('click', async () => {
-                        if (players.length <= 1) {
-                            alert('At least one player must remain.');
-                            return;
-                        }
-                        if (!confirm(`Delete "${p.name}"?`)) return;
-                        const id = playerDocId(p.name);
-                        deletedPlayerIds.add(id);
-                        players = players.filter(x => x !== p);
-                        if (currentPlayerName === p.name) currentPlayerName = players[0].name;
-                        savePlayersToStorage();
-                        renderPlayerList();
-                        renderLeaderboard();
-                        updateHUD();
-                        await deletePlayerFromFirestore(p.name);
-                    });
-                    row.appendChild(delBtn);
-                }
-
-                playerList.appendChild(row);
+                playerList.appendChild(selectBtn);
             });
         }
 
@@ -769,19 +1029,6 @@
             });
         }
 
-        async function savePlayerToFirestore(playerObj, isNewHighScore = false) {
-            if (!cloudReady || !playersCol) return;
-            try {
-                const ref = doc(playersCol, playerDocId(playerObj.name));
-                const payload = { name: playerObj.name, highScore: Number(playerObj.highScore) || 0, updatedAt: serverTimestamp() };
-                if (isNewHighScore) payload.lastDistance = Math.floor(distanceTraveled);
-                await setDoc(ref, payload, { merge: true });
-            } catch (err) {
-                console.warn('Firestore write failed:', err);
-                setSyncStatus('⚠️ Cloud write error (kept locally)');
-            }
-        }
-
         async function addNewPlayer() {
             const name = newPlayerInput.value.trim();
             if (!name) return;
@@ -792,10 +1039,11 @@
                 currentPlayerName = existing.name;
                 targetPlayer = existing;
             } else {
-                targetPlayer = { name, highScore: 0 };
+                targetPlayer = { name, highScore: 0, cards: cloneDefaultVocab() };
                 players.push(targetPlayer);
                 currentPlayerName = name;
             }
+            manageSelectedPlayerName = currentPlayerName;
             newPlayerInput.value = '';
             savePlayersToStorage();
             renderPlayerList();
@@ -803,6 +1051,531 @@
             await savePlayerToFirestore(targetPlayer, false);
         }
 
+        // --- Manage Modal Helpers ---
+        function showManageStatus(msg, isError = false) {
+            manageStatusMsg.textContent = msg;
+            manageStatusMsg.className = `text-center text-xs font-bold py-1.5 px-3 rounded-xl ${isError ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`;
+            manageStatusMsg.classList.remove('hidden');
+            clearTimeout(manageStatusMsg._t);
+            manageStatusMsg._t = setTimeout(() => manageStatusMsg.classList.add('hidden'), 2600);
+        }
+
+        function setCardPreviewImage(src) {
+            if (src && src.trim() !== '') {
+                cardImgPreview.src = src.trim();
+                cardImgPreview.classList.remove('hidden');
+                cardImgPlaceholder.classList.add('hidden');
+                cardClearImgBtn.classList.remove('hidden');
+            } else {
+                cardImgPreview.src = '';
+                cardImgPreview.classList.add('hidden');
+                cardImgPlaceholder.classList.remove('hidden');
+                cardClearImgBtn.classList.add('hidden');
+            }
+        }
+
+        function resetCardForm() {
+            editingCardIndex = null;
+            uploadedCardImageDataUrl = '';
+            cardFormTitle.textContent = '➕ Add New Card';
+            cardHeInput.value = '';
+            cardEnInput.value = '';
+            cardImgUrlInput.value = '';
+            cardImgFileInput.value = '';
+            cardCancelEditBtn.classList.add('hidden');
+            setCardPreviewImage('');
+        }
+
+        function renderManagePlayers() {
+            managePlayerList.innerHTML = '';
+            players.forEach(p => {
+                const isSelected = p.name === manageSelectedPlayerName;
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-1.5';
+
+                const selectBtn = document.createElement('button');
+                selectBtn.type = 'button';
+                selectBtn.className = isSelected
+                    ? 'flex-1 text-left px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm truncate'
+                    : 'flex-1 text-left px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-indigo-200 hover:bg-indigo-100 truncate';
+                selectBtn.textContent = `${p.name} (🃏${(p.cards || []).length} · 👑${p.highScore})`;
+                selectBtn.addEventListener('click', () => {
+                    manageSelectedPlayerName = p.name;
+                    resetCardForm();
+                    renderManagePlayers();
+                    renderManageCards();
+                });
+                row.appendChild(selectBtn);
+
+                const editBtn = document.createElement('button');
+                editBtn.type = 'button';
+                editBtn.className = 'px-2 py-1.5 rounded-xl text-[11px] font-bold bg-amber-100 text-amber-900 hover:bg-amber-200';
+                editBtn.textContent = 'Edit';
+                editBtn.addEventListener('click', () => {
+                    editingPlayerOldName = p.name;
+                    editPlayerNameInput.value = p.name;
+                    editPlayerScoreInput.value = String(p.highScore);
+                    editPlayerBox.classList.remove('hidden');
+                    editPlayerNameInput.focus();
+                });
+                row.appendChild(editBtn);
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'px-2 py-1.5 rounded-xl text-[11px] font-bold bg-rose-100 text-rose-800 hover:bg-rose-200';
+                delBtn.textContent = 'Delete';
+                delBtn.title = `Delete ${p.name}`;
+                delBtn.addEventListener('click', async () => {
+                    if (players.length <= 1) {
+                        showManageStatus('At least one player must remain.', true);
+                        return;
+                    }
+                    const id = playerDocId(p.name);
+                    deletedPlayerIds.add(id);
+                    players = players.filter(x => x !== p);
+                    if (currentPlayerName === p.name) currentPlayerName = players[0].name;
+                    if (manageSelectedPlayerName === p.name) manageSelectedPlayerName = players[0].name;
+                    savePlayersToStorage();
+                    renderPlayerList();
+                    renderManagePlayers();
+                    renderManageCards();
+                    renderLeaderboard();
+                    updateHUD();
+                    await deletePlayerFromFirestore(p.name);
+                    showManageStatus(`Deleted "${p.name}".`);
+                });
+                row.appendChild(delBtn);
+
+                managePlayerList.appendChild(row);
+            });
+        }
+
+        function renderManageCards() {
+            const p = getPlayerByName(manageSelectedPlayerName);
+            if (!p) return;
+            if (!Array.isArray(p.cards)) p.cards = cloneDefaultVocab();
+            manageCardsPlayerName.textContent = p.name;
+            manageCardsCount.textContent = String(p.cards.length);
+            manageCardsList.innerHTML = '';
+
+            p.cards.forEach((card, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-2 bg-white p-2 rounded-xl border border-emerald-200';
+
+                const thumb = document.createElement('div');
+                thumb.className = 'w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0';
+                if (card.img) {
+                    const im = document.createElement('img');
+                    im.src = card.img;
+                    im.alt = card.en || card.he;
+                    im.className = 'w-full h-full object-cover';
+                    im.onerror = () => { thumb.innerHTML = '<span class="text-sm">🖼️</span>'; };
+                    thumb.appendChild(im);
+                } else {
+                    thumb.innerHTML = '<span class="text-sm">🔤</span>';
+                }
+                row.appendChild(thumb);
+
+                const info = document.createElement('div');
+                info.className = 'flex-1 min-w-0';
+                info.innerHTML = `<div class="hebrew-font text-base font-extrabold text-slate-900 leading-tight truncate" dir="rtl">${card.he}</div><div class="text-xs font-bold text-slate-500 truncate">${card.en || '—'}</div>`;
+                row.appendChild(info);
+
+                const editBtn = document.createElement('button');
+                editBtn.type = 'button';
+                editBtn.className = 'px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 shrink-0';
+                editBtn.textContent = 'Edit';
+                editBtn.addEventListener('click', () => {
+                    editingCardIndex = idx;
+                    cardFormTitle.textContent = `✏️ Editing Card #${idx + 1}`;
+                    cardHeInput.value = card.he;
+                    cardEnInput.value = card.en || '';
+                    if (card.img && card.img.startsWith('data:')) {
+                        uploadedCardImageDataUrl = card.img;
+                        cardImgUrlInput.value = '';
+                        setCardPreviewImage(card.img);
+                    } else {
+                        uploadedCardImageDataUrl = '';
+                        cardImgUrlInput.value = card.img || '';
+                        setCardPreviewImage(card.img || '');
+                    }
+                    cardCancelEditBtn.classList.remove('hidden');
+                    cardHeInput.focus();
+                });
+                row.appendChild(editBtn);
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'px-2 py-1 rounded-lg text-[11px] font-bold bg-rose-100 text-rose-800 hover:bg-rose-200 shrink-0';
+                delBtn.textContent = 'Del';
+                delBtn.addEventListener('click', async () => {
+                    if (p.cards.length <= 3) {
+                        showManageStatus('Keep at least 3 cards in a deck so all 3 lanes can spawn.', true);
+                        return;
+                    }
+                    p.cards.splice(idx, 1);
+                    if (editingCardIndex === idx) resetCardForm();
+                    savePlayersToStorage();
+                    renderManagePlayers();
+                    renderManageCards();
+                    renderPlayerList();
+                    await savePlayerToFirestore(p, false);
+                    showManageStatus('Card deleted.');
+                });
+                row.appendChild(delBtn);
+
+                manageCardsList.appendChild(row);
+            });
+        }
+
+        function resizeImageFileToDataUrl(file, maxSize = 256) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        let w = img.width, h = img.height;
+                        if (w > h) {
+                            if (w > maxSize) { h = Math.round(h * maxSize / w); w = maxSize; }
+                        } else {
+                            if (h > maxSize) { w = Math.round(w * maxSize / h); h = maxSize; }
+                        }
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, w, h);
+                        resolve(canvas.toDataURL('image/jpeg', 0.8));
+                    };
+                    img.onerror = reject;
+                    img.src = e.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // --- PIN & Manage Modal Events ---
+        function openPinModal() {
+            pinInput.value = '';
+            pinError.classList.add('hidden');
+            pinModal.classList.remove('hidden');
+            setTimeout(() => pinInput.focus(), 60);
+        }
+
+        function tryUnlockManage() {
+            if (pinInput.value.trim() === teacherPin) {
+                pinModal.classList.add('hidden');
+                manageSelectedPlayerName = currentPlayerName;
+                editPlayerBox.classList.add('hidden');
+                pinSaveMsg.classList.add('hidden');
+                newPinInput.value = '';
+                resetCardForm();
+                renderManagePlayers();
+                renderManageCards();
+                manageModal.classList.remove('hidden');
+            } else {
+                pinError.classList.remove('hidden');
+                pinInput.select();
+            }
+        }
+
+        managePlayersBtn.addEventListener('click', openPinModal);
+        pinCancelBtn.addEventListener('click', () => pinModal.classList.add('hidden'));
+        pinSubmitBtn.addEventListener('click', tryUnlockManage);
+        pinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlockManage(); });
+        closeManageBtn.addEventListener('click', () => {
+            manageModal.classList.add('hidden');
+            renderPlayerList();
+        });
+
+        savePinBtn.addEventListener('click', async () => {
+            const nextPin = newPinInput.value.trim();
+            if (nextPin.length < 4) {
+                pinSaveMsg.textContent = 'PIN must be at least 4 characters.';
+                pinSaveMsg.className = 'text-[11px] font-bold mt-1.5 text-rose-600';
+                pinSaveMsg.classList.remove('hidden');
+                return;
+            }
+            teacherPin = nextPin;
+            savePinToStorage();
+            await savePinToFirestore(teacherPin);
+            newPinInput.value = '';
+            pinSaveMsg.textContent = '✅ Teacher PIN updated!';
+            pinSaveMsg.className = 'text-[11px] font-bold mt-1.5 text-emerald-700';
+            pinSaveMsg.classList.remove('hidden');
+        });
+
+        cancelEditPlayerBtn.addEventListener('click', () => {
+            editingPlayerOldName = null;
+            editPlayerBox.classList.add('hidden');
+        });
+
+        saveEditPlayerBtn.addEventListener('click', async () => {
+            if (!editingPlayerOldName) return;
+            const p = players.find(x => x.name === editingPlayerOldName);
+            if (!p) return;
+            const nextName = editPlayerNameInput.value.trim();
+            if (!nextName) return;
+            const nextScore = Math.max(0, parseInt(editPlayerScoreInput.value, 10) || 0);
+
+            const oldId = playerDocId(p.name);
+            const newId = playerDocId(nextName);
+            if (oldId !== newId) {
+                deletedPlayerIds.add(oldId);
+                await deletePlayerFromFirestore(p.name);
+            }
+            deletedPlayerIds.delete(newId);
+
+            if (currentPlayerName === p.name) currentPlayerName = nextName;
+            if (manageSelectedPlayerName === p.name) manageSelectedPlayerName = nextName;
+            p.name = nextName;
+            p.highScore = nextScore;
+
+            editingPlayerOldName = null;
+            editPlayerBox.classList.add('hidden');
+            savePlayersToStorage();
+            renderPlayerList();
+            renderManagePlayers();
+            renderManageCards();
+            renderLeaderboard();
+            updateHUD();
+            await savePlayerToFirestore(p, false);
+            showManageStatus(`Updated "${p.name}".`);
+        });
+
+        cardImgUrlInput.addEventListener('input', () => {
+            uploadedCardImageDataUrl = '';
+            setCardPreviewImage(cardImgUrlInput.value.trim());
+        });
+
+        cardImgFileInput.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            try {
+                const dataUrl = await resizeImageFileToDataUrl(file, 256);
+                uploadedCardImageDataUrl = dataUrl;
+                cardImgUrlInput.value = '';
+                setCardPreviewImage(dataUrl);
+            } catch (err) {
+                console.warn('Image upload failed:', err);
+                showManageStatus('Could not read that image file.', true);
+            }
+        });
+
+        cardClearImgBtn.addEventListener('click', () => {
+            uploadedCardImageDataUrl = '';
+            cardImgUrlInput.value = '';
+            cardImgFileInput.value = '';
+            setCardPreviewImage('');
+        });
+
+        cardCancelEditBtn.addEventListener('click', resetCardForm);
+
+        cardSaveBtn.addEventListener('click', async () => {
+            const p = getPlayerByName(manageSelectedPlayerName);
+            if (!p) return;
+            const he = cardHeInput.value.trim();
+            const en = cardEnInput.value.trim();
+            const img = uploadedCardImageDataUrl || cardImgUrlInput.value.trim();
+            if (!he) {
+                showManageStatus('Please enter a Hebrew word.', true);
+                cardHeInput.focus();
+                return;
+            }
+            if (!Array.isArray(p.cards)) p.cards = cloneDefaultVocab();
+            const newCard = { he, en: en || he, img };
+            if (editingCardIndex !== null && editingCardIndex >= 0 && editingCardIndex < p.cards.length) {
+                p.cards[editingCardIndex] = newCard;
+                showManageStatus(`Updated card "${he}".`);
+            } else {
+                p.cards.push(newCard);
+                showManageStatus(`Added card "${he}".`);
+            }
+            resetCardForm();
+            savePlayersToStorage();
+            renderManagePlayers();
+            renderManageCards();
+            renderPlayerList();
+            await savePlayerToFirestore(p, false);
+        });
+
+        resetDeckBtn.addEventListener('click', async () => {
+            const p = getPlayerByName(manageSelectedPlayerName);
+            if (!p) return;
+            p.cards = cloneDefaultVocab();
+            resetCardForm();
+            savePlayersToStorage();
+            renderManagePlayers();
+            renderManageCards();
+            renderPlayerList();
+            await savePlayerToFirestore(p, false);
+            showManageStatus(`Reset "${p.name}" to the starter deck.`);
+        });
+
+        // --- Batch Table CSV/TSV & 3-Line-Per-Card Parser & Importer ---
+        function parseDelimitedRow(line, delimiter) {
+            const cells = [];
+            let current = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                    if (inQuotes && line[i + 1] === '"') {
+                        current += '"';
+                        i++;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (ch === delimiter && !inQuotes) {
+                    cells.push(current.trim());
+                    current = '';
+                } else {
+                    current += ch;
+                }
+            }
+            cells.push(current.trim());
+            return cells;
+        }
+
+        function isHttpUrl(str) {
+            return /^https?:\/\/\S+$/i.test(String(str || '').trim());
+        }
+
+        function parseBatchTableTextWithMeta(rawText) {
+            const lines = String(rawText || '')
+                .replace(/\r\n/g, '\n')
+                .replace(/\r/g, '\n')
+                .split('\n')
+                .map(l => l.trim())
+                .filter(l => l.length > 0);
+            if (lines.length === 0) return { cards: [], format: '' };
+
+            // Smart detection: 3-line-per-card format (Hebrew, English, Image URL on separate lines)
+            const hasNoTabsOrCommas = lines.every(l => !l.includes('\t') && !l.includes(','));
+            if (hasNoTabsOrCommas && lines.length >= 3) {
+                const urlIndices = [];
+                lines.forEach((l, idx) => {
+                    if (isHttpUrl(l)) urlIndices.push(idx);
+                });
+                const isThreeLineFormat =
+                    lines.length % 3 === 0 &&
+                    lines.every((l, idx) => (idx % 3 === 2 ? isHttpUrl(l) : true));
+                const mostlyGroupedByUrl =
+                    urlIndices.length > 0 &&
+                    urlIndices.every(idx => idx >= 2 && (idx % 3 === 2));
+
+                if (isThreeLineFormat || mostlyGroupedByUrl) {
+                    const cards = [];
+                    for (let i = 0; i + 2 < lines.length; i += 3) {
+                        const he = lines[i].trim();
+                        const en = lines[i + 1].trim();
+                        const img = isHttpUrl(lines[i + 2]) ? lines[i + 2].trim() : '';
+                        if (!he) continue;
+                        cards.push({ he, en: en || he, img });
+                    }
+                    if (cards.length > 0) {
+                        return { cards, format: '3-line format detected' };
+                    }
+                }
+            }
+
+            // Standard quoted CSV/TSV parser (one card per line)
+            const delimiter = lines[0].includes('\t') ? '\t' : ',';
+            const rows = lines.map(l => parseDelimitedRow(l, delimiter));
+
+            // Skip header row if it looks like column labels
+            const headerKeywords = ['hebrew', 'english', 'photo', 'image', 'link', 'url', 'term', 'translation', 'picture'];
+            const firstRowJoined = rows[0].join(' ').toLowerCase();
+            if (headerKeywords.some(k => firstRowJoined.includes(k))) {
+                rows.shift();
+            }
+
+            const cards = [];
+            for (const cols of rows) {
+                const he = (cols[0] || '').trim();
+                const en = (cols[1] || '').trim();
+                const img = (cols[2] || '').trim();
+                if (!he) continue;
+                cards.push({ he, en: en || he, img });
+            }
+            return { cards, format: cards.length > 0 ? 'CSV/TSV detected' : '' };
+        }
+
+        function parseBatchTableText(rawText) {
+            return parseBatchTableTextWithMeta(rawText).cards;
+        }
+
+        function updateBatchPreview() {
+            const { cards, format } = parseBatchTableTextWithMeta(batchTableInput.value);
+            batchPreviewCount.textContent = cards.length > 0
+                ? `${cards.length} ${cards.length === 1 ? 'card' : 'cards'} ready (${format})`
+                : '';
+        }
+
+        function showBatchStatus(msg, isError = false) {
+            batchImportStatus.textContent = msg;
+            batchImportStatus.className = `text-[11px] font-bold mt-1.5 px-2.5 py-1 rounded-lg ${isError ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-white text-emerald-700 border border-emerald-200'}`;
+            batchImportStatus.classList.remove('hidden');
+        }
+
+        batchTableInput.addEventListener('input', updateBatchPreview);
+
+        batchFileInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                batchTableInput.value = String(ev.target.result || '');
+                updateBatchPreview();
+                const { cards, format } = parseBatchTableTextWithMeta(batchTableInput.value);
+                if (cards.length > 0) showBatchStatus(`Loaded "${file.name}" (${cards.length} cards ready — ${format}). Click "Import Table" to save.`);
+                else showBatchStatus(`No valid Hebrew rows found in "${file.name}".`, true);
+            };
+            reader.onerror = () => showBatchStatus('Could not read that file.', true);
+            reader.readAsText(file, 'utf-8');
+        });
+
+        batchImportBtn.addEventListener('click', async () => {
+            const p = getPlayerByName(manageSelectedPlayerName);
+            if (!p) return;
+            const imported = parseBatchTableText(batchTableInput.value);
+            if (imported.length === 0) {
+                showBatchStatus('Please paste or upload at least one valid row.', true);
+                return;
+            }
+            const modeRadio = document.querySelector('input[name="batch-import-mode"]:checked');
+            const mode = modeRadio ? modeRadio.value : 'append';
+            if (!Array.isArray(p.cards)) p.cards = cloneDefaultVocab();
+
+            if (mode === 'replace') {
+                if (imported.length < 3) {
+                    showBatchStatus('Replace mode needs at least 3 cards so all 3 lanes can spawn.', true);
+                    return;
+                }
+                p.cards = imported;
+            } else {
+                p.cards = p.cards.concat(imported);
+            }
+
+            resetCardForm();
+            savePlayersToStorage();
+            renderManagePlayers();
+            renderManageCards();
+            renderPlayerList();
+            await savePlayerToFirestore(p, false);
+
+            const actionLabel = mode === 'replace' ? 'Replaced deck with' : 'Added';
+            showBatchStatus(`✅ ${actionLabel} ${imported.length} cards for ${p.name}!`);
+            showManageStatus(`${actionLabel} ${imported.length} cards for ${p.name}.`);
+            batchTableInput.value = '';
+            batchFileInput.value = '';
+            batchPreviewCount.textContent = '';
+        });
+
+        // --- Firestore Init ---
         async function initFirestoreSync() {
             if (!isFirebaseConfigured) {
                 setSyncStatus('💻 Local mode (add firebaseConfig to enable Firestore)');
@@ -812,15 +1585,33 @@
                 const app = initializeApp(firebaseConfig);
                 db = getFirestore(app);
                 playersCol = collection(db, 'players');
+                teacherSettingsRef = doc(db, 'settings', 'teacher');
                 cloudReady = true;
                 setSyncStatus('☁️ Connected to Firestore');
+
+                // Load teacher PIN from Firestore if present
+                try {
+                    const pinSnap = await getDoc(teacherSettingsRef);
+                    if (pinSnap.exists() && pinSnap.data().pin) {
+                        teacherPin = String(pinSnap.data().pin);
+                        savePinToStorage();
+                    }
+                } catch (err) {
+                    console.warn('Could not load teacher PIN from Firestore:', err);
+                }
 
                 const initialSnap = await getDocs(playersCol);
                 if (!initialSnap.empty) {
                     const loaded = [];
                     initialSnap.forEach(d => {
                         const data = d.data();
-                        if (data && data.name) loaded.push({ name: String(data.name), highScore: Number(data.highScore) || 0 });
+                        if (data && data.name) {
+                            loaded.push({
+                                name: String(data.name),
+                                highScore: Number(data.highScore) || 0,
+                                cards: Array.isArray(data.cards) ? data.cards : null
+                            });
+                        }
                     });
                     if (loaded.length > 0) {
                         mergePlayersWithCloud(loaded);
@@ -835,7 +1626,13 @@
                     const synced = [];
                     snapshot.forEach(d => {
                         const data = d.data();
-                        if (data && data.name) synced.push({ name: String(data.name), highScore: Number(data.highScore) || 0 });
+                        if (data && data.name) {
+                            synced.push({
+                                name: String(data.name),
+                                highScore: Number(data.highScore) || 0,
+                                cards: Array.isArray(data.cards) ? data.cards : null
+                            });
+                        }
                     });
                     if (synced.length > 0) {
                         mergePlayersWithCloud(synced);
@@ -856,11 +1653,7 @@
         }
 
         loadSavedStateFromStorage();
-        managePlayersBtn.addEventListener('click', () => {
-            isManageMode = !isManageMode;
-            managePlayersBtn.textContent = isManageMode ? '✓ Done' : '✏️ Manage';
-            renderPlayerList();
-        });
+        syncPlayModeUI();
         addPlayerBtn.addEventListener('click', addNewPlayer);
         newPlayerInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addNewPlayer(); });
         renderPlayerList();
@@ -895,32 +1688,99 @@
             return new THREE.CanvasTexture(c);
         }
 
+        function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight) {
+            const words = String(text || '').split(/\s+/);
+            const lines = [];
+            let line = '';
+            for (let n = 0; n < words.length; n++) {
+                const testLine = line ? `${line} ${words[n]}` : words[n];
+                if (ctx.measureText(testLine).width > maxWidth && line) {
+                    lines.push(line);
+                    line = words[n];
+                } else {
+                    line = testLine;
+                }
+            }
+            if (line) lines.push(line);
+            const startY = y - ((lines.length - 1) * lineHeight) / 2;
+            lines.forEach((ln, i) => ctx.fillText(ln, x, startY + i * lineHeight));
+        }
+
         function createGateMesh(item) {
             const group = new THREE.Group();
             const c = document.createElement('canvas'); c.width = 256; c.height = 256;
             const ctx = c.getContext('2d');
             const drawFrame = () => { ctx.strokeStyle = '#4f46e5'; ctx.lineWidth = 14; ctx.strokeRect(7, 7, 242, 242); };
-            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256); drawFrame();
-            ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText('Loading...', 128, 128);
             const tex = new THREE.CanvasTexture(c);
 
-            const img = new Image(); img.crossOrigin = 'anonymous';
-            let triedFallback = false;
-            img.onload = () => {
-                ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256);
-                const pad = 14, box = 256 - pad * 2, ratio = Math.max(box / img.width, box / img.height);
-                const w = img.width * ratio, h = img.height * ratio, x = pad + (box - w) / 2, y = pad + (box - h) / 2;
-                ctx.save(); ctx.beginPath(); ctx.rect(pad, pad, box, box); ctx.clip(); ctx.drawImage(img, x, y, w, h); ctx.restore();
-                drawFrame(); tex.needsUpdate = true;
+            const cleanLabel = (raw) => {
+                const s = String(raw || '').trim();
+                if (!s || /^https?:\/\//i.test(s)) return '';
+                return s;
             };
-            img.onerror = () => {
-                if (!triedFallback) { triedFallback = true; img.src = 'https://images.weserv.nl/?url=' + encodeURIComponent(item.img); return; }
+
+            const drawTextCard = (label) => {
                 ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256); drawFrame();
-                ctx.fillStyle = '#1e293b'; ctx.font = 'bold 42px Heebo, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                ctx.fillText(item.he, 128, 128); tex.needsUpdate = true;
+                ctx.fillStyle = '#0f172a';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const safe = label || '—';
+                const len = safe.length;
+                const fontSize = len <= 6 ? 48 : len <= 12 ? 36 : len <= 20 ? 28 : 24;
+                ctx.font = `bold ${fontSize}px Fredoka, sans-serif`;
+                drawWrappedText(ctx, safe, 128, 128, 210, fontSize + 8);
+                tex.needsUpdate = true;
             };
-            img.src = item.img;
+
+            const drawImageFallbackCard = (msg) => {
+                ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, 256, 256); drawFrame();
+                ctx.fillStyle = '#64748b';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = 'bold 52px sans-serif';
+                ctx.fillText('🖼️', 128, 108);
+                ctx.font = 'bold 20px Fredoka, sans-serif';
+                drawWrappedText(ctx, msg, 128, 168, 200, 26);
+                tex.needsUpdate = true;
+            };
+
+            if (playMode === 'english') {
+                // Always show English translation (never leak the Hebrew term or raw URL)
+                const enLabel = cleanLabel(item.en);
+                const isHebrewOnly = enLabel && enLabel === String(item.he || '').trim();
+                drawTextCard(isHebrewOnly ? '(No English)' : (enLabel || '(No English)'));
+            } else {
+                // Pictures mode: strictly show pictures so gates never mix text and images
+                const rawImg = String(item.img || '').trim();
+                if (!rawImg || (!rawImg.startsWith('data:') && !/^https?:\/\//i.test(rawImg))) {
+                    drawImageFallbackCard('No Picture');
+                } else {
+                    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256); drawFrame();
+                    ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 26px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText('Loading...', 128, 128);
+                    tex.needsUpdate = true;
+
+                    const img = new Image();
+                    if (!rawImg.startsWith('data:')) img.crossOrigin = 'anonymous';
+                    let triedFallback = false;
+                    img.onload = () => {
+                        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256);
+                        const pad = 14, box = 256 - pad * 2, ratio = Math.max(box / img.width, box / img.height);
+                        const w = img.width * ratio, h = img.height * ratio, x = pad + (box - w) / 2, y = pad + (box - h) / 2;
+                        ctx.save(); ctx.beginPath(); ctx.rect(pad, pad, box, box); ctx.clip(); ctx.drawImage(img, x, y, w, h); ctx.restore();
+                        drawFrame(); tex.needsUpdate = true;
+                    };
+                    img.onerror = () => {
+                        if (!triedFallback && !rawImg.startsWith('data:')) {
+                            triedFallback = true;
+                            img.src = 'https://images.weserv.nl/?url=' + encodeURIComponent(rawImg.replace(/^https?:\/\//i, ''));
+                            return;
+                        }
+                        drawImageFallbackCard('Image unavailable');
+                    };
+                    img.src = rawImg;
+                }
+            }
 
             const board = new THREE.Mesh(new THREE.BoxGeometry(2.55, 2.55, 0.25), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 }));
             board.position.y = 2.65; group.add(board);
@@ -996,11 +1856,14 @@
             scene.fog.density = Math.max(0.0012, 0.0085 - speedExcess * 0.00012);
             const gateScale = Math.min(1.55, 1.0 + speedExcess * 0.015);
 
-            const pool = shuffleArray(vocab);
+            const playerDeck = getCurrentPlayer().cards;
+            const safeDeck = Array.isArray(playerDeck) && playerDeck.length >= 3 ? playerDeck : DEFAULT_VOCAB;
+            const pool = shuffleArray(safeDeck);
             const options = pool.slice(0, 3);
             currentTargetLane = Math.floor(Math.random() * 3);
             currentTargetWord = options[currentTargetLane];
             wordDisplay.textContent = currentTargetWord.he;
+            hudModeLabel.textContent = playMode === 'pictures' ? 'Find the Picture' : 'Find the Translation';
 
             for (let i = 0; i < 3; i++) {
                 const gMesh = createGateMesh(options[i]);
@@ -1055,6 +1918,7 @@
             ensureAudio();
             clearInterval(countdownTimer); countdownTimer = null; isCountingDown = false;
             countdownOverlay.classList.add('hidden'); musicMenu.classList.add('hidden');
+            pinModal.classList.add('hidden'); manageModal.classList.add('hidden');
 
             clearEntities();
             score = 0; keysCount = 0; lives = 3; correctStreak = 0; waveCount = 1;
@@ -1065,7 +1929,7 @@
 
             startScreen.classList.add('hidden'); gameoverScreen.classList.add('hidden'); pauseScreen.classList.add('hidden');
             hud.classList.remove('hidden'); touchControls.classList.remove('hidden');
-            updateHUD(); spawnNextWave(); startMusic();
+            syncPlayModeUI(); updateHUD(); spawnNextWave(); startMusic();
         }
 
         function quitToMainMenu() {
@@ -1077,7 +1941,7 @@
             countdownOverlay.classList.add('hidden'); musicMenu.classList.add('hidden');
             hud.classList.add('hidden'); touchControls.classList.add('hidden');
             pauseScreen.classList.add('hidden'); gameoverScreen.classList.add('hidden');
-            renderPlayerList(); syncMusicButtonsUI();
+            renderPlayerList(); syncMusicButtonsUI(); syncPlayModeUI();
             startScreen.classList.remove('hidden');
         }
 
@@ -1191,8 +2055,9 @@
         document.getElementById('btn-duck').addEventListener('click', doDuck);
 
         window.addEventListener('keydown', (e) => {
+            if (!isRunning) return;
             const gameKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '];
-            if (isRunning && gameKeys.includes(e.key)) e.preventDefault();
+            if (gameKeys.includes(e.key)) e.preventDefault();
             if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLane(-1);
             else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveLane(1);
             else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') doJump();
@@ -1201,7 +2066,7 @@
         });
 
         let touchStartX = 0, touchStartY = 0;
-        window.addEventListener('touchstart', (e) => { if (e.target.closest('button')) return; touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY; }, { passive: true });
+        window.addEventListener('touchstart', (e) => { if (e.target.closest('button') || !isRunning) return; touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY; }, { passive: true });
         window.addEventListener('touchend', (e) => {
             if (e.target.closest('button') || !isRunning || isPaused || isCountingDown) return;
             const dx = e.changedTouches[0].clientX - touchStartX, dy = e.changedTouches[0].clientY - touchStartY;
