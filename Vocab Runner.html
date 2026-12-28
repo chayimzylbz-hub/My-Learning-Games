@@ -325,6 +325,15 @@
 
         // --- Cloud Sync Setup ---
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyCRMLHs8-nkN6Mmbze1QTshjntLMnlKra4",
+            authDomain: "learning-games-4817c.firebaseapp.com",
+            projectId: "learning-games-4817c",
+            storageBucket: "learning-games-4817c.firebasestorage.app",
+            messagingSenderId: "1094063459646",
+            appId: "1:1094063459646:web:80c1ee367983bf802eb06f",
+            measurementId: "G-H5Z3F55H7F"
+        };
         const syncStatusEl = document.getElementById('cloud-sync-status');
         let db = null;
         let auth = null;
@@ -340,12 +349,14 @@
         }
 
         async function initCloudSync() {
-            if (typeof __firebase_config === 'undefined') {
+            const firebaseConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
+                ? JSON.parse(__firebase_config)
+                : DEFAULT_FIREBASE_CONFIG;
+            if (!firebaseConfig || !firebaseConfig.apiKey) {
                 setSyncStatus('💻 Local mode (this device only)');
                 return;
             }
             try {
-                const firebaseConfig = JSON.parse(__firebase_config);
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
