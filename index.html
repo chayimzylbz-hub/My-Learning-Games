@@ -1,0 +1,1726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hebrew Vocab Runner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Heebo:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka', sans-serif;
+            background: #87CEEB;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .hebrew-font { font-family: 'Heebo', sans-serif; }
+        #game-container { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+        canvas { display: block; width: 100%; height: 100%; }
+    </style>
+</head>
+<body>
+    <div id="game-container"></div>
+
+    <!-- Top HUD -->
+    <div id="hud" class="hidden fixed inset-x-0 top-0 p-3 sm:p-4 pointer-events-none z-20 flex flex-col gap-2">
+        <div class="flex items-start justify-between gap-2 w-full">
+            <!-- Top Left: Bigger Pause Button + Score -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button id="pause-btn" class="bg-white/95 hover:bg-amber-50 backdrop-blur-sm px-4 py-2.5 rounded-2xl shadow-lg border-2 border-indigo-400 text-2xl leading-none active:scale-90 transition-transform" title="Pause Game">⏸️</button>
+                <div class="bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-2xl shadow-md border-2 border-amber-400 flex items-center gap-1.5">
+                    <span class="text-lg">⭐</span>
+                    <span id="score-display" class="font-bold text-slate-800 text-base">0</span>
+                </div>
+                <div class="bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-2xl shadow-md border-2 border-purple-400 flex items-center gap-1.5" title="Personal Best">
+                    <span class="text-base">👑</span>
+                    <span id="best-display" class="font-bold text-purple-800 text-sm">0</span>
+                </div>
+                <div class="bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-2xl shadow-md border-2 border-sky-400 flex items-center gap-1.5">
+                    <span class="text-base">🔑</span>
+                    <span id="keys-display" class="font-bold text-slate-800 text-base">0</span>
+                </div>
+            </div>
+
+            <!-- Top Right: Preview Speed+, Music Menu, SFX Toggle, Lives -->
+            <div class="flex items-center gap-2">
+                <button id="skip-speed-btn" class="hidden pointer-events-auto bg-amber-400/90 hover:bg-amber-300 backdrop-blur-sm px-2.5 py-1.5 rounded-full shadow-md border-2 border-amber-600 text-xs font-bold text-amber-950 leading-none active:scale-90 transition-transform" title="Skip ahead to faster speed">⚡ Speed+</button>
+                <div class="relative pointer-events-auto">
+                    <button id="music-btn" class="bg-white/90 backdrop-blur-sm px-2.5 py-1.5 rounded-full shadow-md border-2 border-indigo-300 text-lg leading-none active:scale-90 transition-transform" title="Music Options">🎵</button>
+                    <div id="music-menu" class="hidden absolute right-0 mt-2 w-40 bg-white/95 backdrop-blur-sm rounded-2xl shadow-xl border-2 border-indigo-300 p-2 z-50 flex flex-col gap-1">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-400 px-2 pb-1">Music Track</div>
+                        <button data-track="0" class="music-opt text-left px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-100 text-indigo-800 hover:bg-indigo-200 transition">1. Arcade Groove</button>
+                        <button data-track="1" class="music-opt text-left px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-indigo-100 transition">2. Desert Run</button>
+                        <button data-track="2" class="music-opt text-left px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-indigo-100 transition">3. Retro Synth</button>
+                        <button data-track="3" class="music-opt text-left px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-indigo-100 transition">4. Chill Beats</button>
+                        <button data-track="4" class="music-opt text-left px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-700 hover:bg-indigo-100 transition">5. Funky Bass</button>
+                        <button data-track="-1" class="music-opt text-left px-2.5 py-1.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 border-t border-slate-100 mt-0.5 pt-1.5 transition">🔇 Music Off</button>
+                    </div>
+                </div>
+                <button id="sfx-btn" class="pointer-events-auto bg-white/90 backdrop-blur-sm px-2.5 py-1.5 rounded-full shadow-md border-2 border-emerald-400 text-lg leading-none active:scale-90 transition-transform" title="Toggle Sound Effects (Footsteps & Impacts)">👟</button>
+                <div class="bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-full shadow-md border-2 border-rose-400 flex items-center gap-1 text-base leading-none" id="lives-display">❤️❤️❤️</div>
+            </div>
+        </div>
+
+        <!-- Center Hebrew Word Card -->
+        <div class="flex flex-col items-center gap-1.5 mt-1">
+            <div class="bg-white/95 backdrop-blur-md px-6 py-2 rounded-3xl shadow-xl border-4 border-indigo-500 flex flex-col items-center">
+                <div class="text-[10px] font-bold uppercase tracking-widest text-indigo-400">Find the Picture</div>
+                <div id="word-display" class="hebrew-font text-3xl sm:text-4xl font-extrabold text-slate-900 leading-tight" dir="rtl">---</div>
+            </div>
+            <!-- Live Distance & Speed Pill -->
+            <div class="bg-slate-900/75 backdrop-blur-sm text-white px-3.5 py-1 rounded-full text-xs font-bold flex items-center gap-3 shadow-md">
+                <span>📏 <span id="distance-display">0</span>m</span>
+                <span class="text-slate-400">|</span>
+                <span>⚡ <span id="speed-display">18</span> m/s</span>
+            </div>
+            <!-- Feedback Banner -->
+            <div id="feedback-banner" class="hidden bg-white/95 px-4 py-1 rounded-full shadow-lg border-2 border-emerald-400 text-sm font-bold text-slate-800">
+                <span id="feedback-text"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Touch Controls -->
+    <div id="touch-controls" class="hidden fixed inset-x-0 bottom-4 px-4 flex justify-between items-end pointer-events-none z-20">
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="btn-left" class="bg-white/80 active:bg-white w-14 h-14 rounded-2xl shadow-lg border-2 border-slate-300 text-2xl active:scale-90 transition">⬅️</button>
+            <button id="btn-right" class="bg-white/80 active:bg-white w-14 h-14 rounded-2xl shadow-lg border-2 border-slate-300 text-2xl active:scale-90 transition">➡️</button>
+        </div>
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="btn-duck" class="bg-white/80 active:bg-white w-14 h-14 rounded-2xl shadow-lg border-2 border-slate-300 text-2xl active:scale-90 transition">⬇️</button>
+            <button id="btn-jump" class="bg-white/80 active:bg-white w-14 h-14 rounded-2xl shadow-lg border-2 border-slate-300 text-2xl active:scale-90 transition">⬆️</button>
+        </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-30">
+        <div class="bg-white rounded-3xl shadow-2xl p-6 max-w-sm w-full text-center border-4 border-indigo-500 max-h-[92vh] overflow-y-auto">
+            <div class="text-5xl mb-2">🏃‍♂️</div>
+            <h1 class="text-3xl font-bold text-slate-900 mb-1">Hebrew Vocab Runner</h1>
+            <p class="text-sm text-slate-600 mb-2">Choose a player, pick your music, and start running!</p>
+            <div id="cloud-sync-status" class="text-[11px] font-bold text-slate-500 mb-3">☁️ Checking Firestore...</div>
+
+            <!-- Player Selector -->
+            <div class="bg-indigo-50 rounded-2xl p-3 mb-3 text-left border border-indigo-200">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 mb-2">👤 Player</div>
+                <div class="flex gap-1.5 mb-2">
+                    <input id="new-player-input" type="text" maxlength="16" placeholder="Student name..." class="flex-1 px-3 py-1.5 rounded-xl border-2 border-indigo-200 text-sm font-bold text-slate-800 focus:outline-none focus:border-indigo-500" />
+                    <button id="add-player-btn" class="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-sm rounded-xl active:scale-95 transition">+ Add</button>
+                </div>
+                <div id="player-list" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto"></div>
+            </div>
+
+            <!-- Music Selector on Start Screen -->
+            <div class="bg-indigo-50 rounded-2xl p-3 mb-4 text-left border border-indigo-200">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">🎵 Music Track</span>
+                    <button id="start-sfx-btn" type="button" class="bg-white hover:bg-emerald-50 px-2.5 py-0.5 rounded-xl border-2 border-emerald-400 text-[11px] font-bold text-slate-700 transition">👟 SFX: On</button>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button data-track="0" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-100 text-indigo-800 hover:bg-indigo-200 transition">1. Arcade</button>
+                    <button data-track="1" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">2. Desert</button>
+                    <button data-track="2" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">3. Retro</button>
+                    <button data-track="3" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">4. Chill</button>
+                    <button data-track="4" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">5. Funky</button>
+                    <button data-track="-1" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-rose-600 hover:bg-rose-50 transition">🔇 Off</button>
+                </div>
+            </div>
+
+            <button id="start-btn" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xl rounded-2xl shadow-lg active:scale-95 transition">▶️ Start Run</button>
+        </div>
+    </div>
+
+    <!-- Pause Screen -->
+    <div id="pause-screen" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 z-30">
+        <div class="bg-white rounded-3xl shadow-2xl p-6 max-w-sm w-full text-center border-4 border-indigo-400">
+            <div class="text-4xl mb-1">⏸️</div>
+            <h2 class="text-2xl font-bold text-slate-900 mb-3">Paused</h2>
+            <div class="bg-slate-100 rounded-2xl p-3 mb-4 flex justify-around text-sm font-bold text-slate-700">
+                <div>📏 <span id="pause-distance">0</span>m</div>
+                <div>⚡ <span id="pause-speed">18</span> m/s</div>
+            </div>
+            <!-- Audio Controls inside Pause Screen -->
+            <div class="bg-indigo-50 rounded-2xl p-3 mb-4 text-left border border-indigo-200">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">🎵 Music</span>
+                    <button id="pause-sfx-btn" class="bg-white hover:bg-emerald-50 px-2.5 py-1 rounded-xl border-2 border-emerald-400 text-xs font-bold text-slate-700 transition">👟 SFX: On</button>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button data-track="0" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-100 text-indigo-800 hover:bg-indigo-200 transition">1. Arcade</button>
+                    <button data-track="1" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">2. Desert</button>
+                    <button data-track="2" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">3. Retro</button>
+                    <button data-track="3" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">4. Chill</button>
+                    <button data-track="4" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">5. Funky</button>
+                    <button data-track="-1" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-rose-600 hover:bg-rose-50 transition">🔇 Off</button>
+                </div>
+            </div>
+            <button id="resume-btn" class="w-full py-3 bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-lg rounded-2xl shadow-lg active:scale-95 transition">▶️ Resume</button>
+        </div>
+    </div>
+
+    <!-- 3-2-1 Countdown Overlay -->
+    <div id="countdown-overlay" class="hidden fixed inset-0 pointer-events-none flex items-center justify-center z-40">
+        <div id="countdown-text" class="text-8xl font-extrabold text-white drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)] animate-pulse">3</div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-screen" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 z-30">
+        <div class="bg-white rounded-3xl shadow-2xl p-6 max-w-sm w-full text-center border-4 border-rose-400 max-h-[92vh] overflow-y-auto">
+            <div class="text-5xl mb-2">🏁</div>
+            <h2 class="text-3xl font-bold text-slate-900 mb-1">Run Complete!</h2>
+            <div id="new-highscore-badge" class="hidden mb-2 inline-block bg-amber-300 text-amber-950 font-extrabold text-xs uppercase tracking-wider px-3 py-1 rounded-full shadow">🏆 New High Score!</div>
+            <div class="bg-slate-100 rounded-2xl p-3 mb-3 flex justify-around text-sm font-bold text-slate-700">
+                <div>⭐ <span id="final-score">0</span></div>
+                <div>👑 <span id="final-best">0</span></div>
+                <div>📏 <span id="final-distance">0</span>m</div>
+            </div>
+            <!-- Leaderboard -->
+            <div class="bg-indigo-50 rounded-2xl p-3 mb-4 text-left border border-indigo-200">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 mb-1.5">🏆 High Scores</div>
+                <div id="leaderboard-list" class="flex flex-col gap-1 max-h-32 overflow-y-auto text-xs font-bold"></div>
+            </div>
+            <div class="flex flex-col gap-2.5">
+                <button id="key-continue-btn" class="hidden w-full py-3 bg-sky-500 hover:bg-sky-400 text-white font-bold text-lg rounded-2xl shadow-md active:scale-95 transition">🔑 Use 1 Key to Continue</button>
+                <button id="preview-continue-btn" class="hidden w-full py-3 bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold text-lg rounded-2xl shadow-md active:scale-95 transition">▶️ Continue (Preview)</button>
+                <button id="restart-btn" class="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-lg rounded-2xl shadow-md active:scale-95 transition">🔄 Play Again</button>
+                <button id="switch-player-btn" class="w-full py-2.5 bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-bold text-sm rounded-2xl active:scale-95 transition">👤 Switch Player</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+        import {
+            getFirestore,
+            collection,
+            doc,
+            setDoc,
+            getDocs,
+            onSnapshot,
+            serverTimestamp
+        } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+
+        // --- 0. Firebase Firestore Config ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyCRMLHs8-nkN6Mmbze1QTshjntLMnlKra4",
+            authDomain: "learning-games-4817c.firebaseapp.com",
+            projectId: "learning-games-4817c",
+            storageBucket: "learning-games-4817c.firebasestorage.app",
+            messagingSenderId: "1094063459646",
+            appId: "1:1094063459646:web:80c1ee367983bf802eb06f",
+            measurementId: "G-H5Z3F55H7F"
+        };
+
+        const isFirebaseConfigured = Boolean(
+            firebaseConfig.apiKey &&
+            !firebaseConfig.apiKey.startsWith('YOUR_') &&
+            firebaseConfig.projectId &&
+            !firebaseConfig.projectId.startsWith('YOUR_')
+        );
+
+        let db = null;
+        let playersCol = null;
+        let cloudReady = false;
+
+        const syncStatusEl = document.getElementById('cloud-sync-status');
+        function setSyncStatus(text) {
+            if (syncStatusEl) syncStatusEl.textContent = text;
+        }
+
+        function playerDocId(name) {
+            return encodeURIComponent(name.trim().toLowerCase());
+        }
+
+        // --- 1. Environment Check ---
+        const isPreviewEnv = window.location.protocol === 'blob:' ||
+                             window.location.hostname.includes('scf.usercontent.goog') ||
+                             window.location.hostname === 'localhost';
+
+        // --- 2. Vocabulary Bank (Custom Images & Words) ---
+        const vocab = [
+            { he: 'אָב', img: 'https://i.postimg.cc/59Lx19Yw/IMG-4738.jpg', en: 'אָב' },
+            { he: 'אָדוֹן', img: 'https://i.postimg.cc/KcBZFckp/IMG-4730.jpg', en: 'אָדוֹן' },
+            { he: 'אָדָם', img: 'https://i.postimg.cc/mZCbRZzw/IMG-4731.jpg', en: 'אָדָם' },
+            { he: 'אַדָמָה', img: 'https://i.postimg.cc/wxL6HxyF/IMG-4732.jpg', en: 'אַדָמָה' },
+            { he: 'אֹהֶל', img: 'https://i.postimg.cc/G3Gcr38q/IMG-4733.jpg', en: 'אֹהֶל' },
+            { he: 'אוּלַי', img: 'https://i.postimg.cc/fWmwZWtg/IMG-4656.jpg', en: 'אוּלַי' },
+            { he: 'אָח', img: 'https://i.postimg.cc/zDKJ5DbS/IMG-4734.jpg', en: 'אָח' },
+            { he: 'אֶחָד', img: 'https://i.postimg.cc/h4TSg4z5/IMG-4658.jpg', en: 'אֶחָד' },
+            { he: 'אָחוֹת', img: 'https://i.postimg.cc/dQrqvQkj/IMG-4735.jpg', en: 'אָחוֹת' },
+            { he: 'אֵין', img: 'https://i.postimg.cc/c1wsZ1gc/IMG-4736.jpg', en: 'אֵין' },
+            { he: 'אִיֹש', img: 'https://i.postimg.cc/mZCbRZzw/IMG-4731.jpg', en: 'אִיֹש' },
+            { he: 'אוֹכֶל', img: 'https://i.postimg.cc/xjM0YjJZ/IMG-4657.jpg', en: 'אוֹכֶל' },
+            { he: 'אֶל', img: 'https://i.postimg.cc/9XZWVXRK/aa71b8b3-38e6-32b2-e969-e997f28ff491.jpg', en: 'אֶל' },
+            { he: 'אֵם', img: 'https://i.postimg.cc/CMkFYMBq/IMG-4742.jpg', en: 'אֵם' },
+            { he: 'אָמַר', img: 'https://i.postimg.cc/G3Gcr386/IMG-4654.jpg', en: 'אָמַר' },
+            { he: 'גָדוֹל', img: 'https://i.postimg.cc/xjM0YjJ6/df180ef6-88af-ce15-0cb8-d7245291f9ea.jpg', en: 'גָדוֹל' },
+            { he: 'הָלַךְ', img: 'https://i.postimg.cc/kMKn9M6Z/IMG-4631.jpg', en: 'הָלַךְ' },
+            { he: 'יֵֹש', img: 'https://i.postimg.cc/ZYpTZYBp/IMG-4737.jpg', en: 'יֵֹש' },
+            { he: 'לָקַח', img: 'https://i.postimg.cc/9XZWVXRP/IMG-4739.jpg', en: 'לָקַח' },
+            { he: 'נָתַן', img: 'https://i.postimg.cc/SQCyqQ28/IMG-4740.jpg', en: 'נָתַן' },
+            { he: 'עַל', img: 'https://i.postimg.cc/fWmwZWtY/IMG-4741.jpg', en: 'עַל' },
+            { he: 'קָטָן', img: 'https://i.postimg.cc/59Lx19YP/25e91370-3aa8-c76d-d052-b2aeab51ee85.jpg', en: 'קָטָן' }
+        ];
+
+        function shuffleArray(arr) {
+            const copy = arr.slice();
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // --- DOM References ---
+        const container = document.getElementById('game-container');
+        const hud = document.getElementById('hud');
+        const touchControls = document.getElementById('touch-controls');
+        const startScreen = document.getElementById('start-screen');
+        const pauseScreen = document.getElementById('pause-screen');
+        const gameoverScreen = document.getElementById('gameover-screen');
+        const countdownOverlay = document.getElementById('countdown-overlay');
+        const countdownText = document.getElementById('countdown-text');
+
+        const scoreDisplay = document.getElementById('score-display');
+        const bestDisplay = document.getElementById('best-display');
+        const keysDisplay = document.getElementById('keys-display');
+        const livesDisplay = document.getElementById('lives-display');
+        const wordDisplay = document.getElementById('word-display');
+        const distanceDisplay = document.getElementById('distance-display');
+        const speedDisplay = document.getElementById('speed-display');
+        const pauseDistance = document.getElementById('pause-distance');
+        const pauseSpeed = document.getElementById('pause-speed');
+        const finalScore = document.getElementById('final-score');
+        const finalBest = document.getElementById('final-best');
+        const finalDistance = document.getElementById('final-distance');
+        const newHighscoreBadge = document.getElementById('new-highscore-badge');
+        const leaderboardList = document.getElementById('leaderboard-list');
+        const newPlayerInput = document.getElementById('new-player-input');
+        const addPlayerBtn = document.getElementById('add-player-btn');
+        const playerList = document.getElementById('player-list');
+        const switchPlayerBtn = document.getElementById('switch-player-btn');
+        const feedbackBanner = document.getElementById('feedback-banner');
+        const feedbackText = document.getElementById('feedback-text');
+
+        const startBtn = document.getElementById('start-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const resumeBtn = document.getElementById('resume-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const keyContinueBtn = document.getElementById('key-continue-btn');
+        const previewContinueBtn = document.getElementById('preview-continue-btn');
+        const skipSpeedBtn = document.getElementById('skip-speed-btn');
+        const musicBtn = document.getElementById('music-btn');
+        const musicMenu = document.getElementById('music-menu');
+        const sfxBtn = document.getElementById('sfx-btn');
+        const startSfxBtn = document.getElementById('start-sfx-btn');
+        const pauseSfxBtn = document.getElementById('pause-sfx-btn');
+        if (isPreviewEnv) {
+            skipSpeedBtn.classList.remove('hidden');
+        }
+
+        // --- 3. Web Audio API Sound Effects & 5 Music Tracks ---
+        let audioCtx = null;
+        let isMusicMuted = false;
+        let isSfxEnabled = true;
+        let selectedTrack = 0;
+        let musicInterval = null;
+        let musicStep = 0;
+        let lastStepPhase = 0;
+
+        const musicTracks = [
+            {
+                name: 'Arcade Groove',
+                tempo: 190,
+                bass: [110, 110, 130.8, 110, 146.8, 146.8, 164.8, 130.8],
+                lead: [440, 0, 523.2, 587.3, 659.2, 0, 587.3, 523.2, 440, 0, 392, 440, 523.2, 0, 440, 0],
+                bassType: 'sawtooth',
+                leadType: 'triangle'
+            },
+            {
+                name: 'Desert Run',
+                tempo: 175,
+                bass: [146.8, 146.8, 155.6, 146.8, 146.8, 146.8, 174.6, 155.6],
+                lead: [293.7, 311.1, 370.0, 392.0, 440.0, 392.0, 370.0, 311.1, 293.7, 0, 311.1, 370.0, 293.7, 0, 220, 0],
+                bassType: 'triangle',
+                leadType: 'sawtooth'
+            },
+            {
+                name: 'Retro Synth',
+                tempo: 155,
+                bass: [65.4, 65.4, 98.0, 65.4, 77.8, 77.8, 116.5, 98.0],
+                lead: [523.2, 0, 392.0, 0, 466.2, 523.2, 622.3, 0, 523.2, 0, 392.0, 0, 311.1, 392.0, 466.2, 0],
+                bassType: 'square',
+                leadType: 'square'
+            },
+            {
+                name: 'Chill Beats',
+                tempo: 260,
+                bass: [130.8, 0, 146.8, 0, 164.8, 0, 146.8, 0],
+                lead: [329.6, 392.0, 493.9, 0, 293.7, 349.2, 440.0, 0, 329.6, 0, 392.0, 0, 261.6, 0, 0, 0],
+                bassType: 'sine',
+                leadType: 'sine'
+            },
+            {
+                name: 'Funky Bass',
+                tempo: 170,
+                bass: [82.4, 0, 82.4, 98.0, 110.0, 0, 123.5, 110.0],
+                lead: [329.6, 0, 0, 392.0, 440.0, 0, 392.0, 329.6, 0, 293.7, 329.6, 0, 440.0, 493.9, 0, 0],
+                bassType: 'sawtooth',
+                leadType: 'triangle'
+            }
+        ];
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) audioCtx = new AudioContextClass();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playTone(freq, endFreq, duration, type = 'sine', volume = 0.12, isMusic = false) {
+            if (isMusic && isMusicMuted) return;
+            if (!isMusic && !isSfxEnabled) return;
+            ensureAudio();
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            if (endFreq && endFreq !== freq) {
+                osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + duration);
+            }
+            gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function startMusic() {
+            stopMusic();
+            if (isMusicMuted || selectedTrack < 0) return;
+            ensureAudio();
+            const track = musicTracks[selectedTrack] || musicTracks[0];
+            musicStep = 0;
+            musicInterval = setInterval(() => {
+                if (isMusicMuted || !isRunning || isPaused || isCountingDown || !audioCtx || selectedTrack < 0) return;
+                const bNote = track.bass[musicStep % track.bass.length];
+                const lNote = track.lead[musicStep % track.lead.length];
+                if (musicStep % 2 === 0) playTone(120, 45, 0.11, 'sine', 0.11, true);
+                if (bNote > 0) playTone(bNote, bNote, 0.18, track.bassType, 0.035, true);
+                if (lNote > 0) playTone(lNote, lNote, 0.12, track.leadType, 0.04, true);
+                musicStep++;
+            }, track.tempo);
+        }
+
+        function stopMusic() {
+            if (musicInterval) {
+                clearInterval(musicInterval);
+                musicInterval = null;
+            }
+        }
+
+        const sfx = {
+            jump: () => playTone(220, 540, 0.16, 'triangle', 0.12),
+            move: () => playTone(320, 240, 0.06, 'sine', 0.06),
+            duck: () => playTone(280, 140, 0.12, 'triangle', 0.08),
+            footstep: () => {
+                const pitch = 90 + Math.random() * 25;
+                playTone(pitch, 40, 0.055, 'triangle', 0.09);
+            },
+            bang: () => {
+                playTone(150, 42, 0.22, 'sawtooth', 0.18);
+                playTone(95, 30, 0.18, 'square', 0.08);
+            },
+            correct: () => {
+                playTone(523, 523, 0.10, 'triangle', 0.14);
+                setTimeout(() => playTone(659, 659, 0.10, 'triangle', 0.14), 80);
+                setTimeout(() => playTone(784, 1046, 0.22, 'triangle', 0.14), 160);
+            },
+            miss: () => playTone(220, 150, 0.22, 'sawtooth', 0.08),
+            crash: () => {
+                playTone(160, 45, 0.38, 'sawtooth', 0.2);
+                playTone(100, 28, 0.32, 'square', 0.1);
+            }
+        };
+
+        // --- 4. Three.js Scene Setup ---
+        const LANE_X = [-3.2, 0, 3.2];
+        const TRACK_WIDTH = 11.2;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.FogExp2(0x87CEEB, 0.0085);
+
+        const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 900);
+        camera.position.set(0, 6.2, 9.8);
+        camera.lookAt(0, 2.0, -18);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        container.appendChild(renderer.domElement);
+
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7280, 0.95));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+        dirLight.position.set(14, 28, 12);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        // Ground & Track
+        const ground = new THREE.Mesh(
+            new THREE.PlaneGeometry(240, 1800),
+            new THREE.MeshStandardMaterial({ color: 0x34d399, roughness: 0.9 })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.set(0, -0.05, -750);
+        scene.add(ground);
+
+        const road = new THREE.Mesh(
+            new THREE.PlaneGeometry(TRACK_WIDTH, 1800),
+            new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 })
+        );
+        road.rotation.x = -Math.PI / 2;
+        road.position.set(0, 0, -750);
+        scene.add(road);
+
+        // Rails
+        const railMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.7, roughness: 0.3 });
+        LANE_X.forEach(lx => {
+            [-0.95, 0.95].forEach(off => {
+                const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 1800), railMat);
+                rail.position.set(lx + off, 0.05, -750);
+                scene.add(rail);
+            });
+        });
+
+        // Moving Ties for speed feel
+        const ties = [];
+        const tieMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+        for (let i = 0; i < 65; i++) {
+            const tie = new THREE.Mesh(new THREE.BoxGeometry(TRACK_WIDTH - 0.6, 0.06, 0.35), tieMat);
+            tie.position.set(0, 0.03, -i * 4 + 12);
+            scene.add(tie);
+            ties.push(tie);
+        }
+
+        // --- Scenery: Sun, Clouds, Trees, Streetlights & Hills ---
+        const sun = new THREE.Mesh(
+            new THREE.SphereGeometry(14, 16, 16),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        sun.position.set(55, 65, -260);
+        scene.add(sun);
+
+        const clouds = [];
+        const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
+        for (let i = 0; i < 14; i++) {
+            const cloud = new THREE.Group();
+            const c1 = new THREE.Mesh(new THREE.SphereGeometry(3.5, 10, 10), cloudMat);
+            const c2 = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 10), cloudMat);
+            c2.position.set(3.2, -0.5, 0);
+            const c3 = new THREE.Mesh(new THREE.SphereGeometry(2.4, 10, 10), cloudMat);
+            c3.position.set(-3.0, -0.6, 0);
+            cloud.add(c1, c2, c3);
+            cloud.position.set((Math.random() - 0.5) * 140, 26 + Math.random() * 20, -i * 22 - 10);
+            scene.add(cloud);
+            clouds.push(cloud);
+        }
+
+        const sceneryProps = [];
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+        const leafColors = [0x15803d, 0x16a34a, 0x22c55e, 0x10b981];
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4 });
+        const lampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const hillMat = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.95 });
+
+        for (let i = 0; i < 28; i++) {
+            const zPos = -i * 10 + 10;
+            [-1, 1].forEach(side => {
+                const tree = new THREE.Group();
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 2.2, 6), trunkMat);
+                trunk.position.y = 1.1;
+                const leafMat = new THREE.MeshStandardMaterial({
+                    color: leafColors[Math.floor(Math.random() * leafColors.length)],
+                    roughness: 0.8
+                });
+                const foliage = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.6, 7), leafMat);
+                foliage.position.y = 4.0;
+                tree.add(trunk, foliage);
+                tree.position.set(side * (9.5 + Math.random() * 14), 0, zPos);
+                scene.add(tree);
+                sceneryProps.push(tree);
+
+                if (i % 3 === 0) {
+                    const lamp = new THREE.Group();
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 6.5, 8), poleMat);
+                    pole.position.y = 3.25;
+                    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 0.14), poleMat);
+                    arm.position.set(-side * 0.65, 6.45, 0);
+                    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), lampMat);
+                    bulb.position.set(-side * 1.25, 6.3, 0);
+                    lamp.add(pole, arm, bulb);
+                    lamp.position.set(side * 6.8, 0, zPos);
+                    scene.add(lamp);
+                    sceneryProps.push(lamp);
+                }
+
+                if (i % 7 === 0) {
+                    const hill = new THREE.Mesh(new THREE.SphereGeometry(16 + Math.random() * 10, 12, 8), hillMat);
+                    hill.scale.set(1.4, 0.55, 1.2);
+                    hill.position.set(side * (34 + Math.random() * 18), -3, zPos);
+                    scene.add(hill);
+                    sceneryProps.push(hill);
+                }
+            });
+        }
+
+        // Player Character (Smooth Rounded Runner)
+        const player = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
+        const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+        const shoeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+        const capMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
+
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 1.05, 16), bodyMat);
+        torso.position.y = 1.45;
+        player.add(torso);
+
+        const backpack = new THREE.Mesh(
+            new THREE.BoxGeometry(0.6, 0.68, 0.28),
+            new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 })
+        );
+        backpack.position.set(0, 1.5, 0.36);
+        player.add(backpack);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 20), skinMat);
+        head.position.y = 2.38;
+        player.add(head);
+
+        const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+        capDome.position.y = 2.48;
+        player.add(capDome);
+
+        const capBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.08, 16, 1, false, -Math.PI * 0.4, Math.PI * 0.8), capMat);
+        capBrim.position.set(0, 2.5, -0.2);
+        player.add(capBrim);
+
+        const legL = new THREE.Group();
+        legL.position.set(-0.22, 0.9, 0);
+        const legLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.78, 12), pantsMat);
+        legLMesh.position.y = -0.39;
+        const shoeL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), shoeMat);
+        shoeL.scale.set(1, 0.65, 1.45);
+        shoeL.position.set(0, -0.78, -0.06);
+        legL.add(legLMesh, shoeL);
+        player.add(legL);
+
+        const legR = new THREE.Group();
+        legR.position.set(0.22, 0.9, 0);
+        const legRMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.78, 12), pantsMat);
+        legRMesh.position.y = -0.39;
+        const shoeR = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), shoeMat);
+        shoeR.scale.set(1, 0.65, 1.45);
+        shoeR.position.set(0, -0.78, -0.06);
+        legR.add(legRMesh, shoeR);
+        player.add(legR);
+
+        const armL = new THREE.Group();
+        armL.position.set(-0.52, 1.85, 0);
+        const armLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.72, 12), bodyMat);
+        armLMesh.position.y = -0.36;
+        const handL = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), skinMat);
+        handL.position.y = -0.74;
+        armL.add(armLMesh, handL);
+        player.add(armL);
+
+        const armR = new THREE.Group();
+        armR.position.set(0.52, 1.85, 0);
+        const armRMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.72, 12), bodyMat);
+        armRMesh.position.y = -0.36;
+        const handR = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), skinMat);
+        handR.position.y = -0.74;
+        armR.add(armRMesh, handR);
+        player.add(armR);
+
+        scene.add(player);
+
+        // --- 5. Game State ---
+        let isRunning = false;
+        let isPaused = false;
+        let isCountingDown = false;
+        let countdownTimer = null;
+        let score = 0;
+        let keysCount = 0;
+        let lives = 3;
+        let correctStreak = 0;
+        let waveCount = 1;
+        let baseSpeed = 18;
+        let speed = 18;
+        let distanceTraveled = 0;
+
+        let currentLane = 1;
+        let playerY = 0;
+        let velocityY = 0;
+        let isJumping = false;
+        let duckTimer = 0;
+        let invulnTimer = 0;
+        let runCycle = 0;
+        let currentTargetWord = null;
+        let currentTargetLane = 1;
+
+        let activeGates = [];
+        let activeObstacles = [];
+
+        // --- Multi-Player High Score & Audio State (Firestore + LocalStorage fallback) ---
+        const STORAGE_PLAYERS_KEY = 'hebrewVocabRunner_players';
+        const STORAGE_CURRENT_PLAYER_KEY = 'hebrewVocabRunner_currentPlayer';
+        const STORAGE_MUSIC_TRACK_KEY = 'hebrewVocabRunner_musicTrack';
+        const STORAGE_SFX_KEY = 'hebrewVocabRunner_sfxEnabled';
+
+        let players = [{ name: 'Player 1', highScore: 0 }];
+        let currentPlayerName = 'Player 1';
+
+        function savePlayersToStorage() {
+            try {
+                localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
+                localStorage.setItem(STORAGE_CURRENT_PLAYER_KEY, currentPlayerName);
+            } catch (err) {
+                console.warn('Could not save players to localStorage:', err);
+            }
+        }
+
+        function saveAudioPrefsToStorage() {
+            try {
+                localStorage.setItem(STORAGE_MUSIC_TRACK_KEY, String(selectedTrack));
+                localStorage.setItem(STORAGE_SFX_KEY, String(isSfxEnabled));
+            } catch (err) {
+                console.warn('Could not save audio prefs to localStorage:', err);
+            }
+        }
+
+        function loadSavedStateFromStorage() {
+            try {
+                const rawPlayers = localStorage.getItem(STORAGE_PLAYERS_KEY);
+                if (rawPlayers) {
+                    const parsed = JSON.parse(rawPlayers);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        players = parsed
+                            .filter(p => p && typeof p.name === 'string' && p.name.trim() !== '')
+                            .map(p => ({
+                                name: p.name.trim(),
+                                highScore: Number(p.highScore) || 0
+                            }));
+                    }
+                }
+                const savedCurrent = localStorage.getItem(STORAGE_CURRENT_PLAYER_KEY);
+                if (savedCurrent && players.some(p => p.name === savedCurrent)) {
+                    currentPlayerName = savedCurrent;
+                } else if (players.length > 0) {
+                    currentPlayerName = players[0].name;
+                }
+
+                const savedTrack = localStorage.getItem(STORAGE_MUSIC_TRACK_KEY);
+                if (savedTrack !== null) {
+                    const trackNum = parseInt(savedTrack, 10);
+                    if (!Number.isNaN(trackNum) && trackNum >= -1 && trackNum < musicTracks.length) {
+                        selectedTrack = trackNum;
+                        isMusicMuted = trackNum < 0;
+                    }
+                }
+
+                const savedSfx = localStorage.getItem(STORAGE_SFX_KEY);
+                if (savedSfx !== null) {
+                    isSfxEnabled = savedSfx === 'true';
+                }
+            } catch (err) {
+                console.warn('Could not load from localStorage:', err);
+            }
+        }
+
+        function mergePlayersWithCloud(cloudEntries) {
+            const byKey = new Map();
+            players.forEach(p => {
+                byKey.set(playerDocId(p.name), { name: p.name, highScore: Number(p.highScore) || 0 });
+            });
+            cloudEntries.forEach(cp => {
+                const key = playerDocId(cp.name);
+                const existing = byKey.get(key);
+                if (existing) {
+                    byKey.set(key, {
+                        name: cp.name,
+                        highScore: Math.max(existing.highScore, Number(cp.highScore) || 0)
+                    });
+                } else {
+                    byKey.set(key, { name: cp.name, highScore: Number(cp.highScore) || 0 });
+                }
+            });
+            const merged = Array.from(byKey.values());
+            if (merged.length > 0) {
+                players = merged;
+                if (!players.some(p => p.name === currentPlayerName)) {
+                    currentPlayerName = players[0].name;
+                }
+            }
+        }
+
+        function getCurrentPlayer() {
+            let p = players.find(x => x.name === currentPlayerName);
+            if (!p) {
+                p = players[0] || { name: 'Player 1', highScore: 0 };
+                currentPlayerName = p.name;
+            }
+            return p;
+        }
+
+        function renderPlayerList() {
+            playerList.innerHTML = '';
+            players.forEach(p => {
+                const btn = document.createElement('button');
+                const active = p.name === currentPlayerName;
+                btn.className = active
+                    ? 'px-2.5 py-1 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm'
+                    : 'px-2.5 py-1 rounded-xl text-xs font-bold bg-white text-slate-700 border border-indigo-200 hover:bg-indigo-100';
+                btn.textContent = `${p.name} (👑${p.highScore})`;
+                btn.addEventListener('click', () => {
+                    currentPlayerName = p.name;
+                    savePlayersToStorage();
+                    renderPlayerList();
+                    updateHUD();
+                });
+                playerList.appendChild(btn);
+            });
+        }
+
+        function renderLeaderboard() {
+            leaderboardList.innerHTML = '';
+            const sorted = players.slice().sort((a, b) => b.highScore - a.highScore);
+            sorted.forEach((p, idx) => {
+                const row = document.createElement('div');
+                const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+                const isMe = p.name === currentPlayerName;
+                row.className = `flex justify-between items-center px-2.5 py-1 rounded-lg ${isMe ? 'bg-indigo-200/80 text-indigo-950' : 'bg-white text-slate-700'}`;
+                row.innerHTML = `<span>${medal} ${p.name}</span><span>👑 ${p.highScore}</span>`;
+                leaderboardList.appendChild(row);
+            });
+        }
+
+        async function savePlayerToFirestore(playerObj, isNewHighScore = false) {
+            if (!cloudReady || !playersCol) return;
+            try {
+                const ref = doc(playersCol, playerDocId(playerObj.name));
+                const payload = {
+                    name: playerObj.name,
+                    highScore: Number(playerObj.highScore) || 0,
+                    updatedAt: serverTimestamp()
+                };
+                if (isNewHighScore) {
+                    payload.lastDistance = Math.floor(distanceTraveled);
+                }
+                await setDoc(ref, payload, { merge: true });
+            } catch (err) {
+                console.warn('Firestore write failed:', err);
+                setSyncStatus('⚠️ Cloud write error (kept locally)');
+            }
+        }
+
+        async function addNewPlayer() {
+            const name = newPlayerInput.value.trim();
+            if (!name) return;
+            const existing = players.find(p => p.name.toLowerCase() === name.toLowerCase());
+            let targetPlayer;
+            if (existing) {
+                currentPlayerName = existing.name;
+                targetPlayer = existing;
+            } else {
+                targetPlayer = { name, highScore: 0 };
+                players.push(targetPlayer);
+                currentPlayerName = name;
+            }
+            newPlayerInput.value = '';
+            savePlayersToStorage();
+            renderPlayerList();
+            updateHUD();
+            await savePlayerToFirestore(targetPlayer, false);
+        }
+
+        async function initFirestoreSync() {
+            if (!isFirebaseConfigured) {
+                setSyncStatus('💻 Local mode (add firebaseConfig to enable Firestore)');
+                return;
+            }
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                playersCol = collection(db, 'players');
+                cloudReady = true;
+                setSyncStatus('☁️ Connected to Firestore');
+
+                const initialSnap = await getDocs(playersCol);
+                if (!initialSnap.empty) {
+                    const loaded = [];
+                    initialSnap.forEach(d => {
+                        const data = d.data();
+                        if (data && data.name) {
+                            loaded.push({ name: String(data.name), highScore: Number(data.highScore) || 0 });
+                        }
+                    });
+                    if (loaded.length > 0) {
+                        mergePlayersWithCloud(loaded);
+                        savePlayersToStorage();
+                        renderPlayerList();
+                        renderLeaderboard();
+                        updateHUD();
+                    }
+                }
+
+                onSnapshot(playersCol, (snapshot) => {
+                    const synced = [];
+                    snapshot.forEach(d => {
+                        const data = d.data();
+                        if (data && data.name) {
+                            synced.push({ name: String(data.name), highScore: Number(data.highScore) || 0 });
+                        }
+                    });
+                    if (synced.length > 0) {
+                        mergePlayersWithCloud(synced);
+                        savePlayersToStorage();
+                        renderPlayerList();
+                        renderLeaderboard();
+                        updateHUD();
+                    }
+                    setSyncStatus('☁️ Firestore synced');
+                }, (err) => {
+                    console.warn('Firestore snapshot error:', err);
+                    setSyncStatus('⚠️ Offline / sync paused');
+                });
+            } catch (err) {
+                console.warn('Firebase init error:', err);
+                setSyncStatus('⚠️ Firestore unavailable (local mode)');
+            }
+        }
+
+        loadSavedStateFromStorage();
+        addPlayerBtn.addEventListener('click', addNewPlayer);
+        newPlayerInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') addNewPlayer();
+        });
+        renderPlayerList();
+        initFirestoreSync();
+
+        function showFeedback(text, colorClass = 'border-emerald-400') {
+            feedbackText.textContent = text;
+            feedbackBanner.className = `bg-white/95 px-4 py-1 rounded-full shadow-lg border-2 ${colorClass} text-sm font-bold text-slate-800`;
+            feedbackBanner.classList.remove('hidden');
+            clearTimeout(feedbackBanner._t);
+            feedbackBanner._t = setTimeout(() => feedbackBanner.classList.add('hidden'), 1400);
+        }
+
+        function updateHUD() {
+            const playerObj = getCurrentPlayer();
+            scoreDisplay.textContent = score;
+            if (bestDisplay) bestDisplay.textContent = Math.max(playerObj.highScore, score);
+            keysDisplay.textContent = keysCount;
+            livesDisplay.textContent = lives > 0 ? '❤️'.repeat(lives) : '💔';
+            distanceDisplay.textContent = Math.floor(distanceTraveled);
+            speedDisplay.textContent = Math.round(speed);
+        }
+
+        // --- 6. Mesh Builders (Gates, Barriers, Trains) ---
+        function makeSignTexture(topText, subText, bgColor) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 128;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, c.width, c.height);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(4, 4, c.width - 8, c.height - 8);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 54px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(topText, 128, 48);
+            ctx.font = 'bold 34px sans-serif';
+            ctx.fillText(subText, 128, 96);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createGateMesh(item) {
+            const group = new THREE.Group();
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+
+            const drawFrame = () => {
+                ctx.strokeStyle = '#4f46e5';
+                ctx.lineWidth = 14;
+                ctx.strokeRect(7, 7, 242, 242);
+            };
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, 256, 256);
+            drawFrame();
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = 'bold 28px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('Loading...', 128, 128);
+
+            const tex = new THREE.CanvasTexture(c);
+
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            let triedFallback = false;
+
+            img.onload = () => {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, 256, 256);
+                const pad = 14;
+                const box = 256 - pad * 2;
+                const ratio = Math.max(box / img.width, box / img.height);
+                const w = img.width * ratio;
+                const h = img.height * ratio;
+                const x = pad + (box - w) / 2;
+                const y = pad + (box - h) / 2;
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(pad, pad, box, box);
+                ctx.clip();
+                ctx.drawImage(img, x, y, w, h);
+                ctx.restore();
+                drawFrame();
+                tex.needsUpdate = true;
+            };
+            img.onerror = () => {
+                if (!triedFallback) {
+                    triedFallback = true;
+                    img.src = 'https://images.weserv.nl/?url=' + encodeURIComponent(item.img);
+                    return;
+                }
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, 256, 256);
+                drawFrame();
+                ctx.fillStyle = '#1e293b';
+                ctx.font = 'bold 42px Heebo, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(item.he, 128, 128);
+                tex.needsUpdate = true;
+            };
+            img.src = item.img;
+
+            const board = new THREE.Mesh(
+                new THREE.BoxGeometry(2.55, 2.55, 0.25),
+                new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 })
+            );
+            board.position.y = 2.65;
+            group.add(board);
+
+            const postMat = new THREE.MeshStandardMaterial({ color: 0x4f46e5 });
+            [-1.18, 1.18].forEach(px => {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.8, 0.18), postMat);
+                post.position.set(px, 1.4, 0);
+                group.add(post);
+            });
+            return group;
+        }
+
+        function createBarrierMesh(type) {
+            const group = new THREE.Group();
+            if (type === 'low') {
+                const bar = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.4, 1.15, 0.4),
+                    new THREE.MeshStandardMaterial({ color: 0xef4444 })
+                );
+                bar.position.y = 0.58;
+                group.add(bar);
+
+                const sign = new THREE.Mesh(
+                    new THREE.PlaneGeometry(2.2, 0.95),
+                    new THREE.MeshBasicMaterial({ map: makeSignTexture('⬆️', 'JUMP', '#dc2626') })
+                );
+                sign.position.set(0, 0.62, 0.22);
+                group.add(sign);
+            } else {
+                const legMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.4, roughness: 0.5 });
+                [-1.18, 1.18].forEach(lx => {
+                    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.2, 0.45), legMat);
+                    leg.position.set(lx, 1.6, 0);
+                    group.add(leg);
+                });
+
+                const bar = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.65, 1.25, 0.5),
+                    new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4 })
+                );
+                bar.position.y = 2.45;
+                group.add(bar);
+
+                const cap = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.85, 0.2, 0.68),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
+                );
+                cap.position.y = 3.2;
+                group.add(cap);
+
+                const hc = document.createElement('canvas');
+                hc.width = 256;
+                hc.height = 64;
+                const hctx = hc.getContext('2d');
+                hctx.fillStyle = '#facc15';
+                hctx.fillRect(0, 0, 256, 64);
+                hctx.fillStyle = '#0f172a';
+                for (let x = -64; x < 320; x += 48) {
+                    hctx.beginPath();
+                    hctx.moveTo(x, 64);
+                    hctx.lineTo(x + 24, 64);
+                    hctx.lineTo(x + 56, 0);
+                    hctx.lineTo(x + 32, 0);
+                    hctx.closePath();
+                    hctx.fill();
+                }
+                const hazardTex = new THREE.CanvasTexture(hc);
+                const hazardMat = new THREE.MeshBasicMaterial({ map: hazardTex });
+
+                const bottomStripe = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.28, 0.56), hazardMat);
+                bottomStripe.position.y = 1.68;
+                group.add(bottomStripe);
+
+                const signTex = makeSignTexture('⬇️', 'ROLL UNDER', '#1d4ed8');
+                const signMat = new THREE.MeshBasicMaterial({ map: signTex });
+                const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.95), signMat);
+                sign.position.set(0, 2.45, 0.27);
+                group.add(sign);
+
+                const underGlow = new THREE.Mesh(
+                    new THREE.PlaneGeometry(2.1, 1.6),
+                    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 })
+                );
+                underGlow.rotation.x = -Math.PI / 2;
+                underGlow.position.set(0, 0.06, 0);
+                group.add(underGlow);
+            }
+            return group;
+        }
+
+        function spawnTrainInLane(lane, zPos, hasRamp) {
+            const group = new THREE.Group();
+            const colors = [0xe11d48, 0x0284c7, 0x16a34a, 0x7c3aed, 0xd97706];
+            const trainColor = colors[Math.floor(Math.random() * colors.length)];
+            const trainLen = 20;
+            const trainH = 2.6;
+
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(2.35, trainH, trainLen),
+                new THREE.MeshStandardMaterial({ color: trainColor, roughness: 0.45 })
+            );
+            body.position.y = trainH / 2;
+            group.add(body);
+
+            const roof = new THREE.Mesh(
+                new THREE.BoxGeometry(2.4, 0.2, trainLen),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 })
+            );
+            roof.position.y = trainH + 0.05;
+            group.add(roof);
+
+            const wind = new THREE.Mesh(
+                new THREE.BoxGeometry(2.0, 0.75, 0.12),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 })
+            );
+            wind.position.set(0, 1.9, trainLen / 2 + 0.02);
+            group.add(wind);
+
+            const hlMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            [-0.72, 0.72].forEach(hx => {
+                const hl = new THREE.Mesh(new THREE.CircleGeometry(0.24, 12), hlMat);
+                hl.position.set(hx, 0.85, trainLen / 2 + 0.04);
+                group.add(hl);
+            });
+
+            if (hasRamp) {
+                const rampLen = 4.6;
+                const ramp = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.3, 0.22, rampLen),
+                    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 })
+                );
+                ramp.position.set(0, trainH / 2 - 0.1, trainLen / 2 + rampLen * 0.45);
+                ramp.rotation.x = Math.atan2(trainH, rampLen);
+                group.add(ramp);
+            }
+
+            group.position.set(LANE_X[lane], 0, zPos);
+            scene.add(group);
+            activeObstacles.push({
+                mesh: group,
+                type: 'train',
+                lane,
+                length: trainLen,
+                height: trainH,
+                hasRamp,
+                climbedRamp: false,
+                hit: false
+            });
+        }
+
+        function spawnNextWave() {
+            baseSpeed = 18 + (waveCount - 1) * 0.95;
+            speed = baseSpeed;
+            const speedExcess = Math.max(0, baseSpeed - 18);
+
+            const targetViewTime = Math.max(3.0, 3.5 - speedExcess * 0.015);
+            const gateZ = -Math.max(88, baseSpeed * targetViewTime);
+
+            scene.fog.density = Math.max(0.0012, 0.0085 - speedExcess * 0.00012);
+
+            const gateScale = Math.min(1.55, 1.0 + speedExcess * 0.015);
+
+            const pool = shuffleArray(vocab);
+            const options = pool.slice(0, 3);
+            currentTargetLane = Math.floor(Math.random() * 3);
+            currentTargetWord = options[currentTargetLane];
+            wordDisplay.textContent = currentTargetWord.he;
+
+            for (let i = 0; i < 3; i++) {
+                const gMesh = createGateMesh(options[i]);
+                gMesh.scale.setScalar(gateScale);
+                gMesh.position.set(LANE_X[i], 0, gateZ);
+                scene.add(gMesh);
+                activeGates.push({
+                    mesh: gMesh,
+                    lane: i,
+                    isCorrect: i === currentTargetLane,
+                    resolved: false
+                });
+            }
+
+            const primaryObsZ = -Math.max(36, baseSpeed * 1.9);
+            const secondaryObsZ = -Math.max(44, baseSpeed * 1.25);
+
+            const lanes = shuffleArray([0, 1, 2]);
+            const obsLane1 = lanes[0];
+            const isTarget1 = obsLane1 === currentTargetLane;
+
+            const roll1 = Math.random();
+            if (roll1 < 0.45) {
+                const hasRamp = isTarget1 ? true : Math.random() < 0.65;
+                spawnTrainInLane(obsLane1, primaryObsZ, hasRamp);
+            } else {
+                const bType = Math.random() < 0.5 ? 'low' : 'overhead';
+                const bMesh = createBarrierMesh(bType);
+                bMesh.position.set(LANE_X[obsLane1], 0, primaryObsZ);
+                scene.add(bMesh);
+                activeObstacles.push({ mesh: bMesh, type: bType, lane: obsLane1, hit: false });
+            }
+
+            if (waveCount >= 3) {
+                const obsLane2 = lanes[1];
+                const isTarget2 = obsLane2 === currentTargetLane;
+                if (Math.random() < 0.5) {
+                    const hasRamp2 = isTarget2 ? true : Math.random() < 0.5;
+                    spawnTrainInLane(obsLane2, secondaryObsZ, hasRamp2);
+                } else {
+                    const bType2 = Math.random() < 0.5 ? 'low' : 'overhead';
+                    const bMesh2 = createBarrierMesh(bType2);
+                    bMesh2.position.set(LANE_X[obsLane2], 0, secondaryObsZ);
+                    scene.add(bMesh2);
+                    activeObstacles.push({ mesh: bMesh2, type: bType2, lane: obsLane2, hit: false });
+                }
+
+                if (Math.random() < 0.6) {
+                    const obsLane3 = lanes[2];
+                    const isTarget3 = obsLane3 === currentTargetLane;
+                    const thirdObsZ = -Math.max(38, baseSpeed * 1.55);
+                    if (Math.random() < 0.35) {
+                        spawnTrainInLane(obsLane3, thirdObsZ, true);
+                    } else if (!isTarget3 || Math.random() < 0.7) {
+                        const bType3 = Math.random() < 0.5 ? 'low' : 'overhead';
+                        const bMesh3 = createBarrierMesh(bType3);
+                        bMesh3.position.set(LANE_X[obsLane3], 0, thirdObsZ);
+                        scene.add(bMesh3);
+                        activeObstacles.push({ mesh: bMesh3, type: bType3, lane: obsLane3, hit: false });
+                    }
+                }
+            }
+        }
+
+        // --- 7. Controls, Pause, Audio & Game Flow ---
+        function clearEntities() {
+            activeGates.forEach(g => scene.remove(g.mesh));
+            activeObstacles.forEach(o => scene.remove(o.mesh));
+            activeGates = [];
+            activeObstacles = [];
+        }
+
+        function startGame() {
+            ensureAudio();
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+            isCountingDown = false;
+            countdownOverlay.classList.add('hidden');
+            musicMenu.classList.add('hidden');
+
+            clearEntities();
+            score = 0;
+            keysCount = 0;
+            lives = 3;
+            correctStreak = 0;
+            waveCount = 1;
+            baseSpeed = 18;
+            speed = 18;
+            distanceTraveled = 0;
+            currentLane = 1;
+            player.position.set(LANE_X[1], 0, 0);
+            player.visible = true;
+            playerY = 0;
+            velocityY = 0;
+            isJumping = false;
+            duckTimer = 0;
+            invulnTimer = 0;
+            isRunning = true;
+            isPaused = false;
+            startScreen.classList.add('hidden');
+            gameoverScreen.classList.add('hidden');
+            pauseScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+            touchControls.classList.remove('hidden');
+            updateHUD();
+            spawnNextWave();
+            startMusic();
+        }
+
+        function endGame() {
+            isRunning = false;
+            isPaused = false;
+            isCountingDown = false;
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+            countdownOverlay.classList.add('hidden');
+            musicMenu.classList.add('hidden');
+            player.visible = true;
+            stopMusic();
+            hud.classList.add('hidden');
+            touchControls.classList.add('hidden');
+            pauseScreen.classList.add('hidden');
+
+            const playerObj = getCurrentPlayer();
+            const isNewRecord = score > playerObj.highScore;
+            if (isNewRecord) {
+                playerObj.highScore = score;
+            }
+            savePlayersToStorage();
+            savePlayerToFirestore(playerObj, isNewRecord);
+
+            finalScore.textContent = score;
+            finalBest.textContent = playerObj.highScore;
+            finalDistance.textContent = Math.floor(distanceTraveled);
+            newHighscoreBadge.classList.toggle('hidden', !isNewRecord);
+            renderLeaderboard();
+            renderPlayerList();
+
+            keyContinueBtn.classList.toggle('hidden', keysCount <= 0);
+            previewContinueBtn.classList.toggle('hidden', !isPreviewEnv);
+            gameoverScreen.classList.remove('hidden');
+        }
+
+        function continueGame(useKey) {
+            if (useKey && keysCount > 0) keysCount--;
+            lives = 3;
+            invulnTimer = 1.0;
+            isRunning = true;
+            isPaused = false;
+            isCountingDown = false;
+            gameoverScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+            touchControls.classList.remove('hidden');
+            updateHUD();
+            startMusic();
+        }
+
+        function registerMistake(msg) {
+            if (invulnTimer > 0) return;
+            lives--;
+            correctStreak = 0;
+            invulnTimer = 0.7;
+            sfx.crash();
+            showFeedback(msg, 'border-rose-400');
+            updateHUD();
+            if (lives <= 0) endGame();
+        }
+
+        function pauseGame() {
+            if (!isRunning || isPaused || isCountingDown) return;
+            isPaused = true;
+            musicMenu.classList.add('hidden');
+            stopMusic();
+            pauseDistance.textContent = Math.floor(distanceTraveled);
+            pauseSpeed.textContent = Math.round(speed);
+            pauseScreen.classList.remove('hidden');
+        }
+
+        function resumeGame() {
+            if (!isRunning || !isPaused || isCountingDown) return;
+            pauseScreen.classList.add('hidden');
+            isCountingDown = true;
+            let count = 3;
+            countdownText.textContent = count;
+            countdownOverlay.classList.remove('hidden');
+            clearInterval(countdownTimer);
+            countdownTimer = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    countdownText.textContent = count;
+                } else {
+                    clearInterval(countdownTimer);
+                    countdownTimer = null;
+                    countdownOverlay.classList.add('hidden');
+                    isCountingDown = false;
+                    isPaused = false;
+                    startMusic();
+                }
+            }, 650);
+        }
+
+        function moveLane(dir) {
+            if (!isRunning || isPaused || isCountingDown) return;
+            const next = Math.max(0, Math.min(2, currentLane + dir));
+            if (next !== currentLane) {
+                currentLane = next;
+                sfx.move();
+            }
+        }
+
+        function doJump() {
+            if (!isRunning || isPaused || isCountingDown || isJumping) return;
+            isJumping = true;
+            duckTimer = 0;
+            velocityY = 16.5;
+            sfx.jump();
+        }
+
+        function doDuck() {
+            if (!isRunning || isPaused || isCountingDown) return;
+            duckTimer = 0.65;
+            if (isJumping) velocityY = Math.min(velocityY, -18);
+            sfx.duck();
+        }
+
+        function updateSfxButtons() {
+            sfxBtn.textContent = isSfxEnabled ? '👟' : '🔇';
+            sfxBtn.classList.toggle('border-emerald-400', isSfxEnabled);
+            sfxBtn.classList.toggle('border-slate-300', !isSfxEnabled);
+            [startSfxBtn, pauseSfxBtn].forEach(btn => {
+                if (!btn) return;
+                btn.textContent = isSfxEnabled ? '👟 SFX: On' : '🔇 SFX: Off';
+                btn.classList.toggle('border-emerald-400', isSfxEnabled);
+                btn.classList.toggle('border-slate-300', !isSfxEnabled);
+            });
+        }
+
+        function toggleSfx() {
+            isSfxEnabled = !isSfxEnabled;
+            updateSfxButtons();
+            saveAudioPrefsToStorage();
+            if (isSfxEnabled) sfx.move();
+        }
+
+        function syncMusicButtonsUI() {
+            document.querySelectorAll('.music-opt').forEach(btn => {
+                const t = parseInt(btn.getAttribute('data-track'), 10);
+                const isSelected = t === selectedTrack;
+                btn.classList.toggle('bg-indigo-100', isSelected && t >= 0);
+                btn.classList.toggle('text-indigo-800', isSelected && t >= 0);
+                btn.classList.toggle('ring-2', isSelected);
+                btn.classList.toggle('ring-indigo-500', isSelected);
+            });
+            musicBtn.textContent = isMusicMuted ? '🔇' : '🎵';
+        }
+
+        function selectTrack(trackIndex) {
+            selectedTrack = trackIndex;
+            isMusicMuted = trackIndex < 0;
+            syncMusicButtonsUI();
+            saveAudioPrefsToStorage();
+            if (isMusicMuted) stopMusic();
+            else if (isRunning && !isPaused && !isCountingDown) startMusic();
+            musicMenu.classList.add('hidden');
+        }
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+        switchPlayerBtn.addEventListener('click', () => {
+            gameoverScreen.classList.add('hidden');
+            renderPlayerList();
+            syncMusicButtonsUI();
+            startScreen.classList.remove('hidden');
+        });
+        pauseBtn.addEventListener('click', pauseGame);
+        resumeBtn.addEventListener('click', resumeGame);
+        keyContinueBtn.addEventListener('click', () => continueGame(true));
+        previewContinueBtn.addEventListener('click', () => continueGame(false));
+        skipSpeedBtn.addEventListener('click', () => {
+            if (!isRunning) return;
+            waveCount += 4;
+            baseSpeed = 18 + (waveCount - 1) * 0.95;
+            speed = baseSpeed;
+            updateHUD();
+        });
+
+        musicBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            musicMenu.classList.toggle('hidden');
+        });
+        document.querySelectorAll('.music-opt').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectTrack(parseInt(btn.getAttribute('data-track'), 10));
+            });
+        });
+        document.addEventListener('click', () => musicMenu.classList.add('hidden'));
+
+        document.getElementById('btn-left').addEventListener('click', () => moveLane(-1));
+        document.getElementById('btn-right').addEventListener('click', () => moveLane(1));
+        document.getElementById('btn-jump').addEventListener('click', doJump);
+        document.getElementById('btn-duck').addEventListener('click', doDuck);
+
+        window.addEventListener('keydown', (e) => {
+            const gameKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '];
+            if (isRunning && gameKeys.includes(e.key)) {
+                e.preventDefault();
+            }
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLane(-1);
+            else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveLane(1);
+            else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') doJump();
+            else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') doDuck();
+            else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+                if (isPaused) resumeGame();
+                else pauseGame();
+            }
+        });
+
+        let touchStartX = 0;
+        let touchStartY = 0;
+        window.addEventListener('touchstart', (e) => {
+            if (e.target.closest('button')) return;
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+        window.addEventListener('touchend', (e) => {
+            if (e.target.closest('button') || !isRunning || isPaused || isCountingDown) return;
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            const dy = e.changedTouches[0].clientY - touchStartY;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 30) return;
+            if (Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1);
+            else if (dy < 0) doJump();
+            else doDuck();
+        }, { passive: true });
+
+        updateSfxButtons();
+        syncMusicButtonsUI();
+
+        [sfxBtn, startSfxBtn, pauseSfxBtn].forEach(btn => {
+            if (btn) btn.addEventListener('click', toggleSfx);
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- 8. Main Animation Loop ---
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+
+            if (isRunning && !isPaused && !isCountingDown) {
+                if (invulnTimer > 0) {
+                    invulnTimer = Math.max(0, invulnTimer - dt);
+                    player.visible = Math.floor(invulnTimer * 18) % 2 === 0;
+                    if (invulnTimer === 0) player.visible = true;
+                } else if (!player.visible) {
+                    player.visible = true;
+                }
+
+                distanceTraveled += speed * dt;
+                distanceDisplay.textContent = Math.floor(distanceTraveled);
+                speedDisplay.textContent = Math.round(speed);
+
+                ties.forEach(t => {
+                    t.position.z += speed * dt;
+                    if (t.position.z > 14) t.position.z -= 260;
+                });
+
+                sceneryProps.forEach(p => {
+                    p.position.z += speed * dt;
+                    if (p.position.z > 18) p.position.z -= 280;
+                });
+                clouds.forEach(c => {
+                    c.position.z += speed * dt * 0.18;
+                    if (c.position.z > 25) c.position.z -= 308;
+                });
+
+                const targetX = LANE_X[currentLane];
+                player.position.x += (targetX - player.position.x) * Math.min(1, dt * 14);
+
+                if (duckTimer > 0) {
+                    duckTimer -= dt;
+                    player.scale.y = 0.55;
+                } else {
+                    player.scale.y = 1.0;
+                }
+
+                let groundY = 0;
+                activeObstacles.forEach(obs => {
+                    if (obs.type === 'train' && obs.lane === currentLane) {
+                        const z = obs.mesh.position.z;
+                        const halfL = obs.length / 2;
+                        const rampLen = 4.6;
+
+                        if (obs.hasRamp && z >= -halfL - rampLen && z <= -halfL) {
+                            const frac = Math.min(1, Math.max(0, (z - (-halfL - rampLen)) / rampLen));
+                            groundY = Math.max(groundY, frac * obs.height);
+                            obs.climbedRamp = true;
+                        } else if (z > -halfL && z < halfL && (playerY >= obs.height - 1.25 || obs.climbedRamp)) {
+                            groundY = Math.max(groundY, obs.height);
+                        }
+                    }
+                });
+
+                if (isJumping || playerY > groundY) {
+                    velocityY -= 38 * dt;
+                    playerY += velocityY * dt;
+                    if (playerY <= groundY) {
+                        playerY = groundY;
+                        velocityY = 0;
+                        isJumping = false;
+                    }
+                } else {
+                    playerY = groundY;
+                }
+                player.position.y = playerY;
+
+                runCycle += dt * (speed * 0.55);
+                legL.rotation.x = Math.sin(runCycle) * 0.65;
+                legR.rotation.x = -Math.sin(runCycle) * 0.65;
+                armL.rotation.x = -Math.sin(runCycle) * 0.55;
+                armR.rotation.x = Math.sin(runCycle) * 0.55;
+
+                const stepPhase = Math.floor(runCycle / Math.PI);
+                if (stepPhase !== lastStepPhase) {
+                    lastStepPhase = stepPhase;
+                    if (!isJumping && duckTimer <= 0) {
+                        sfx.footstep();
+                    }
+                }
+
+                for (let i = activeObstacles.length - 1; i >= 0; i--) {
+                    const obs = activeObstacles[i];
+                    obs.mesh.position.z += speed * dt;
+
+                    if (obs.lane === currentLane && !obs.hit && invulnTimer <= 0) {
+                        const z = obs.mesh.position.z;
+                        if (obs.type === 'train') {
+                            const halfL = obs.length / 2;
+                            const rampLen = 4.6;
+                            const onRampApproach = obs.hasRamp && z >= -halfL - rampLen && z <= -halfL + 0.5;
+                            const onRoof = playerY >= obs.height - 1.1;
+                            if (!onRampApproach && !onRoof && Math.abs(z) < halfL) {
+                                obs.hit = true;
+                                sfx.bang();
+                                registerMistake('Watch out for trains! 🚂');
+                            }
+                        } else if (obs.type === 'low' && Math.abs(z) < 0.9 && playerY < 1.0) {
+                            obs.hit = true;
+                            sfx.bang();
+                            registerMistake('Jump over barriers! ⬆️');
+                        } else if (obs.type === 'overhead' && Math.abs(z) < 0.9 && duckTimer <= 0) {
+                            obs.hit = true;
+                            sfx.bang();
+                            registerMistake('Roll under barriers! ⬇️');
+                        }
+                    }
+
+                    if (!isRunning) break;
+
+                    if (obs.mesh.position.z > 30) {
+                        scene.remove(obs.mesh);
+                        activeObstacles.splice(i, 1);
+                    }
+                }
+
+                if (isRunning) {
+                    let waveResolved = false;
+                    for (let i = activeGates.length - 1; i >= 0; i--) {
+                        const gate = activeGates[i];
+                        gate.mesh.position.z += speed * dt;
+
+                        if (!gate.resolved && gate.mesh.position.z >= -0.6 && gate.mesh.position.z <= 1.2) {
+                            if (gate.lane === currentLane) {
+                                activeGates.forEach(g => g.resolved = true);
+                                waveResolved = true;
+                                if (gate.isCorrect) {
+                                    score += 10;
+                                    correctStreak++;
+                                    if (waveCount % 5 === 0) keysCount++;
+                                    sfx.correct();
+                                    if (correctStreak >= 3) {
+                                        correctStreak = 0;
+                                        if (lives < 3) {
+                                            lives++;
+                                            showFeedback(`✅ ${currentTargetWord.he}! +1 ❤️`, 'border-rose-400');
+                                        } else {
+                                            showFeedback(`✅ ${currentTargetWord.he}! (3 in a row!)`, 'border-emerald-400');
+                                        }
+                                        updateHUD();
+                                    } else {
+                                        showFeedback(`✅ ${currentTargetWord.he}! (${correctStreak}/3)`, 'border-emerald-400');
+                                    }
+                                } else {
+                                    sfx.miss();
+                                    registerMistake(`Try again: ${currentTargetWord.he}`);
+                                }
+                            }
+                        }
+
+                        if (!isRunning) break;
+
+                        if (gate.mesh.position.z > 14) {
+                            scene.remove(gate.mesh);
+                            activeGates.splice(i, 1);
+                        }
+                    }
+
+                    if (isRunning && (waveResolved || activeGates.length === 0)) {
+                        waveCount++;
+                        spawnNextWave();
+                    }
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        if (document.readyState === 'complete') {
+            animate();
+        } else {
+            window.addEventListener('load', animate);
+        }
+    </script>
+</body>
+</html>
