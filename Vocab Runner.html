@@ -1,9 +1,798 @@
-<!-- ... existing code ... -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hebrew Vocab Runner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Heebo:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka', sans-serif;
+            background: #87CEEB;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .hebrew-font { font-family: 'Heebo', sans-serif; }
+        #game-container { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; }
+        canvas { display: block; width: 100%; height: 100%; }
+    </style>
+</head>
+<body>
+    <div id="game-container"></div>
+
+    <!-- Top HUD -->
+    <div id="hud" class="hidden fixed inset-x-0 top-0 p-2 sm:p-4 pointer-events-none z-20 flex flex-col gap-1.5 sm:gap-2 max-w-full overflow-x-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-1.5 w-full">
+            <div class="flex items-center gap-1.5 pointer-events-auto order-1">
+                <button id="pause-btn" class="bg-white/95 hover:bg-amber-50 backdrop-blur-sm px-3 py-1.5 sm:px-4 sm:py-2.5 rounded-2xl shadow-lg border-2 border-indigo-400 text-lg sm:text-2xl leading-none active:scale-90 transition-transform" title="Pause Game">⏸️</button>
+                <div class="bg-white/90 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full shadow-md border-2 border-rose-400 flex items-center gap-0.5 text-sm sm:text-base leading-none shrink-0" id="lives-display">❤️❤️❤️</div>
+            </div>
+
+            <div class="flex items-center gap-1.5 order-2">
+                <button id="skip-speed-btn" class="hidden pointer-events-auto bg-amber-400/90 hover:bg-amber-300 backdrop-blur-sm px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full shadow-md border-2 border-amber-600 text-[11px] sm:text-xs font-bold text-amber-950 leading-none active:scale-90 transition-transform" title="Skip ahead to faster speed">⚡ Speed+</button>
+                <div class="relative pointer-events-auto">
+                    <button id="music-btn" class="bg-white/90 backdrop-blur-sm px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full shadow-md border-2 border-indigo-300 text-base sm:text-lg leading-none active:scale-90 transition-transform" title="Music Options">🎵</button>
+                    <div id="music-menu" class="hidden fixed right-2 top-12 w-40 max-w-[90vw] bg-white/95 backdrop-blur-sm rounded-2xl shadow-xl border-2 border-indigo-300 p-2 z-50 flex flex-col gap-1">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-400 px-2 pb-1">Music Track</div>
+                        <button data-track="0" class="music-opt text-left px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-100 text-indigo-800 hover:bg-indigo-200 transition">1. Arcade Groove</button>
+                        <button data-track="1" class="music-opt text-left px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-indigo-100 transition">2. Desert Run</button>
+                        <button data-track="2" class="music-opt text-left px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-indigo-100 transition">3. Retro Synth</button>
+                        <button data-track="3" class="music-opt text-left px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-indigo-100 transition">4. Chill Beats</button>
+                        <button data-track="4" class="music-opt text-left px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-700 hover:bg-indigo-100 transition">5. Funky Bass</button>
+                        <button data-track="-1" class="music-opt text-left px-2.5 py-1.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 border-t border-slate-100 mt-0.5 pt-1.5 transition">🔇 Music Off</button>
+                    </div>
+                </div>
+                <button id="sfx-btn" class="pointer-events-auto bg-white/90 backdrop-blur-sm px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full shadow-md border-2 border-emerald-400 text-base sm:text-lg leading-none active:scale-90 transition-transform" title="Toggle Sound Effects">👟</button>
+            </div>
+
+            <div class="flex items-center gap-1.5 pointer-events-auto order-3 w-full sm:w-auto justify-start sm:justify-end flex-wrap">
+                <div class="bg-white/90 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-2xl shadow-md border-2 border-amber-400 flex items-center gap-1" title="Run Score">
+                    <span class="text-sm sm:text-lg">⭐</span>
+                    <span id="score-display" class="font-bold text-slate-800 text-xs sm:text-base">0</span>
+                </div>
+                <div class="bg-white/90 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-2xl shadow-md border-2 border-emerald-400 flex items-center gap-1" title="Points (1 per 2 consecutive correct)">
+                    <span class="text-xs sm:text-base">🏅</span>
+                    <span id="points-display" class="font-bold text-emerald-800 text-xs sm:text-sm">0</span>
+                </div>
+                <div class="bg-white/90 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-2xl shadow-md border-2 border-purple-400 flex items-center gap-1" title="Personal Best">
+                    <span class="text-xs sm:text-base">👑</span>
+                    <span id="best-display" class="font-bold text-purple-800 text-xs sm:text-sm">0</span>
+                </div>
+                <div class="bg-white/90 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-2xl shadow-md border-2 border-sky-400 flex items-center gap-1" title="Saved Blue Keys">
+                    <span class="text-xs sm:text-base">🔑</span>
+                    <span id="keys-display" class="font-bold text-slate-800 text-xs sm:text-base">0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col items-center gap-1 mt-0.5">
+            <div class="bg-white/95 backdrop-blur-md px-5 py-1.5 sm:px-6 sm:py-2 rounded-3xl shadow-xl border-4 border-indigo-500 flex flex-col items-center">
+                <div id="prompt-subtitle" class="text-[10px] font-bold uppercase tracking-widest text-indigo-400">Find the Picture</div>
+                <div id="word-display" class="hebrew-font text-2xl sm:text-4xl font-extrabold text-slate-900 leading-tight" dir="rtl">---</div>
+            </div>
+            <div class="bg-slate-900/75 backdrop-blur-sm text-white px-3 py-0.5 sm:px-3.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold flex items-center gap-2.5 shadow-md">
+                <span>📏 <span id="distance-display">0</span>m</span>
+                <span class="text-slate-400">|</span>
+                <span>⚡ <span id="speed-display">18</span> m/s</span>
+            </div>
+            <div id="feedback-banner" class="hidden bg-white/95 px-4 py-1 rounded-full shadow-lg border-2 border-emerald-400 text-xs sm:text-sm font-bold text-slate-800">
+                <span id="feedback-text"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Touch Controls -->
+    <div id="touch-controls" class="hidden fixed inset-x-0 bottom-3 sm:bottom-4 px-3 sm:px-4 flex justify-between items-end pointer-events-none z-20">
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="btn-left" class="bg-white/80 active:bg-white w-12 h-12 sm:w-14 sm:h-14 rounded-2xl shadow-lg border-2 border-slate-300 text-xl sm:text-2xl active:scale-90 transition">⬅️</button>
+            <button id="btn-right" class="bg-white/80 active:bg-white w-12 h-12 sm:w-14 sm:h-14 rounded-2xl shadow-lg border-2 border-slate-300 text-xl sm:text-2xl active:scale-90 transition">➡️</button>
+        </div>
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="btn-duck" class="bg-white/80 active:bg-white w-12 h-12 sm:w-14 sm:h-14 rounded-2xl shadow-lg border-2 border-slate-300 text-xl sm:text-2xl active:scale-90 transition">⬇️</button>
+            <button id="btn-jump" class="bg-white/80 active:bg-white w-12 h-12 sm:w-14 sm:h-14 rounded-2xl shadow-lg border-2 border-slate-300 text-xl sm:text-2xl active:scale-90 transition">⬆️</button>
+        </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 z-30">
+        <div class="bg-white rounded-3xl shadow-2xl p-4 sm:p-6 max-w-sm w-full text-center border-4 border-indigo-500 max-h-[92dvh] overflow-y-auto">
+            <div class="text-4xl sm:text-5xl mb-1.5">🏃‍♂️</div>
+            <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 mb-0.5">Hebrew Vocab Runner</h1>
+            <p class="text-xs sm:text-sm text-slate-600 mb-1.5">Choose a player, gate mode, and music!</p>
+            <div id="cloud-sync-status" class="text-[11px] font-bold text-slate-500 mb-2.5">💻 Local mode ready</div>
+
+            <!-- Player Selector -->
+            <div class="bg-indigo-50 rounded-2xl p-2.5 sm:p-3 mb-2.5 text-left border border-indigo-200">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">👤 Player</span>
+                    <button id="manage-players-btn" type="button" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-100 transition">🔒 Manage</button>
+                </div>
+                <div class="flex gap-1.5 mb-2">
+                    <input id="new-player-input" type="text" maxlength="16" placeholder="Student name..." class="flex-1 min-w-0 px-3 py-1.5 rounded-xl border-2 border-indigo-200 text-sm font-bold text-slate-800 focus:outline-none focus:border-indigo-500" />
+                    <button id="add-player-btn" type="button" class="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-sm rounded-xl active:scale-95 transition shrink-0">+ Add</button>
+                </div>
+                <div id="player-list" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto"></div>
+            </div>
+
+            <!-- Gate Mode Toggle -->
+            <div class="bg-amber-50 rounded-2xl p-2.5 mb-2.5 text-left border border-amber-200">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-1.5">🎯 Gate Mode (Prompt is always Hebrew)</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" data-mode="picture" class="mode-opt py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition">🖼️ Pictures</button>
+                    <button type="button" data-mode="english" class="mode-opt py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-indigo-50 transition">🔤 English</button>
+                </div>
+            </div>
+
+            <!-- Music Selector -->
+            <div class="bg-indigo-50 rounded-2xl p-2.5 sm:p-3 mb-3 text-left border border-indigo-200">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">🎵 Music Track</span>
+                    <button id="start-sfx-btn" type="button" class="bg-white hover:bg-emerald-50 px-2.5 py-0.5 rounded-xl border-2 border-emerald-400 text-[11px] font-bold text-slate-700 transition">👟 SFX: On</button>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button data-track="0" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-100 text-indigo-800 hover:bg-indigo-200 transition">1. Arcade</button>
+                    <button data-track="1" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">2. Desert</button>
+                    <button data-track="2" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">3. Retro</button>
+                    <button data-track="3" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">4. Chill</button>
+                    <button data-track="4" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">5. Funky</button>
+                    <button data-track="-1" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-rose-600 hover:bg-rose-50 transition">🔇 Off</button>
+                </div>
+            </div>
+
+            <div id="start-warning" class="hidden mb-2 text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-1.5"></div>
+            <button id="start-btn" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-lg sm:text-xl rounded-2xl shadow-lg active:scale-95 transition">▶️ Start Run</button>
+        </div>
+    </div>
+
+    <!-- Teacher PIN Modal -->
+    <div id="pin-modal" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl shadow-2xl p-6 max-w-xs w-full text-center border-4 border-indigo-500">
+            <div class="text-4xl mb-2">🔐</div>
+            <h2 class="text-xl font-bold text-slate-900 mb-1">Teacher Access</h2>
+            <p class="text-xs text-slate-500 mb-3">Enter Teacher PIN (default: 1234)</p>
+            <input id="pin-input" type="password" inputmode="numeric" maxlength="12" placeholder="••••" class="w-full text-center tracking-widest text-2xl font-bold px-4 py-2 rounded-2xl border-2 border-indigo-200 focus:outline-none focus:border-indigo-500 mb-2" />
+            <div id="pin-error" class="hidden text-xs font-bold text-rose-600 mb-2">Incorrect PIN. Try again.</div>
+            <div class="flex gap-2">
+                <button id="pin-cancel-btn" type="button" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl">Cancel</button>
+                <button id="pin-submit-btn" type="button" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl">Unlock</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Teacher Manage Modal -->
+    <div id="manage-modal" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-50">
+        <div class="bg-white rounded-3xl shadow-2xl p-4 sm:p-5 max-w-lg w-full border-4 border-indigo-500 max-h-[92dvh] flex flex-col">
+            <div class="flex items-center justify-between mb-3 shrink-0">
+                <h2 class="text-xl font-bold text-slate-900">👩‍🏫 Teacher Manage</h2>
+                <button id="manage-close-btn" type="button" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl">✕ Close</button>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex gap-1.5 mb-3 shrink-0">
+                <button type="button" data-tab="players" class="manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white">👥 Players</button>
+                <button type="button" data-tab="cards" class="manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">🃏 Cards</button>
+                <button type="button" data-tab="pin" class="manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">🔑 PIN</button>
+            </div>
+
+            <div class="overflow-y-auto flex-1 pr-1">
+                <!-- Tab 1: Players -->
+                <div id="tab-players" class="flex flex-col gap-2">
+                    <div id="manage-players-list" class="flex flex-col gap-2"></div>
+                </div>
+
+                <!-- Tab 2: Cards -->
+                <div id="tab-cards" class="hidden flex flex-col gap-3">
+                    <div class="bg-indigo-50 p-2.5 rounded-2xl border border-indigo-200">
+                        <label class="text-[11px] font-bold uppercase text-indigo-600 block mb-1">Editing deck for student:</label>
+                        <select id="manage-student-select" class="w-full px-3 py-1.5 rounded-xl border-2 border-indigo-200 bg-white font-bold text-sm text-slate-800"></select>
+                    </div>
+
+                    <!-- Single Card Editor -->
+                    <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 flex flex-col gap-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-700" id="card-form-title">➕ Add Single Card</span>
+                            <button id="card-cancel-edit-btn" type="button" class="hidden text-[11px] font-bold text-rose-600">Cancel Edit</button>
+                        </div>
+                        <input id="card-he-input" type="text" dir="rtl" placeholder="מילה בעברית (Hebrew word)" class="hebrew-font w-full px-3 py-2 rounded-xl border-2 border-slate-200 text-base font-bold focus:outline-none focus:border-indigo-500" />
+                        <input id="card-en-input" type="text" placeholder="English translation" class="w-full px-3 py-2 rounded-xl border-2 border-slate-200 text-sm font-bold focus:outline-none focus:border-indigo-500" />
+                        <input id="card-img-input" type="text" placeholder="Picture URL (https://...)" class="w-full px-3 py-1.5 rounded-xl border-2 border-slate-200 text-xs font-semibold focus:outline-none focus:border-indigo-500" />
+                        <div class="flex items-center gap-2">
+                            <label class="flex-1 cursor-pointer bg-white border-2 border-dashed border-indigo-300 hover:bg-indigo-50 text-indigo-700 font-bold text-xs py-2 rounded-xl text-center">
+                                📷 Upload Photo
+                                <input id="card-file-input" type="file" accept="image/*" class="hidden" />
+                            </label>
+                            <img id="card-img-preview" class="hidden w-11 h-11 rounded-xl object-cover border border-slate-300" alt="preview" />
+                        </div>
+                        <button id="card-save-btn" type="button" class="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm rounded-xl">Save Card</button>
+                    </div>
+
+                    <!-- Batch Import -->
+                    <div class="bg-amber-50 p-3 rounded-2xl border border-amber-200 flex flex-col gap-2">
+                        <div class="text-xs font-bold text-amber-900">📥 Batch Import (CSV, TSV, or 3-line paste)</div>
+                        <textarea id="batch-input" rows="4" placeholder="Hebrew, English, ImageURL&#10;OR paste 3 lines per card:&#10;Hebrew&#10;English&#10;https://..." class="w-full px-2.5 py-2 rounded-xl border-2 border-amber-200 text-xs font-mono bg-white focus:outline-none focus:border-amber-500"></textarea>
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <label class="cursor-pointer bg-white border border-amber-300 px-2.5 py-1 rounded-lg font-bold text-amber-900 hover:bg-amber-100">
+                                📄 Upload CSV/TSV
+                                <input id="batch-file-input" type="file" accept=".csv,.tsv,.txt" class="hidden" />
+                            </label>
+                            <select id="batch-mode-select" class="px-2 py-1 rounded-lg border border-amber-300 bg-white font-bold text-xs text-slate-800">
+                                <option value="append">Append (Add)</option>
+                                <option value="replace">Replace All</option>
+                            </select>
+                        </div>
+                        <div id="batch-preview" class="text-[11px] font-bold text-amber-800">0 cards ready</div>
+                        <button id="batch-import-btn" type="button" class="w-full py-2 bg-amber-500 hover:bg-amber-400 text-white font-bold text-sm rounded-xl">Import Cards</button>
+                    </div>
+
+                    <div class="flex items-center justify-between px-1">
+                        <span class="text-xs font-bold text-slate-600">Cards (<span id="manage-card-count">0</span>)</span>
+                        <button id="reset-deck-btn" type="button" class="text-[11px] font-bold text-indigo-600 hover:underline">Reset Starter Deck</button>
+                    </div>
+                    <div id="manage-cards-list" class="flex flex-col gap-1.5 pb-2"></div>
+                </div>
+
+                <!-- Tab 3: Teacher PIN -->
+                <div id="tab-pin" class="hidden flex flex-col gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <div class="text-sm font-bold text-slate-800">Change Teacher PIN</div>
+                    <input id="new-pin-input" type="password" inputmode="numeric" maxlength="12" placeholder="New PIN" class="w-full px-3 py-2 rounded-xl border-2 border-slate-200 text-base font-bold text-center tracking-widest" />
+                    <input id="confirm-pin-input" type="password" inputmode="numeric" maxlength="12" placeholder="Confirm New PIN" class="w-full px-3 py-2 rounded-xl border-2 border-slate-200 text-base font-bold text-center tracking-widest" />
+                    <div id="pin-save-msg" class="hidden text-xs font-bold text-center"></div>
+                    <button id="save-pin-btn" type="button" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm rounded-xl">Save New PIN</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pause Screen -->
+    <div id="pause-screen" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 z-30">
+        <div class="bg-white rounded-3xl shadow-2xl p-6 max-w-sm w-full text-center border-4 border-indigo-400">
+            <div class="text-4xl mb-1">⏸️</div>
+            <h2 class="text-2xl font-bold text-slate-900 mb-3">Paused</h2>
+            <div class="bg-slate-100 rounded-2xl p-3 mb-3 flex justify-around text-sm font-bold text-slate-700">
+                <div>📏 <span id="pause-distance">0</span>m</div>
+                <div>⚡ <span id="pause-speed">18</span> m/s</div>
+            </div>
+            <div class="bg-amber-50 rounded-2xl p-2.5 mb-3 text-left border border-amber-200">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-1.5">🎯 Gate Mode (Next Wave)</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" data-mode="picture" class="mode-opt py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition">🖼️ Pictures</button>
+                    <button type="button" data-mode="english" class="mode-opt py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-indigo-50 transition">🔤 English</button>
+                </div>
+            </div>
+            <div class="bg-indigo-50 rounded-2xl p-3 mb-4 text-left border border-indigo-200">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">🎵 Music</span>
+                    <button id="pause-sfx-btn" class="bg-white hover:bg-emerald-50 px-2.5 py-1 rounded-xl border-2 border-emerald-400 text-xs font-bold text-slate-700 transition">👟 SFX: On</button>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button data-track="0" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-100 text-indigo-800 hover:bg-indigo-200 transition">1. Arcade</button>
+                    <button data-track="1" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">2. Desert</button>
+                    <button data-track="2" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">3. Retro</button>
+                    <button data-track="3" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">4. Chill</button>
+                    <button data-track="4" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-slate-700 hover:bg-indigo-100 transition">5. Funky</button>
+                    <button data-track="-1" class="music-opt px-2 py-1.5 rounded-xl text-[11px] font-bold bg-white text-rose-600 hover:bg-rose-50 transition">🔇 Off</button>
+                </div>
+            </div>
+            <div class="flex flex-col gap-2">
+                <button id="resume-btn" class="w-full py-3 bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-lg rounded-2xl shadow-lg active:scale-95 transition">▶️ Resume</button>
+                <button id="quit-to-menu-btn" class="w-full py-2.5 bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-sm rounded-2xl active:scale-95 transition">🏠 End Run & Main Menu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3-2-1 Countdown Overlay -->
+    <div id="countdown-overlay" class="hidden fixed inset-0 pointer-events-none flex items-center justify-center z-40">
+        <div id="countdown-text" class="text-8xl font-extrabold text-white drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)] animate-pulse">3</div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-screen" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 z-30">
+        <div class="bg-white rounded-3xl shadow-2xl p-6 max-w-sm w-full text-center border-4 border-rose-400 max-h-[92dvh] overflow-y-auto">
+            <div class="text-5xl mb-2">🏁</div>
+            <h2 class="text-3xl font-bold text-slate-900 mb-1">Run Complete!</h2>
+            <div id="new-highscore-badge" class="hidden mb-2 inline-block bg-amber-300 text-amber-950 font-extrabold text-xs uppercase tracking-wider px-3 py-1 rounded-full shadow">🏆 New High Score!</div>
+            <div class="bg-slate-100 rounded-2xl p-3 mb-3 flex justify-around text-xs sm:text-sm font-bold text-slate-700">
+                <div>⭐ <span id="final-score">0</span></div>
+                <div>🏅 <span id="final-points">0</span></div>
+                <div>👑 <span id="final-best">0</span></div>
+                <div>🔑 <span id="final-keys">0</span></div>
+            </div>
+            <div class="bg-indigo-50 rounded-2xl p-3 mb-4 text-left border border-indigo-200">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 mb-1.5">🏆 High Scores</div>
+                <div id="leaderboard-list" class="flex flex-col gap-1 max-h-32 overflow-y-auto text-xs font-bold"></div>
+            </div>
+            <div class="flex flex-col gap-2.5">
+                <button id="key-continue-btn" class="hidden w-full py-3 bg-sky-500 hover:bg-sky-400 text-white font-bold text-lg rounded-2xl shadow-md active:scale-95 transition">🔑 Use 1 Key to Continue</button>
+                <button id="preview-continue-btn" class="hidden w-full py-3 bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold text-lg rounded-2xl shadow-md active:scale-95 transition">▶️ Continue (Preview)</button>
+                <button id="restart-btn" class="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-lg rounded-2xl shadow-md active:scale-95 transition">🔄 Play Again</button>
+                <button id="switch-player-btn" class="w-full py-2.5 bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-bold text-sm rounded-2xl active:scale-95 transition">👤 Switch Player</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Default Starter Vocabulary ---
+        const DEFAULT_VOCAB = [
+            { he: 'אָב', en: 'Father', img: 'https://i.postimg.cc/59Lx19Yw/IMG-4738.jpg' },
+            { he: 'אָדוֹן', en: 'Master / Lord', img: 'https://i.postimg.cc/KcBZFckp/IMG-4730.jpg' },
+            { he: 'אָדָם', en: 'Person / Man', img: 'https://i.postimg.cc/mZCbRZzw/IMG-4731.jpg' },
+            { he: 'אַדָמָה', en: 'Ground / Earth', img: 'https://i.postimg.cc/wxL6HxyF/IMG-4732.jpg' },
+            { he: 'אֹהֶל', en: 'Tent', img: 'https://i.postimg.cc/G3Gcr38q/IMG-4733.jpg' },
+            { he: 'אוּלַי', en: 'Maybe', img: 'https://i.postimg.cc/fWmwZWtg/IMG-4656.jpg' },
+            { he: 'אָח', en: 'Brother', img: 'https://i.postimg.cc/zDKJ5DbS/IMG-4734.jpg' },
+            { he: 'אֶחָד', en: 'One', img: 'https://i.postimg.cc/h4TSg4z5/IMG-4658.jpg' },
+            { he: 'אָחוֹת', en: 'Sister', img: 'https://i.postimg.cc/dQrqvQkj/IMG-4735.jpg' },
+            { he: 'אֵין', en: 'There is not', img: 'https://i.postimg.cc/c1wsZ1gc/IMG-4736.jpg' },
+            { he: 'אִישׁ', en: 'Man', img: 'https://i.postimg.cc/mZCbRZzw/IMG-4731.jpg' },
+            { he: 'אוֹכֶל', en: 'Food', img: 'https://i.postimg.cc/xjM0YjJZ/IMG-4657.jpg' },
+            { he: 'אֶל', en: 'To', img: 'https://i.postimg.cc/9XZWVXRK/aa71b8b3-38e6-32b2-e969-e997f28ff491.jpg' },
+            { he: 'אֵם', en: 'Mother', img: 'https://i.postimg.cc/CMkFYMBq/IMG-4742.jpg' },
+            { he: 'אָמַר', en: 'Said', img: 'https://i.postimg.cc/G3Gcr386/IMG-4654.jpg' },
+            { he: 'גָדוֹל', en: 'Big', img: 'https://i.postimg.cc/xjM0YjJ6/df180ef6-88af-ce15-0cb8-d7245291f9ea.jpg' },
+            { he: 'הָלַךְ', en: 'Walked', img: 'https://i.postimg.cc/kMKn9M6Z/IMG-4631.jpg' },
+            { he: 'יֵשׁ', en: 'There is', img: 'https://i.postimg.cc/ZYpTZYBp/IMG-4737.jpg' },
+            { he: 'לָקַח', en: 'Took', img: 'https://i.postimg.cc/9XZWVXRP/IMG-4739.jpg' },
+            { he: 'נָתַן', en: 'Gave', img: 'https://i.postimg.cc/SQCyqQ28/IMG-4740.jpg' },
+            { he: 'עַל', en: 'On', img: 'https://i.postimg.cc/fWmwZWtY/IMG-4741.jpg' },
+            { he: 'קָטָן', en: 'Small', img: 'https://i.postimg.cc/59Lx19YP/25e91370-3aa8-c76d-d052-b2aeab51ee85.jpg' }
+        ];
+
+        const cloneDefaultDeck = () => DEFAULT_VOCAB.map((c, i) => ({ id: 'c_' + Date.now() + '_' + i, he: c.he, en: c.en, img: c.img }));
+        const shuffleArray = (arr) => {
+            const copy = arr.slice();
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        };
+
+        const isPreviewEnv = window.location.protocol === 'blob:' ||
+                             window.location.hostname.includes('scf.usercontent.goog') ||
+                             window.location.hostname === 'localhost';
+
+        // --- DOM References ---
+        const container = document.getElementById('game-container');
+        const hud = document.getElementById('hud');
+        const touchControls = document.getElementById('touch-controls');
+        const startScreen = document.getElementById('start-screen');
+        const pauseScreen = document.getElementById('pause-screen');
+        const gameoverScreen = document.getElementById('gameover-screen');
+        const countdownOverlay = document.getElementById('countdown-overlay');
+        const countdownText = document.getElementById('countdown-text');
+
+        const scoreDisplay = document.getElementById('score-display');
+        const pointsDisplay = document.getElementById('points-display');
+        const bestDisplay = document.getElementById('best-display');
+        const keysDisplay = document.getElementById('keys-display');
+        const livesDisplay = document.getElementById('lives-display');
+        const promptSubtitle = document.getElementById('prompt-subtitle');
+        const wordDisplay = document.getElementById('word-display');
+        const distanceDisplay = document.getElementById('distance-display');
+        const speedDisplay = document.getElementById('speed-display');
+        const pauseDistance = document.getElementById('pause-distance');
+        const pauseSpeed = document.getElementById('pause-speed');
+        const finalScore = document.getElementById('final-score');
+        const finalPoints = document.getElementById('final-points');
+        const finalBest = document.getElementById('final-best');
+        const finalKeys = document.getElementById('final-keys');
+        const newHighscoreBadge = document.getElementById('new-highscore-badge');
+        const leaderboardList = document.getElementById('leaderboard-list');
+        const newPlayerInput = document.getElementById('new-player-input');
+        const addPlayerBtn = document.getElementById('add-player-btn');
+        const managePlayersBtn = document.getElementById('manage-players-btn');
+        const playerList = document.getElementById('player-list');
+        const startWarning = document.getElementById('start-warning');
+        const feedbackBanner = document.getElementById('feedback-banner');
+        const feedbackText = document.getElementById('feedback-text');
+
+        const startBtn = document.getElementById('start-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const resumeBtn = document.getElementById('resume-btn');
+        const quitToMenuBtn = document.getElementById('quit-to-menu-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const switchPlayerBtn = document.getElementById('switch-player-btn');
+        const keyContinueBtn = document.getElementById('key-continue-btn');
+        const previewContinueBtn = document.getElementById('preview-continue-btn');
+        const skipSpeedBtn = document.getElementById('skip-speed-btn');
+        const musicBtn = document.getElementById('music-btn');
+        const musicMenu = document.getElementById('music-menu');
+        const sfxBtn = document.getElementById('sfx-btn');
+        const startSfxBtn = document.getElementById('start-sfx-btn');
+        const pauseSfxBtn = document.getElementById('pause-sfx-btn');
+        if (isPreviewEnv) skipSpeedBtn.classList.remove('hidden');
+
+        // Manage / PIN DOM
+        const pinModal = document.getElementById('pin-modal');
+        const pinInput = document.getElementById('pin-input');
+        const pinError = document.getElementById('pin-error');
+        const manageModal = document.getElementById('manage-modal');
+        const managePlayersList = document.getElementById('manage-players-list');
+        const manageStudentSelect = document.getElementById('manage-student-select');
+        const manageCardsList = document.getElementById('manage-cards-list');
+        const manageCardCount = document.getElementById('manage-card-count');
+        const cardFormTitle = document.getElementById('card-form-title');
+        const cardHeInput = document.getElementById('card-he-input');
+        const cardEnInput = document.getElementById('card-en-input');
+        const cardImgInput = document.getElementById('card-img-input');
+        const cardFileInput = document.getElementById('card-file-input');
+        const cardImgPreview = document.getElementById('card-img-preview');
+        const cardSaveBtn = document.getElementById('card-save-btn');
+        const cardCancelEditBtn = document.getElementById('card-cancel-edit-btn');
+        const batchInput = document.getElementById('batch-input');
+        const batchFileInput = document.getElementById('batch-file-input');
+        const batchModeSelect = document.getElementById('batch-mode-select');
+        const batchPreview = document.getElementById('batch-preview');
+        const batchImportBtn = document.getElementById('batch-import-btn');
+        const newPinInput = document.getElementById('new-pin-input');
+        const confirmPinInput = document.getElementById('confirm-pin-input');
+        const pinSaveMsg = document.getElementById('pin-save-msg');
+
+        // --- Storage & State ---
+        const STORAGE_PLAYERS_KEY = 'hebrewVocabRunner_players_v2';
+        const STORAGE_CURRENT_KEY = 'hebrewVocabRunner_currentPlayer_v2';
+        const STORAGE_PIN_KEY = 'hebrewVocabRunner_teacherPin_v2';
+        const STORAGE_MODE_KEY = 'hebrewVocabRunner_gateMode_v2';
+        const STORAGE_MUSIC_KEY = 'hebrewVocabRunner_musicTrack_v2';
+        const STORAGE_SFX_KEY = 'hebrewVocabRunner_sfxEnabled_v2';
+
+        let players = [{ name: 'Player 1', highScore: 0, points: 0, keys: 0, cards: cloneDefaultDeck() }];
+        let currentPlayerName = 'Player 1';
+        let teacherPin = '1234';
+        let gateMode = 'picture'; // 'picture' or 'english'
+        let editingCardId = null;
+        let uploadedImgData = '';
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_PLAYERS_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        players = parsed.map(p => ({
+                            name: String(p.name || 'Player').trim(),
+                            highScore: Number(p.highScore) || 0,
+                            points: Number(p.points) || 0,
+                            keys: Number(p.keys) || 0,
+                            cards: Array.isArray(p.cards) ? p.cards.map((c, idx) => ({
+                                id: c.id || ('c_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
+                                he: String(c.he || '').trim(),
+                                en: String(c.en || '').trim(),
+                                img: String(c.img || '').trim()
+                            })).filter(c => c.he) : cloneDefaultDeck()
+                        }));
+                    }
+                }
+                const savedCur = localStorage.getItem(STORAGE_CURRENT_KEY);
+                if (savedCur && players.some(p => p.name === savedCur)) currentPlayerName = savedCur;
+                else currentPlayerName = players[0].name;
+
+                const savedPin = localStorage.getItem(STORAGE_PIN_KEY);
+                if (savedPin) teacherPin = savedPin;
+
+                const savedMode = localStorage.getItem(STORAGE_MODE_KEY);
+                if (savedMode === 'picture' || savedMode === 'english') gateMode = savedMode;
+
+                const savedTrack = localStorage.getItem(STORAGE_MUSIC_KEY);
+                if (savedTrack !== null) {
+                    const t = parseInt(savedTrack, 10);
+                    if (!Number.isNaN(t) && t >= -1 && t < 5) { selectedTrack = t; isMusicMuted = t < 0; }
+                }
+                const savedSfx = localStorage.getItem(STORAGE_SFX_KEY);
+                if (savedSfx !== null) isSfxEnabled = savedSfx === 'true';
+            } catch (e) { console.warn(e); }
+        }
+
+        function savePlayers() {
+            try {
+                localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
+                localStorage.setItem(STORAGE_CURRENT_KEY, currentPlayerName);
+            } catch (e) { console.warn(e); }
+        }
+
+        function getCurrentPlayer() {
+            let p = players.find(x => x.name === currentPlayerName);
+            if (!p) { p = players[0]; currentPlayerName = p.name; }
+            return p;
+        }
+
+        // --- Audio ---
+        let audioCtx = null, isMusicMuted = false, isSfxEnabled = true, selectedTrack = 0, musicInterval = null, musicStep = 0, lastStepPhase = 0;
+        const musicTracks = [
+            { tempo: 190, bass: [110, 110, 130.8, 110, 146.8, 146.8, 164.8, 130.8], lead: [440, 0, 523.2, 587.3, 659.2, 0, 587.3, 523.2, 440, 0, 392, 440, 523.2, 0, 440, 0], bassType: 'sawtooth', leadType: 'triangle' },
+            { tempo: 175, bass: [146.8, 146.8, 155.6, 146.8, 146.8, 146.8, 174.6, 155.6], lead: [293.7, 311.1, 370.0, 392.0, 440.0, 392.0, 370.0, 311.1, 293.7, 0, 311.1, 370.0, 293.7, 0, 220, 0], bassType: 'triangle', leadType: 'sawtooth' },
+            { tempo: 155, bass: [65.4, 65.4, 98.0, 65.4, 77.8, 77.8, 116.5, 98.0], lead: [523.2, 0, 392.0, 0, 466.2, 523.2, 622.3, 0, 523.2, 0, 392.0, 0, 311.1, 392.0, 466.2, 0], bassType: 'square', leadType: 'square' },
+            { tempo: 260, bass: [130.8, 0, 146.8, 0, 164.8, 0, 146.8, 0], lead: [329.6, 392.0, 493.9, 0, 293.7, 349.2, 440.0, 0, 329.6, 0, 392.0, 0, 261.6, 0, 0, 0], bassType: 'sine', leadType: 'sine' },
+            { tempo: 170, bass: [82.4, 0, 82.4, 98.0, 110.0, 0, 123.5, 110.0], lead: [329.6, 0, 0, 392.0, 440.0, 0, 392.0, 329.6, 0, 293.7, 329.6, 0, 440.0, 493.9, 0, 0], bassType: 'sawtooth', leadType: 'triangle' }
+        ];
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) audioCtx = new Ctx();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }
+        function playTone(freq, endFreq, duration, type = 'sine', volume = 0.12, isMusic = false) {
+            if (isMusic && isMusicMuted) return;
+            if (!isMusic && !isSfxEnabled) return;
+            ensureAudio(); if (!audioCtx) return;
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            if (endFreq && endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + duration);
+            gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + duration);
+        }
+        function startMusic() {
+            stopMusic(); if (isMusicMuted || selectedTrack < 0) return;
+            ensureAudio();
+            const track = musicTracks[selectedTrack] || musicTracks[0];
+            musicStep = 0;
+            musicInterval = setInterval(() => {
+                if (isMusicMuted || !isRunning || isPaused || isCountingDown || !audioCtx || selectedTrack < 0) return;
+                const b = track.bass[musicStep % track.bass.length], l = track.lead[musicStep % track.lead.length];
+                if (musicStep % 2 === 0) playTone(120, 45, 0.11, 'sine', 0.11, true);
+                if (b > 0) playTone(b, b, 0.18, track.bassType, 0.035, true);
+                if (l > 0) playTone(l, l, 0.12, track.leadType, 0.04, true);
+                musicStep++;
+            }, track.tempo);
+        }
+        function stopMusic() { if (musicInterval) { clearInterval(musicInterval); musicInterval = null; } }
+        const sfx = {
+            jump: () => playTone(220, 540, 0.16, 'triangle', 0.12),
+            move: () => playTone(320, 240, 0.06, 'sine', 0.06),
+            duck: () => playTone(280, 140, 0.12, 'triangle', 0.08),
+            footstep: () => playTone(90 + Math.random() * 25, 40, 0.055, 'triangle', 0.09),
+            bang: () => { playTone(150, 42, 0.22, 'sawtooth', 0.18); playTone(95, 30, 0.18, 'square', 0.08); },
+            correct: () => { playTone(523, 523, 0.10, 'triangle', 0.14); setTimeout(() => playTone(659, 659, 0.10, 'triangle', 0.14), 80); setTimeout(() => playTone(784, 1046, 0.22, 'triangle', 0.14), 160); },
+            miss: () => playTone(220, 150, 0.22, 'sawtooth', 0.08),
+            crash: () => { playTone(160, 45, 0.38, 'sawtooth', 0.2); playTone(100, 28, 0.32, 'square', 0.1); }
+        };
+
+        // --- Three.js Scene ---
+        const LANE_X = [-3.2, 0, 3.2];
+        const TRACK_WIDTH = 11.2;
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.FogExp2(0x87CEEB, 0.0085);
+
+        const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 900);
+        camera.position.set(0, 6.2, 9.8);
+        camera.lookAt(0, 2.0, -18);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7280, 0.95));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+        dirLight.position.set(14, 28, 12);
+        scene.add(dirLight);
+
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(360, 1800), new THREE.MeshStandardMaterial({ color: 0x34d399, roughness: 0.9 }));
+        ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.05, -750); scene.add(ground);
+
+        const road = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_WIDTH, 1800), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 }));
+        road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -750); scene.add(road);
+
+        const railMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.7, roughness: 0.3 });
+        LANE_X.forEach(lx => {
+            [-0.95, 0.95].forEach(off => {
+                const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 1800), railMat);
+                rail.position.set(lx + off, 0.05, -750); scene.add(rail);
+            });
+        });
+
+        const ties = [], tieMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+        for (let i = 0; i < 65; i++) {
+            const tie = new THREE.Mesh(new THREE.BoxGeometry(TRACK_WIDTH - 0.6, 0.06, 0.35), tieMat);
+            tie.position.set(0, 0.03, -i * 4 + 12); scene.add(tie); ties.push(tie);
+        }
+
+        const sun = new THREE.Mesh(new THREE.SphereGeometry(14, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        sun.position.set(55, 65, -260); scene.add(sun);
+
+        const clouds = [], cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
+        for (let i = 0; i < 14; i++) {
+            const cloud = new THREE.Group();
+            const c1 = new THREE.Mesh(new THREE.SphereGeometry(3.5, 10, 10), cloudMat);
+            const c2 = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 10), cloudMat); c2.position.set(3.2, -0.5, 0);
+            const c3 = new THREE.Mesh(new THREE.SphereGeometry(2.4, 10, 10), cloudMat); c3.position.set(-3.0, -0.6, 0);
+            cloud.add(c1, c2, c3);
+            cloud.position.set((Math.random() - 0.5) * 140, 26 + Math.random() * 20, -i * 22 - 10);
+            scene.add(cloud); clouds.push(cloud);
+        }
+
+        const sceneryProps = [], hills = [];
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+        const leafColors = [0x15803d, 0x16a34a, 0x22c55e, 0x10b981];
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4 });
+        const lampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const hillMat = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.95 });
+
+        for (let i = 0; i < 28; i++) {
+            const zPos = -i * 10 + 10;
+            [-1, 1].forEach(side => {
+                const tree = new THREE.Group();
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 2.2, 6), trunkMat); trunk.position.y = 1.1;
+                const leafMat = new THREE.MeshStandardMaterial({ color: leafColors[Math.floor(Math.random() * leafColors.length)], roughness: 0.8 });
+                const foliage = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.6, 7), leafMat); foliage.position.y = 4.0;
+                tree.add(trunk, foliage); tree.position.set(side * (10.5 + Math.random() * 12), 0, zPos); scene.add(tree); sceneryProps.push(tree);
+                if (i % 3 === 0) {
+                    const lamp = new THREE.Group();
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 6.5, 8), poleMat); pole.position.y = 3.25;
+                    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 0.14), poleMat); arm.position.set(-side * 0.65, 6.45, 0);
+                    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), lampMat); bulb.position.set(-side * 1.25, 6.3, 0);
+                    lamp.add(pole, arm, bulb); lamp.position.set(side * 6.8, 0, zPos); scene.add(lamp); sceneryProps.push(lamp);
+                }
+                if (i % 7 === 0) {
+                    const hill = new THREE.Mesh(new THREE.SphereGeometry(14 + Math.random() * 8, 12, 8), hillMat);
+                    hill.scale.set(1.2, 0.45, 1.1); hill.position.set(side * (46 + Math.random() * 18), -3.5, zPos); scene.add(hill); hills.push(hill);
+                }
+            });
+        }
+
+        // Player Character
+        const player = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
+        const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+        const shoeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+        const capMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 1.05, 16), bodyMat); torso.position.y = 1.45; player.add(torso);
+        const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.68, 0.28), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 })); backpack.position.set(0, 1.5, 0.36); player.add(backpack);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 20), skinMat); head.position.y = 2.38; player.add(head);
+        const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), capMat); capDome.position.y = 2.48; player.add(capDome);
+        const capBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.08, 16, 1, false, -Math.PI * 0.4, Math.PI * 0.8), capMat); capBrim.position.set(0, 2.5, -0.2); player.add(capBrim);
+        const legL = new THREE.Group(); legL.position.set(-0.22, 0.9, 0);
+        const legLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.78, 12), pantsMat); legLMesh.position.y = -0.39;
+        const shoeL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), shoeMat); shoeL.scale.set(1, 0.65, 1.45); shoeL.position.set(0, -0.78, -0.06);
+        legL.add(legLMesh, shoeL); player.add(legL);
+        const legR = new THREE.Group(); legR.position.set(0.22, 0.9, 0);
+        const legRMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.78, 12), pantsMat); legRMesh.position.y = -0.39;
+        const shoeR = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), shoeMat); shoeR.scale.set(1, 0.65, 1.45); shoeR.position.set(0, -0.78, -0.06);
+        legR.add(legRMesh, shoeR); player.add(legR);
+        const armL = new THREE.Group(); armL.position.set(-0.52, 1.85, 0);
+        const armLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.72, 12), bodyMat); armLMesh.position.y = -0.36;
+        const handL = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), skinMat); handL.position.y = -0.74;
+        armL.add(armLMesh, handL); player.add(armL);
+        const armR = new THREE.Group(); armR.position.set(0.52, 1.85, 0);
+        const armRMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.72, 12), bodyMat); armRMesh.position.y = -0.36;
+        const handR = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), skinMat); handR.position.y = -0.74;
+        armR.add(armRMesh, handR); player.add(armR);
+        scene.add(player);
+
+        // --- Game State ---
+        let isRunning = false, isPaused = false, isCountingDown = false, countdownTimer = null;
+        let score = 0, lives = 3, correctStreak = 0, heartStreak = 0, waveCount = 1;
+        let baseSpeed = 18, speed = 18, distanceTraveled = 0;
+        let currentLane = 1, playerY = 0, velocityY = 0, isJumping = false, duckTimer = 0, invulnTimer = 0, runCycle = 0;
+        let currentTargetWord = null, currentTargetLane = 1;
+        let activeGates = [], activeObstacles = [];
+
+        function showFeedback(text, colorClass = 'border-emerald-400') {
+            feedbackText.textContent = text;
+            feedbackBanner.className = `bg-white/95 px-4 py-1 rounded-full shadow-lg border-2 ${colorClass} text-xs sm:text-sm font-bold text-slate-800`;
+            feedbackBanner.classList.remove('hidden');
+            clearTimeout(feedbackBanner._t);
+            feedbackBanner._t = setTimeout(() => feedbackBanner.classList.add('hidden'), 1400);
+        }
+
+        function updateHUD() {
+            const p = getCurrentPlayer();
+            scoreDisplay.textContent = score;
+            pointsDisplay.textContent = p.points || 0;
+            bestDisplay.textContent = Math.max(p.highScore, score);
+            keysDisplay.textContent = p.keys || 0;
+            livesDisplay.textContent = lives > 0 ? '❤️'.repeat(lives) : '💔';
+            distanceDisplay.textContent = Math.floor(distanceTraveled);
+            speedDisplay.textContent = Math.round(speed);
+            promptSubtitle.textContent = gateMode === 'picture' ? 'Find the Picture' : 'Find the English';
+        }
+
+        function syncModeUI() {
+            document.querySelectorAll('.mode-opt').forEach(btn => {
+                const m = btn.getAttribute('data-mode');
+                const active = m === gateMode;
+                btn.className = active
+                    ? 'mode-opt py-1.5 sm:py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition'
+                    : 'mode-opt py-1.5 sm:py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-indigo-50 transition';
+            });
+            updateHUD();
+        }
+
+        function renderPlayerList() {
+            playerList.innerHTML = '';
+            players.forEach(p => {
+                const active = p.name === currentPlayerName;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = active
+                    ? 'w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm flex justify-between items-center'
+                    : 'w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-indigo-200 hover:bg-indigo-100 flex justify-between items-center';
+                btn.innerHTML = `<span class="truncate">${p.name}</span><span class="shrink-0 ml-1">🏅${p.points || 0} 🔑${p.keys || 0} (${p.cards.length})</span>`;
+                btn.addEventListener('click', () => {
+                    currentPlayerName = p.name;
+                    savePlayers();
+                    renderPlayerList();
+                    updateHUD();
+                    startWarning.classList.add('hidden');
+                });
+                playerList.appendChild(btn);
+            });
+        }
+
+        function renderLeaderboard() {
+            leaderboardList.innerHTML = '';
+            players.slice().sort((a, b) => b.highScore - a.highScore).forEach((p, idx) => {
+                const row = document.createElement('div');
+                const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+                row.className = `flex justify-between items-center px-2.5 py-1 rounded-lg ${p.name === currentPlayerName ? 'bg-indigo-200/80 text-indigo-950' : 'bg-white text-slate-700'}`;
+                row.innerHTML = `<span>${medal} ${p.name}</span><span>🏅${p.points || 0} · 👑${p.highScore}</span>`;
+                leaderboardList.appendChild(row);
+            });
+        }
+
+        // --- Gate Mesh Builder (Strict mode separation + CORS-safe image loading) ---
+        function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+            const words = String(text).split(/\s+/);
+            const lines = [];
+            let cur = '';
+            for (const w of words) {
+                const test = cur ? cur + ' ' + w : w;
+                if (ctx.measureText(test).width > maxWidth && cur) { lines.push(cur); cur = w; }
+                else cur = test;
+            }
+            if (cur) lines.push(cur);
+            const startY = y - ((lines.length - 1) * lineHeight) / 2;
+            lines.slice(0, 4).forEach((line, i) => ctx.fillText(line, x, startY + i * lineHeight));
+        }
+
+        function createGateMesh(item) {
+            const group = new THREE.Group();
+            const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            const drawFrame = () => { ctx.strokeStyle = '#4f46e5'; ctx.lineWidth = 14; ctx.strokeRect(7, 7, 242, 242); };
+            const tex = new THREE.CanvasTexture(c);
+
+            if (gateMode === 'english') {
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256); drawFrame();
+                const enText = (item.en && !/^https?:\/\//i.test(item.en)) ? item.en : '(No translation)';
+                ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.font = enText.length > 22 ? 'bold 24px Fredoka, sans-serif' : enText.length > 12 ? 'bold 30px Fredoka, sans-serif' : 'bold 38px Fredoka, sans-serif';
+                wrapCanvasText(ctx, enText, 128, 128, 210, enText.length > 22 ? 30 : 38);
+                tex.needsUpdate = true;
+            } else {
+                const drawPlaceholder = () => {
+                    ctx.fillStyle = '#f1f5f9'; ctx.fillRect(0, 0, 256, 256); drawFrame();
+                    ctx.font = '58px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText('🖼️', 128, 112);
+                    ctx.fillStyle = '#64748b'; ctx.font = 'bold 20px Fredoka, sans-serif';
+                    ctx.fillText('No Image', 128, 168);
+                    tex.needsUpdate = true;
+                };
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256); drawFrame();
+                ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 26px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText('Loading...', 128, 128);
+                const rawUrl = (item.img || '').trim();
+                if (!rawUrl || (!/^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith('data:'))) {
+                    drawPlaceholder();
+                } else {
                     const img = new Image();
                     let attempt = 0;
-                    const tryLoad = (url, useCors) => {
-                        if (useCors) img.crossOrigin = 'anonymous';
-                        else img.removeAttribute('crossorigin');
+                    const tryLoad = (url) => {
+                        img.crossOrigin = 'anonymous';
                         img.src = url;
                     };
                     img.onload = () => {
@@ -17,12 +806,602 @@
                         attempt++;
                         if (attempt === 1 && !rawUrl.startsWith('data:')) {
                             const stripped = rawUrl.replace(/^https?:\/\//i, '');
-                            tryLoad('https://images.weserv.nl/?url=' + encodeURIComponent(stripped), true);
-                        } else if (attempt === 2 && !rawUrl.startsWith('data:')) {
-                            tryLoad(rawUrl, false);
+                            tryLoad('https://images.weserv.nl/?url=' + encodeURIComponent(stripped));
                         } else {
                             drawPlaceholder();
                         }
                     };
-                    tryLoad(rawUrl, rawUrl.startsWith('data:'));
-<!-- ... existing code ... -->
+                    tryLoad(rawUrl);
+                }
+            }
+
+            const board = new THREE.Mesh(new THREE.BoxGeometry(2.55, 2.55, 0.25), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 }));
+            board.position.y = 2.65; group.add(board);
+            const postMat = new THREE.MeshStandardMaterial({ color: 0x4f46e5 });
+            [-1.18, 1.18].forEach(px => { const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.8, 0.18), postMat); post.position.set(px, 1.4, 0); group.add(post); });
+            return group;
+        }
+
+        function makeSignTexture(topText, subText, bgColor) {
+            const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = bgColor; ctx.fillRect(0, 0, c.width, c.height);
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, c.width - 8, c.height - 8);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 54px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(topText, 128, 48); ctx.font = 'bold 34px sans-serif'; ctx.fillText(subText, 128, 96);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createBarrierMesh(type) {
+            const group = new THREE.Group();
+            if (type === 'low') {
+                const bar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.15, 0.4), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+                bar.position.y = 0.58; group.add(bar);
+                const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.95), new THREE.MeshBasicMaterial({ map: makeSignTexture('⬆️', 'JUMP', '#dc2626') }));
+                sign.position.set(0, 0.62, 0.22); group.add(sign);
+            } else {
+                const legMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.4, roughness: 0.5 });
+                [-1.18, 1.18].forEach(lx => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.2, 0.45), legMat); leg.position.set(lx, 1.6, 0); group.add(leg); });
+                const bar = new THREE.Mesh(new THREE.BoxGeometry(2.65, 1.25, 0.5), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4 }));
+                bar.position.y = 2.45; group.add(bar);
+                const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.95), new THREE.MeshBasicMaterial({ map: makeSignTexture('⬇️', 'ROLL UNDER', '#1d4ed8') }));
+                sign.position.set(0, 2.45, 0.27); group.add(sign);
+            }
+            return group;
+        }
+
+        function spawnTrainInLane(lane, zPos, hasRamp) {
+            const group = new THREE.Group();
+            const colors = [0xe11d48, 0x0284c7, 0x16a34a, 0x7c3aed, 0xd97706];
+            const trainLen = 20, trainH = 2.6;
+            const body = new THREE.Mesh(new THREE.BoxGeometry(2.35, trainH, trainLen), new THREE.MeshStandardMaterial({ color: colors[Math.floor(Math.random() * colors.length)], roughness: 0.45 }));
+            body.position.y = trainH / 2; group.add(body);
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.2, trainLen), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 }));
+            roof.position.y = trainH + 0.05; group.add(roof);
+            if (hasRamp) {
+                const rampLen = 4.6;
+                const ramp = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.22, rampLen), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }));
+                ramp.position.set(0, trainH / 2 - 0.1, trainLen / 2 + rampLen * 0.45);
+                ramp.rotation.x = Math.atan2(trainH, rampLen); group.add(ramp);
+            }
+            group.position.set(LANE_X[lane], 0, zPos); scene.add(group);
+            activeObstacles.push({ mesh: group, type: 'train', lane, length: trainLen, height: trainH, hasRamp, climbedRamp: false, hit: false });
+        }
+
+        function spawnNextWave() {
+            const p = getCurrentPlayer();
+            const deck = p.cards.length >= 3 ? p.cards : DEFAULT_VOCAB;
+            baseSpeed = 18 + (waveCount - 1) * 0.95;
+            speed = baseSpeed;
+            const speedExcess = Math.max(0, baseSpeed - 18);
+            const gateZ = -Math.max(88, baseSpeed * Math.max(3.0, 3.5 - speedExcess * 0.015));
+            scene.fog.density = Math.max(0.0012, 0.0085 - speedExcess * 0.00012);
+            const gateScale = Math.min(1.55, 1.0 + speedExcess * 0.015);
+
+            const options = shuffleArray(deck).slice(0, 3);
+            currentTargetLane = Math.floor(Math.random() * 3);
+            currentTargetWord = options[currentTargetLane];
+            wordDisplay.textContent = currentTargetWord.he;
+            promptSubtitle.textContent = gateMode === 'picture' ? 'Find the Picture' : 'Find the English';
+
+            for (let i = 0; i < 3; i++) {
+                const gMesh = createGateMesh(options[i]);
+                gMesh.scale.setScalar(gateScale);
+                gMesh.position.set(LANE_X[i], 0, gateZ);
+                scene.add(gMesh);
+                activeGates.push({ mesh: gMesh, lane: i, isCorrect: i === currentTargetLane, resolved: false });
+            }
+
+            const lanes = shuffleArray([0, 1, 2]);
+            const obsLane1 = lanes[0];
+            const obsZ = -Math.max(36, baseSpeed * 1.9);
+            if (Math.random() < 0.45) spawnTrainInLane(obsLane1, obsZ, obsLane1 === currentTargetLane ? true : Math.random() < 0.65);
+            else {
+                const bType = Math.random() < 0.5 ? 'low' : 'overhead';
+                const bMesh = createBarrierMesh(bType); bMesh.position.set(LANE_X[obsLane1], 0, obsZ); scene.add(bMesh);
+                activeObstacles.push({ mesh: bMesh, type: bType, lane: obsLane1, hit: false });
+            }
+        }
+
+        function clearEntities() {
+            activeGates.forEach(g => scene.remove(g.mesh));
+            activeObstacles.forEach(o => scene.remove(o.mesh));
+            activeGates = []; activeObstacles = [];
+        }
+
+        function startGame() {
+            const p = getCurrentPlayer();
+            if (p.cards.length < 3) {
+                startWarning.textContent = 'Need at least 3 cards in this student’s deck. Open Manage to add more!';
+                startWarning.classList.remove('hidden');
+                return;
+            }
+            startWarning.classList.add('hidden');
+            ensureAudio();
+            clearInterval(countdownTimer); isCountingDown = false;
+            countdownOverlay.classList.add('hidden'); musicMenu.classList.add('hidden');
+            clearEntities();
+            score = 0; lives = 3; correctStreak = 0; heartStreak = 0; waveCount = 1;
+            baseSpeed = 18; speed = 18; distanceTraveled = 0;
+            currentLane = 1; player.position.set(LANE_X[1], 0, 0); player.visible = true;
+            playerY = 0; velocityY = 0; isJumping = false; duckTimer = 0; invulnTimer = 0;
+            isRunning = true; isPaused = false;
+            startScreen.classList.add('hidden'); gameoverScreen.classList.add('hidden'); pauseScreen.classList.add('hidden');
+            hud.classList.remove('hidden'); touchControls.classList.remove('hidden');
+            updateHUD(); spawnNextWave(); startMusic();
+        }
+
+        function quitToMainMenu() {
+            clearInterval(countdownTimer); isRunning = false; isPaused = false; isCountingDown = false;
+            stopMusic(); clearEntities();
+            player.position.set(LANE_X[1], 0, 0); player.scale.y = 1.0; player.visible = true;
+            countdownOverlay.classList.add('hidden'); musicMenu.classList.add('hidden');
+            hud.classList.add('hidden'); touchControls.classList.add('hidden');
+            pauseScreen.classList.add('hidden'); gameoverScreen.classList.add('hidden');
+            renderPlayerList(); syncModeUI(); startScreen.classList.remove('hidden');
+        }
+
+        function endGame() {
+            isRunning = false; isPaused = false; isCountingDown = false;
+            clearInterval(countdownTimer); countdownOverlay.classList.add('hidden');
+            player.visible = true; stopMusic();
+            hud.classList.add('hidden'); touchControls.classList.add('hidden'); pauseScreen.classList.add('hidden');
+            const p = getCurrentPlayer();
+            const isNewRecord = score > p.highScore;
+            if (isNewRecord) p.highScore = score;
+            savePlayers();
+            finalScore.textContent = score; finalPoints.textContent = p.points || 0;
+            finalBest.textContent = p.highScore; finalKeys.textContent = p.keys || 0;
+            newHighscoreBadge.classList.toggle('hidden', !isNewRecord);
+            renderLeaderboard(); renderPlayerList();
+            keyContinueBtn.classList.toggle('hidden', (p.keys || 0) <= 0);
+            previewContinueBtn.classList.toggle('hidden', !isPreviewEnv);
+            gameoverScreen.classList.remove('hidden');
+        }
+
+        function continueGame(useKey) {
+            const p = getCurrentPlayer();
+            if (useKey && (p.keys || 0) > 0) { p.keys--; savePlayers(); }
+            lives = 3; invulnTimer = 1.0; isRunning = true; isPaused = false; isCountingDown = false;
+            gameoverScreen.classList.add('hidden'); hud.classList.remove('hidden'); touchControls.classList.remove('hidden');
+            updateHUD(); startMusic();
+        }
+
+        function registerMistake(msg) {
+            if (invulnTimer > 0) return;
+            lives--; correctStreak = 0; heartStreak = 0; invulnTimer = 0.7;
+            sfx.crash(); showFeedback(msg, 'border-rose-400'); updateHUD();
+            if (lives <= 0) endGame();
+        }
+
+        function pauseGame() {
+            if (!isRunning || isPaused || isCountingDown) return;
+            isPaused = true; stopMusic();
+            pauseDistance.textContent = Math.floor(distanceTraveled); pauseSpeed.textContent = Math.round(speed);
+            syncModeUI(); pauseScreen.classList.remove('hidden');
+        }
+        function resumeGame() {
+            if (!isRunning || !isPaused || isCountingDown) return;
+            pauseScreen.classList.add('hidden'); isCountingDown = true;
+            let count = 3; countdownText.textContent = count; countdownOverlay.classList.remove('hidden');
+            clearInterval(countdownTimer);
+            countdownTimer = setInterval(() => {
+                count--;
+                if (count > 0) countdownText.textContent = count;
+                else { clearInterval(countdownTimer); countdownOverlay.classList.add('hidden'); isCountingDown = false; isPaused = false; startMusic(); }
+            }, 650);
+        }
+
+        // --- Teacher PIN & Manage Modal ---
+        function openManageModal() {
+            manageModal.classList.remove('hidden');
+            renderManagePlayers();
+            populateStudentSelect();
+            renderManageCards();
+        }
+        function renderManagePlayers() {
+            managePlayersList.innerHTML = '';
+            players.forEach(p => {
+                const row = document.createElement('div');
+                row.className = 'flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-2.5';
+                row.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="font-bold text-sm text-slate-800 truncate">${p.name}</div>
+                        <div class="text-[11px] font-bold text-slate-500">🏅 ${p.points || 0} pts · 🔑 ${p.keys || 0} keys · ${p.cards.length} cards</div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <input type="number" min="0" value="${p.points || 0}" class="pts-input w-16 px-2 py-1 rounded-lg border-2 border-emerald-200 bg-white text-xs font-bold text-center text-slate-800 focus:outline-none focus:border-emerald-500" aria-label="Points for ${p.name}" />
+                        <button class="save-pts-btn px-2 py-1 bg-emerald-500 hover:bg-emerald-400 text-white rounded-lg text-[11px] font-bold">Save</button>
+                        <button class="reset-pts-btn px-2 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg text-[11px] font-bold">Reset</button>
+                        <button class="del-player-btn px-2 py-1 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-lg text-[11px] font-bold">Delete</button>
+                    </div>`;
+                const ptsInput = row.querySelector('.pts-input');
+                const savePts = () => {
+                    p.points = Math.max(0, parseInt(ptsInput.value, 10) || 0);
+                    savePlayers(); renderManagePlayers(); renderPlayerList(); updateHUD();
+                };
+                row.querySelector('.save-pts-btn').addEventListener('click', savePts);
+                ptsInput.addEventListener('keydown', e => { if (e.key === 'Enter') savePts(); });
+                row.querySelector('.reset-pts-btn').addEventListener('click', () => {
+                    p.points = 0;
+                    savePlayers(); renderManagePlayers(); renderPlayerList(); updateHUD();
+                });
+                row.querySelector('.del-player-btn').addEventListener('click', () => {
+                    if (players.length <= 1) return;
+                    players = players.filter(x => x !== p);
+                    if (currentPlayerName === p.name) currentPlayerName = players[0].name;
+                    savePlayers(); renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList(); updateHUD();
+                });
+                managePlayersList.appendChild(row);
+            });
+        }
+        function populateStudentSelect() {
+            const prev = manageStudentSelect.value;
+            manageStudentSelect.innerHTML = '';
+            players.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.name; opt.textContent = p.name;
+                manageStudentSelect.appendChild(opt);
+            });
+            manageStudentSelect.value = players.some(p => p.name === prev) ? prev : currentPlayerName;
+        }
+        function getManagedPlayer() {
+            return players.find(p => p.name === manageStudentSelect.value) || getCurrentPlayer();
+        }
+        function resetCardForm() {
+            editingCardId = null; uploadedImgData = '';
+            cardFormTitle.textContent = '➕ Add Single Card';
+            cardCancelEditBtn.classList.add('hidden');
+            cardHeInput.value = ''; cardEnInput.value = ''; cardImgInput.value = '';
+            cardImgPreview.classList.add('hidden'); cardImgPreview.src = '';
+        }
+        function renderManageCards() {
+            const p = getManagedPlayer();
+            manageCardCount.textContent = p.cards.length;
+            manageCardsList.innerHTML = '';
+            p.cards.forEach(c => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-2 bg-white border border-slate-200 rounded-xl p-2';
+                row.innerHTML = `
+                    <div class="w-10 h-10 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-lg">
+                        ${c.img ? `<img src="${c.img}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="hebrew-font font-bold text-sm text-slate-900 truncate" dir="rtl">${c.he}</div>
+                        <div class="text-xs text-slate-500 truncate">${c.en || '(No translation)'}</div>
+                    </div>
+                    <button class="edit-card-btn px-2 py-1 bg-indigo-100 text-indigo-800 rounded-lg text-[11px] font-bold">Edit</button>
+                    <button class="del-card-btn px-2 py-1 bg-rose-100 text-rose-800 rounded-lg text-[11px] font-bold">Del</button>`;
+                row.querySelector('.edit-card-btn').addEventListener('click', () => {
+                    editingCardId = c.id; uploadedImgData = '';
+                    cardFormTitle.textContent = '✏️ Edit Card';
+                    cardCancelEditBtn.classList.remove('hidden');
+                    cardHeInput.value = c.he; cardEnInput.value = c.en; cardImgInput.value = c.img;
+                    if (c.img) { cardImgPreview.src = c.img; cardImgPreview.classList.remove('hidden'); }
+                    else cardImgPreview.classList.add('hidden');
+                });
+                row.querySelector('.del-card-btn').addEventListener('click', () => {
+                    p.cards = p.cards.filter(x => x.id !== c.id);
+                    savePlayers(); renderManageCards(); renderPlayerList();
+                });
+                manageCardsList.appendChild(row);
+            });
+        }
+
+        function parseBatchText(raw) {
+            const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            if (!lines.length) return { cards: [], label: '0 cards ready' };
+            const hasDelimiter = lines.some(l => l.includes('\t') || l.includes(','));
+            if (!hasDelimiter && lines.length >= 3) {
+                const cards = [];
+                for (let i = 0; i + 1 < lines.length; ) {
+                    const he = lines[i], en = lines[i + 1];
+                    let img = '';
+                    if (i + 2 < lines.length && /^https?:\/\//i.test(lines[i + 2])) { img = lines[i + 2]; i += 3; }
+                    else i += 2;
+                    if (he) cards.push({ id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), he, en, img });
+                }
+                return { cards, label: `${cards.length} cards ready (3-line format detected)` };
+            }
+            const cards = [];
+            lines.forEach(line => {
+                const delim = line.includes('\t') ? '\t' : ',';
+                const parts = line.split(delim).map(s => s.replace(/^"|"$/g, '').trim());
+                if (parts[0] && !/^(hebrew|word)$/i.test(parts[0])) {
+                    cards.push({ id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), he: parts[0], en: parts[1] || '', img: parts[2] || '' });
+                }
+            });
+            return { cards, label: `${cards.length} cards ready (CSV/TSV detected)` };
+        }
+
+        // --- Event Wiring ---
+        loadState();
+        renderPlayerList();
+        syncModeUI();
+
+        document.querySelectorAll('.mode-opt').forEach(btn => {
+            btn.addEventListener('click', () => {
+                gateMode = btn.getAttribute('data-mode');
+                try { localStorage.setItem(STORAGE_MODE_KEY, gateMode); } catch (e) {}
+                syncModeUI();
+            });
+        });
+
+        addPlayerBtn.addEventListener('click', () => {
+            const name = newPlayerInput.value.trim();
+            if (!name) return;
+            const existing = players.find(p => p.name.toLowerCase() === name.toLowerCase());
+            if (existing) currentPlayerName = existing.name;
+            else {
+                players.push({ name, highScore: 0, points: 0, keys: 0, cards: cloneDefaultDeck() });
+                currentPlayerName = name;
+            }
+            newPlayerInput.value = ''; savePlayers(); renderPlayerList(); updateHUD();
+        });
+        newPlayerInput.addEventListener('keydown', e => { if (e.key === 'Enter') addPlayerBtn.click(); });
+
+        managePlayersBtn.addEventListener('click', () => {
+            pinInput.value = ''; pinError.classList.add('hidden');
+            pinModal.classList.remove('hidden'); pinInput.focus();
+        });
+        document.getElementById('pin-cancel-btn').addEventListener('click', () => pinModal.classList.add('hidden'));
+        document.getElementById('pin-submit-btn').addEventListener('click', () => {
+            if (pinInput.value === teacherPin) { pinModal.classList.add('hidden'); openManageModal(); }
+            else pinError.classList.remove('hidden');
+        });
+        pinInput.addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('pin-submit-btn').click(); });
+        document.getElementById('manage-close-btn').addEventListener('click', () => manageModal.classList.add('hidden'));
+
+        document.querySelectorAll('.manage-tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tab = btn.getAttribute('data-tab');
+                document.querySelectorAll('.manage-tab').forEach(b => {
+                    const active = b === btn;
+                    b.className = active ? 'manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white' : 'manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700';
+                });
+                document.getElementById('tab-players').classList.toggle('hidden', tab !== 'players');
+                document.getElementById('tab-cards').classList.toggle('hidden', tab !== 'cards');
+                document.getElementById('tab-pin').classList.toggle('hidden', tab !== 'pin');
+            });
+        });
+
+        manageStudentSelect.addEventListener('change', () => { resetCardForm(); renderManageCards(); });
+        cardCancelEditBtn.addEventListener('click', resetCardForm);
+        cardImgInput.addEventListener('input', () => {
+            const url = cardImgInput.value.trim();
+            if (url) { uploadedImgData = ''; cardImgPreview.src = url; cardImgPreview.classList.remove('hidden'); }
+            else if (!uploadedImgData) cardImgPreview.classList.add('hidden');
+        });
+        cardFileInput.addEventListener('change', e => {
+            const file = e.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = () => {
+                    const c = document.createElement('canvas');
+                    const max = 256, scale = Math.min(1, max / Math.max(img.width, img.height));
+                    c.width = img.width * scale; c.height = img.height * scale;
+                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                    uploadedImgData = c.toDataURL('image/jpeg', 0.8);
+                    cardImgInput.value = ''; cardImgPreview.src = uploadedImgData; cardImgPreview.classList.remove('hidden');
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+        cardSaveBtn.addEventListener('click', () => {
+            const he = cardHeInput.value.trim();
+            const en = cardEnInput.value.trim();
+            const img = uploadedImgData || cardImgInput.value.trim();
+            if (!he) return;
+            const p = getManagedPlayer();
+            if (editingCardId) {
+                const existing = p.cards.find(x => x.id === editingCardId);
+                if (existing) { existing.he = he; existing.en = en; existing.img = img; }
+            } else {
+                p.cards.push({ id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), he, en, img });
+            }
+            savePlayers(); resetCardForm(); renderManageCards(); renderPlayerList();
+        });
+        document.getElementById('reset-deck-btn').addEventListener('click', () => {
+            const p = getManagedPlayer(); p.cards = cloneDefaultDeck();
+            savePlayers(); renderManageCards(); renderPlayerList();
+        });
+
+        batchInput.addEventListener('input', () => { batchPreview.textContent = parseBatchText(batchInput.value).label; });
+        batchFileInput.addEventListener('change', e => {
+            const file = e.target.files[0]; if (!file) return;
+            const r = new FileReader();
+            r.onload = ev => { batchInput.value = ev.target.result; batchPreview.textContent = parseBatchText(batchInput.value).label; };
+            r.readAsText(file);
+        });
+        batchImportBtn.addEventListener('click', () => {
+            const res = parseBatchText(batchInput.value);
+            if (!res.cards.length) return;
+            const p = getManagedPlayer();
+            if (batchModeSelect.value === 'replace') p.cards = res.cards;
+            else p.cards = p.cards.concat(res.cards);
+            batchInput.value = ''; batchPreview.textContent = `Imported ${res.cards.length} cards!`;
+            savePlayers(); renderManageCards(); renderPlayerList();
+        });
+
+        document.getElementById('save-pin-btn').addEventListener('click', () => {
+            const n = newPinInput.value.trim(), c = confirmPinInput.value.trim();
+            pinSaveMsg.classList.remove('hidden');
+            if (!n || n.length < 4) { pinSaveMsg.textContent = 'PIN must be at least 4 characters.'; pinSaveMsg.className = 'text-xs font-bold text-center text-rose-600'; return; }
+            if (n !== c) { pinSaveMsg.textContent = 'PINs do not match.'; pinSaveMsg.className = 'text-xs font-bold text-center text-rose-600'; return; }
+            teacherPin = n;
+            try { localStorage.setItem(STORAGE_PIN_KEY, teacherPin); } catch (e) {}
+            newPinInput.value = ''; confirmPinInput.value = '';
+            pinSaveMsg.textContent = '✅ PIN updated!'; pinSaveMsg.className = 'text-xs font-bold text-center text-emerald-600';
+        });
+
+        // Controls
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+        switchPlayerBtn.addEventListener('click', quitToMainMenu);
+        quitToMenuBtn.addEventListener('click', quitToMainMenu);
+        pauseBtn.addEventListener('click', pauseGame);
+        resumeBtn.addEventListener('click', resumeGame);
+        keyContinueBtn.addEventListener('click', () => continueGame(true));
+        previewContinueBtn.addEventListener('click', () => continueGame(false));
+        skipSpeedBtn.addEventListener('click', () => { if (!isRunning) return; waveCount += 4; baseSpeed = 18 + (waveCount - 1) * 0.95; speed = baseSpeed; updateHUD(); });
+
+        musicBtn.addEventListener('click', e => { e.stopPropagation(); musicMenu.classList.toggle('hidden'); });
+        document.querySelectorAll('.music-opt').forEach(btn => btn.addEventListener('click', () => {
+            selectedTrack = parseInt(btn.getAttribute('data-track'), 10);
+            isMusicMuted = selectedTrack < 0;
+            try { localStorage.setItem(STORAGE_MUSIC_KEY, String(selectedTrack)); } catch (e) {}
+            musicBtn.textContent = isMusicMuted ? '🔇' : '🎵';
+            if (isMusicMuted) stopMusic(); else if (isRunning && !isPaused && !isCountingDown) startMusic();
+            musicMenu.classList.add('hidden');
+        }));
+        document.addEventListener('click', () => musicMenu.classList.add('hidden'));
+
+        function toggleSfx() {
+            isSfxEnabled = !isSfxEnabled;
+            try { localStorage.setItem(STORAGE_SFX_KEY, String(isSfxEnabled)); } catch (e) {}
+            sfxBtn.textContent = isSfxEnabled ? '👟' : '🔇';
+            [startSfxBtn, pauseSfxBtn].forEach(b => { if (b) b.textContent = isSfxEnabled ? '👟 SFX: On' : '🔇 SFX: Off'; });
+        }
+        [sfxBtn, startSfxBtn, pauseSfxBtn].forEach(b => { if (b) b.addEventListener('click', toggleSfx); });
+
+        const moveLane = dir => { if (isRunning && !isPaused && !isCountingDown) { const next = Math.max(0, Math.min(2, currentLane + dir)); if (next !== currentLane) { currentLane = next; sfx.move(); } } };
+        const doJump = () => { if (isRunning && !isPaused && !isCountingDown && !isJumping) { isJumping = true; duckTimer = 0; velocityY = 16.5; sfx.jump(); } };
+        const doDuck = () => { if (isRunning && !isPaused && !isCountingDown) { duckTimer = 0.65; if (isJumping) velocityY = Math.min(velocityY, -18); sfx.duck(); } };
+
+        document.getElementById('btn-left').addEventListener('click', () => moveLane(-1));
+        document.getElementById('btn-right').addEventListener('click', () => moveLane(1));
+        document.getElementById('btn-jump').addEventListener('click', doJump);
+        document.getElementById('btn-duck').addEventListener('click', doDuck);
+
+        window.addEventListener('keydown', e => {
+            if (isRunning && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLane(-1);
+            else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveLane(1);
+            else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') doJump();
+            else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') doDuck();
+            else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { if (isPaused) resumeGame(); else pauseGame(); }
+        });
+
+        let touchStartX = 0, touchStartY = 0;
+        window.addEventListener('touchstart', e => { if (e.target.closest('button')) return; touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY; }, { passive: true });
+        window.addEventListener('touchend', e => {
+            if (e.target.closest('button') || !isRunning || isPaused || isCountingDown) return;
+            const dx = e.changedTouches[0].clientX - touchStartX, dy = e.changedTouches[0].clientY - touchStartY;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 30) return;
+            if (Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1); else if (dy < 0) doJump(); else doDuck();
+        }, { passive: true });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- Animation Loop ---
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            if (isRunning && !isPaused && !isCountingDown) {
+                if (invulnTimer > 0) { invulnTimer = Math.max(0, invulnTimer - dt); player.visible = Math.floor(invulnTimer * 18) % 2 === 0; if (invulnTimer === 0) player.visible = true; }
+                else if (!player.visible) player.visible = true;
+
+                distanceTraveled += speed * dt;
+                distanceDisplay.textContent = Math.floor(distanceTraveled);
+                speedDisplay.textContent = Math.round(speed);
+
+                ties.forEach(t => { t.position.z += speed * dt; if (t.position.z > 14) t.position.z -= 260; });
+                sceneryProps.forEach(p => { p.position.z += speed * dt; if (p.position.z > 18) p.position.z -= 280; });
+                hills.forEach(h => { h.position.z += speed * dt * 0.65; if (h.position.z > 24) h.position.z -= 280; });
+                clouds.forEach(c => { c.position.z += speed * dt * 0.18; if (c.position.z > 25) c.position.z -= 308; });
+
+                player.position.x += (LANE_X[currentLane] - player.position.x) * Math.min(1, dt * 14);
+                player.scale.y = duckTimer > 0 ? 0.55 : 1.0;
+                if (duckTimer > 0) duckTimer -= dt;
+
+                let groundY = 0;
+                activeObstacles.forEach(obs => {
+                    if (obs.type === 'train' && obs.lane === currentLane) {
+                        const z = obs.mesh.position.z, halfL = obs.length / 2, rampLen = 4.6;
+                        if (obs.hasRamp && z >= -halfL - rampLen && z <= -halfL) {
+                            groundY = Math.max(groundY, Math.min(1, Math.max(0, (z - (-halfL - rampLen)) / rampLen)) * obs.height);
+                            obs.climbedRamp = true;
+                        } else if (z > -halfL && z < halfL && (playerY >= obs.height - 1.25 || obs.climbedRamp)) {
+                            groundY = Math.max(groundY, obs.height);
+                        }
+                    }
+                });
+
+                if (isJumping || playerY > groundY) {
+                    velocityY -= 38 * dt; playerY += velocityY * dt;
+                    if (playerY <= groundY) { playerY = groundY; velocityY = 0; isJumping = false; }
+                } else playerY = groundY;
+                player.position.y = playerY;
+
+                runCycle += dt * (speed * 0.55);
+                legL.rotation.x = Math.sin(runCycle) * 0.65; legR.rotation.x = -Math.sin(runCycle) * 0.65;
+                armL.rotation.x = -Math.sin(runCycle) * 0.55; armR.rotation.x = Math.sin(runCycle) * 0.55;
+                const stepPhase = Math.floor(runCycle / Math.PI);
+                if (stepPhase !== lastStepPhase) { lastStepPhase = stepPhase; if (!isJumping && duckTimer <= 0) sfx.footstep(); }
+
+                for (let i = activeObstacles.length - 1; i >= 0; i--) {
+                    const obs = activeObstacles[i];
+                    obs.mesh.position.z += speed * dt;
+                    if (obs.lane === currentLane && !obs.hit && invulnTimer <= 0) {
+                        const z = obs.mesh.position.z;
+                        if (obs.type === 'train') {
+                            const halfL = obs.length / 2, rampLen = 4.6;
+                            const onRampApproach = obs.hasRamp && z >= -halfL - rampLen && z <= -halfL + 0.5;
+                            const onRoof = playerY >= obs.height - 1.1;
+                            if (!onRampApproach && !onRoof && Math.abs(z) < halfL) { obs.hit = true; sfx.bang(); registerMistake('Watch out for trains! 🚂'); }
+                        } else if (obs.type === 'low' && Math.abs(z) < 0.9 && playerY < 1.0) { obs.hit = true; sfx.bang(); registerMistake('Jump over barriers! ⬆️'); }
+                        else if (obs.type === 'overhead' && Math.abs(z) < 0.9 && duckTimer <= 0) { obs.hit = true; sfx.bang(); registerMistake('Roll under barriers! ⬇️'); }
+                    }
+                    if (!isRunning) break;
+                    if (obs.mesh.position.z > 30) { scene.remove(obs.mesh); activeObstacles.splice(i, 1); }
+                }
+
+                if (isRunning) {
+                    let waveResolved = false;
+                    for (let i = activeGates.length - 1; i >= 0; i--) {
+                        const gate = activeGates[i];
+                        gate.mesh.position.z += speed * dt;
+                        if (!gate.resolved && gate.mesh.position.z >= -0.6 && gate.mesh.position.z <= 1.2 && gate.lane === currentLane) {
+                            activeGates.forEach(g => g.resolved = true);
+                            waveResolved = true;
+                            if (gate.isCorrect) {
+                                const p = getCurrentPlayer();
+                                score += 10; correctStreak++; heartStreak++;
+                                let msg = `✅ ${currentTargetWord.he}!`;
+                                if (correctStreak >= 2) {
+                                    correctStreak = 0;
+                                    p.points = (p.points || 0) + 1;
+                                    msg += ' +1 🏅 Point!';
+                                }
+                                if (waveCount % 5 === 0) {
+                                    p.keys = (p.keys || 0) + 1;
+                                    msg += ' +1 🔑 Key!';
+                                }
+                                if (heartStreak >= 3) {
+                                    heartStreak = 0;
+                                    if (lives < 3) { lives++; msg += ' +1 ❤️'; }
+                                }
+                                savePlayers(); sfx.correct(); updateHUD();
+                                showFeedback(msg, 'border-emerald-400');
+                            } else { sfx.miss(); registerMistake(`Try again: ${currentTargetWord.he}`); }
+                        }
+                        if (!isRunning) break;
+                        if (gate.mesh.position.z > 14) { scene.remove(gate.mesh); activeGates.splice(i, 1); }
+                    }
+                    if (isRunning && (waveResolved || activeGates.length === 0)) { waveCount++; spawnNextWave(); }
+                }
+            }
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () { animate(); };
+    </script>
+</body>
+</html>
