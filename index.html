@@ -42,10 +42,45 @@
 <body>
   <h1>My Learning Games</h1>
   <p>Pick a game to launch full-screen.</p>
-  <div class="menu-grid">
-    <a href="Vocab%20Runner.html" class="game-link">🏃‍♂️ Hebrew Vocab Runner</a>
-    <a href="Word%20Builder%202.html" class="game-link">🔤 Word Builder 2</a>
-  </div>
-  <p class="note">More games coming soon — upload them to this repo and add a link here.</p>
+  <div id="menu-grid" class="menu-grid"></div>
+  <p class="note">New .html games uploaded to this repo appear here automatically after Actions finishes.</p>
+
+  <script>
+    const FALLBACK_GAMES = [
+      { file: "Vocab Runner.html", title: "🏃‍♂️ Hebrew Vocab Runner" },
+      { file: "Word Builder 2.html", title: "🔤 Word Builder 2" }
+    ];
+
+    const TITLE_OVERRIDES = {
+      "Vocab Runner.html": "🏃‍♂️ Hebrew Vocab Runner",
+      "Word Builder 2.html": "🔤 Word Builder 2"
+    };
+
+    function renderGames(games) {
+      const grid = document.getElementById("menu-grid");
+      grid.innerHTML = "";
+      for (const game of games) {
+        const a = document.createElement("a");
+        a.className = "game-link";
+        a.href = encodeURI(game.file);
+        a.textContent = TITLE_OVERRIDES[game.file] || game.title || game.file.replace(/\.html$/i, "");
+        grid.appendChild(a);
+      }
+    }
+
+    fetch("./games.json", { cache: "no-store" })
+      .then(res => {
+        if (!res.ok) throw new Error("No manifest yet");
+        return res.json();
+      })
+      .then(data => {
+        if (Array.isArray(data) && data.length > 0) {
+          renderGames(data);
+        } else {
+          renderGames(FALLBACK_GAMES);
+        }
+      })
+      .catch(() => renderGames(FALLBACK_GAMES));
+  </script>
 </body>
 </html>
