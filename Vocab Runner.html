@@ -362,14 +362,18 @@
                 db = getFirestore(app);
 
                 setSyncStatus('☁️ Connecting...');
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                    cloudUser = cred.user;
-                } else {
-                    const cred = await signInAnonymously(auth);
-                    cloudUser = cred.user;
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                        cloudUser = cred.user;
+                    } else {
+                        const cred = await signInAnonymously(auth);
+                        cloudUser = cred.user;
+                    }
+                } catch (authErr) {
+                    console.warn('Auth skipped or disabled, connecting directly to Firestore:', authErr);
+                    cloudUser = { uid: 'direct' };
                 }
-                if (!cloudUser) return;
 
                 cloudReady = true;
                 setSyncStatus('☁️ Connected — syncing...');
@@ -439,7 +443,8 @@
                 });
             } catch (err) {
                 console.warn('Cloud init error:', err);
-                setSyncStatus('⚠️ Cloud unavailable (local mode)');
+                const msg = err && err.code ? err.code : (err && err.message ? err.message : 'local mode');
+                setSyncStatus(`⚠️ Cloud unavailable (${msg})`);
             }
         }
 
