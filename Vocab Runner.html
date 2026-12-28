@@ -88,7 +88,7 @@
                 <span class="text-slate-400">|</span>
                 <span class="text-amber-300" title="Personal Record Distance">🏆 <span id="best-distance-display">0</span>m</span>
                 <span class="text-slate-400">|</span>
-                <span>⚡ <span id="speed-display">13</span> m/s</span>
+                <span>⚡ <span id="speed-display">16</span> m/s</span>
             </div>
             <div id="feedback-banner" class="hidden bg-white/95 px-4 py-1 rounded-full shadow-lg border-2 border-emerald-400 text-xs sm:text-sm font-bold text-slate-800">
                 <span id="feedback-text"></span>
@@ -276,7 +276,7 @@
             <h2 class="text-2xl font-bold text-slate-900 mb-3">Paused</h2>
             <div class="bg-slate-100 rounded-2xl p-3 mb-3 flex justify-around text-sm font-bold text-slate-700">
                 <div>📏 <span id="pause-distance">0</span>m</div>
-                <div>⚡ <span id="pause-speed">13</span> m/s</div>
+                <div>⚡ <span id="pause-speed">16</span> m/s</div>
             </div>
             <div class="bg-amber-50 rounded-2xl p-2.5 mb-3 text-left border border-amber-200">
                 <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-1.5">🎯 Gate Mode (Next Wave)</div>
@@ -879,7 +879,7 @@
         // --- Game State ---
         let isRunning = false, isPaused = false, isCountingDown = false, countdownTimer = null;
         let score = 0, lives = 3, correctStreak = 0, heartStreak = 0, waveCount = 1;
-        let baseSpeed = 13, speed = 13, distanceTraveled = 0, announcedNewDistRecord = false;
+        let baseSpeed = 16, speed = 16, distanceTraveled = 0, announcedNewDistRecord = false;
         let currentLane = 1, playerY = 0, velocityY = 0, isJumping = false, duckTimer = 0, invulnTimer = 0, runCycle = 0;
         let currentTargetWord = null, currentTargetLane = 1;
         let activeGates = [], activeObstacles = [];
@@ -1098,9 +1098,9 @@
         function spawnNextWave() {
             const p = getCurrentPlayer();
             const deck = p.cards.length >= 3 ? p.cards : DEFAULT_VOCAB;
-            baseSpeed = 13 + (waveCount - 1) * 0.9;
+            baseSpeed = 16 + (waveCount - 1) * 0.9;
             speed = baseSpeed;
-            const speedExcess = Math.max(0, baseSpeed - 13);
+            const speedExcess = Math.max(0, baseSpeed - 16);
             const gateZ = -Math.max(88, baseSpeed * Math.max(3.0, 3.5 - speedExcess * 0.015));
             scene.fog.density = Math.max(0.0012, 0.0085 - speedExcess * 0.00012);
             const gateScale = Math.min(1.55, 1.0 + speedExcess * 0.015);
@@ -1149,7 +1149,7 @@
             countdownOverlay.classList.add('hidden'); musicMenu.classList.add('hidden');
             clearEntities();
             score = 0; lives = 3; correctStreak = 0; heartStreak = 0; waveCount = 1;
-            baseSpeed = 13; speed = 13; distanceTraveled = 0; announcedNewDistRecord = false;
+            baseSpeed = 16; speed = 16; distanceTraveled = 0; announcedNewDistRecord = false;
             currentLane = 1; player.position.set(LANE_X[1], 0, 0); player.visible = true;
             playerY = 0; velocityY = 0; isJumping = false; duckTimer = 0; invulnTimer = 0;
             isRunning = true; isPaused = false;
@@ -1505,7 +1505,7 @@
         resumeBtn.addEventListener('click', resumeGame);
         keyContinueBtn.addEventListener('click', () => continueGame(true));
         previewContinueBtn.addEventListener('click', () => continueGame(false));
-        skipSpeedBtn.addEventListener('click', () => { if (!isRunning) return; waveCount += 4; baseSpeed = 13 + (waveCount - 1) * 0.9; speed = baseSpeed; updateHUD(); });
+        skipSpeedBtn.addEventListener('click', () => { if (!isRunning) return; waveCount += 4; baseSpeed = 16 + (waveCount - 1) * 0.9; speed = baseSpeed; updateHUD(); });
 
         if (startMusicTabBtn && startMusicPanel) {
             startMusicTabBtn.addEventListener('click', () => {
