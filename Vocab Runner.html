@@ -361,15 +361,15 @@
                 if (!cloudUser) return;
 
                 cloudReady = true;
-                setSyncStatus('☁️ Synced across devices');
+                setSyncStatus('☁️ Connected — syncing...');
 
                 const playersCol = collection(db, 'artifacts', appId, 'public', 'data', 'players');
                 onSnapshot(playersCol, (snapshot) => {
-                    const synced = [];
+                    const cloudPlayers = [];
                     snapshot.forEach(d => {
                         const data = d.data();
                         if (data && data.name) {
-                            synced.push({
+                            cloudPlayers.push({
                                 name: String(data.name).trim(),
                                 highScore: Number(data.highScore) || 0,
                                 points: Number(data.points) || 0,
@@ -383,11 +383,27 @@
                             });
                         }
                     });
-                    if (synced.length > 0) {
-                        players = synced;
+
+                    // Merge cloud players with any local-only players so nothing gets lost
+                    const mergedMap = new Map();
+                    cloudPlayers.forEach(p => mergedMap.set(playerDocId(p.name), p));
+                    players.forEach(localP => {
+                        const id = playerDocId(localP.name);
+                        if (!mergedMap.has(id)) {
+                            mergedMap.set(id, localP);
+                            savePlayerToCloud(localP);
+                        }
+                    });
+
+                    if (mergedMap.size > 0) {
+                        players = Array.from(mergedMap.values());
                         if (!players.some(p => p.name === currentPlayerName)) {
                             currentPlayerName = players[0].name;
                         }
+                        try {
+                            localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
+                            localStorage.setItem(STORAGE_CURRENT_KEY, currentPlayerName);
+                        } catch (e) {}
                         renderPlayerList();
                         updateHUD();
                         if (!manageModal.classList.contains('hidden')) {
