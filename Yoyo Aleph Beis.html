@@ -1449,7 +1449,7 @@
   <!-- Firestore Cross-Device Persistence for Selected Letters -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const statusEl = document.getElementById('cloud-sync-status');
@@ -1462,32 +1462,33 @@
         : 'font-semibold text-teal-600';
     }
 
+    // Separate appId so this game does not overwrite your other game's Firestore data
+    const APP_ID = 'hebrew-letter-game';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCRMLHs8-nkN6Mmbze1QTshjntLMnlKra4",
+      authDomain: "learning-games-4817c.firebaseapp.com",
+      projectId: "learning-games-4817c",
+      storageBucket: "learning-games-4817c.firebasestorage.app",
+      messagingSenderId: "1094063459646",
+      appId: "1:1094063459646:web:80c1ee367983bf802eb06f",
+      measurementId: "G-H5Z3F55H7F"
+    };
+
     async function initCloudSync() {
       try {
-        if (typeof __firebase_config === 'undefined') {
-          setSyncStatus('Local session only', true);
-          return;
-        }
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        const firebaseConfig = JSON.parse(__firebase_config);
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
 
-        // Authenticate before any Firestore operations
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
+        // Try anonymous auth first, falling back cleanly if Anonymous Auth isn't enabled
+        try {
           await signInAnonymously(auth);
+        } catch (authErr) {
+          console.warn('Anonymous Auth not enabled or failed; continuing directly with Firestore:', authErr);
         }
 
-        const user = auth.currentUser;
-        if (!user) {
-          setSyncStatus('Sync unavailable', true);
-          return;
-        }
-
-        const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'gameSettings', 'selectedLetters');
+        const settingsRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'gameSettings', 'selectedLetters');
 
         // Listen for real-time updates across devices
         onSnapshot(
@@ -1499,17 +1500,16 @@
                 window.applyCloudLetterSettings(data.letterIds, data.includeSofit);
               }
             }
-            setSyncStatus('Synced ✓');
+            setSyncStatus('☁️ Synced across devices');
           },
           (err) => {
             console.error('Firestore snapshot error:', err);
-            setSyncStatus('Sync error', true);
+            setSyncStatus('💻 Local mode', true);
           }
         );
 
         // Save helper called whenever the user toggles a letter or clicks Select All
         window.saveSelectedLettersToCloud = async (letterIds, includeSofit) => {
-          if (!auth.currentUser) return;
           try {
             setSyncStatus('Saving...');
             await setDoc(settingsRef, {
@@ -1517,15 +1517,15 @@
               includeSofit,
               updatedAt: Date.now()
             });
-            setSyncStatus('Synced ✓');
+            setSyncStatus('☁️ Synced across devices');
           } catch (err) {
             console.error('Failed to save letter settings:', err);
-            setSyncStatus('Save failed', true);
+            setSyncStatus('💻 Local mode', true);
           }
         };
       } catch (err) {
         console.error('Cloud sync initialization failed:', err);
-        setSyncStatus('Local session only', true);
+        setSyncStatus('💻 Local mode', true);
       }
     }
 
