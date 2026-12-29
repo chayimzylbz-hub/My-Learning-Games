@@ -949,17 +949,35 @@
           stream.getTracks().forEach((t) => t.stop());
           const blob = new Blob(recordingChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
           if (blob.size > 0) {
+            // 1. Always keep in memory for immediate playback
+            customAudioCache.set(itemId, blob);
+
+            // 2. Try saving to local IndexedDB (don't block cloud sync if IndexedDB is restricted)
+            let savedLocal = false;
             try {
               await saveAudioBlob(itemId, blob);
-              customAudioCache.set(itemId, blob);
+              savedLocal = true;
+            } catch (dbErr) {
+              console.warn('IndexedDB unavailable for recording, continuing with memory/cloud:', dbErr);
+            }
+
+            // 3. Convert to base64 and sync to Firestore
+            let savedCloud = false;
+            try {
               const dataUrl = await blobToDataURL(blob);
               cloudAudioCache.set(itemId, dataUrl);
               if (window.saveAudioToCloud) {
                 await window.saveAudioToCloud(itemId, dataUrl);
+                savedCloud = true;
               }
-              showToast('Recording saved & synced!');
-            } catch (err) {
-              showToast('Could not save recording.');
+            } catch (cloudErr) {
+              console.warn('Could not sync recording to cloud:', cloudErr);
+            }
+
+            if (savedLocal || savedCloud) {
+              showToast(savedCloud ? 'Recording saved & synced!' : 'Recording saved locally!');
+            } else {
+              showToast('Recording kept for this session.');
             }
           }
           activeRecordingId = null;
