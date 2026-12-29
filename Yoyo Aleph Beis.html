@@ -3,147 +3,73 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aleph–Beis Hebrew Letter Game</title>
-  <!-- Load Tailwind CSS for responsive layout & utility styling -->
+  <title>Aleph–Beis &amp; Nekudos Game</title>
+  <!-- Load Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Load clean Hebrew & rounded UI fonts -->
+  <!-- Google Fonts: Inter & Frank Ruhl Libre for crisp Hebrew nikkud/dagesh rendering -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Fredoka:wght@400;500;600;700&display=swap"
-    rel="stylesheet"
-  />
-
+  <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --bg-cream: #fefaf2;
-      --card-white: #ffffff;
-      --ink-dark: #283044;
-      --accent-teal: #0d9488;
-      --accent-blue: #3b82f6;
-      --correct-green: #16a34a;
-      --correct-bg: #dcfce7;
-      --gentle-amber: #d97706;
-      --gentle-bg: #fef3c7;
-    }
-
     body {
-      font-family: 'Fredoka', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: var(--bg-cream);
-      background-image:
-        radial-gradient(circle at 12% 18%, rgba(253, 230, 138, 0.28) 0%, transparent 40%),
-        radial-gradient(circle at 88% 82%, rgba(153, 246, 228, 0.28) 0%, transparent 42%);
-      color: var(--ink-dark);
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #f0fdfa 0%, #fefce8 50%, #f0f9ff 100%);
       min-height: 100vh;
-      overflow-x: hidden;
-      -webkit-tap-highlight-color: transparent;
     }
-
-    /* High-contrast, traditional-modern Hebrew serif font */
     .hebrew-font {
-      font-family: 'Frank Ruhl Libre', 'Arial Hebrew', 'Times New Roman', serif;
-      line-height: 1;
+      font-family: 'Frank Ruhl Libre', 'SBL Hebrew', 'Times New Roman', serif;
+      line-height: 1.15;
     }
-
-    /* Tactile 3D-style letter tile */
-    .letter-tile {
-      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1),
-                  box-shadow 0.16s ease,
-                  background-color 0.2s ease,
-                  border-color 0.2s ease;
-      box-shadow: 0 7px 0 #cbd5e1, 0 12px 24px rgba(40, 48, 68, 0.08);
-      user-select: none;
-      touch-action: manipulation;
-    }
-
-    .letter-tile:hover:not(:disabled) {
-      transform: translateY(-4px);
-      box-shadow: 0 11px 0 #94a3b8, 0 18px 28px rgba(40, 48, 68, 0.12);
-    }
-
-    .letter-tile:active:not(:disabled) {
-      transform: translateY(4px);
-      box-shadow: 0 2px 0 #94a3b8, 0 5px 10px rgba(40, 48, 68, 0.08);
-    }
-
-    .letter-tile.is-correct {
-      background-color: var(--correct-bg) !important;
-      border-color: var(--correct-green) !important;
-      color: #14532d !important;
-      box-shadow: 0 7px 0 #22c55e, 0 14px 28px rgba(22, 163, 74, 0.25) !important;
-      animation: popSuccess 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-    }
-
-    .letter-tile.is-wrong {
-      background-color: var(--gentle-bg) !important;
-      border-color: var(--gentle-amber) !important;
-      color: #92400e !important;
-      box-shadow: 0 5px 0 #f59e0b !important;
-      animation: gentleWobble 0.48s ease-in-out;
-    }
-
-    .letter-tile.is-done {
-      opacity: 0.72;
-      background-color: #f0fdf4;
-      border-color: #86efac;
-      box-shadow: 0 4px 0 #bbf7d0;
-    }
-
-    @keyframes popSuccess {
-      0% { transform: scale(1); }
-      45% { transform: scale(1.12); }
-      100% { transform: scale(1.03); }
-    }
-
-    @keyframes gentleWobble {
+    @keyframes wobble {
       0%, 100% { transform: translateX(0); }
-      20% { transform: translateX(-7px) rotate(-2deg); }
-      40% { transform: translateX(7px) rotate(2deg); }
-      60% { transform: translateX(-5px) rotate(-1deg); }
-      80% { transform: translateX(5px) rotate(1deg); }
+      20% { transform: translateX(-8px) rotate(-2deg); }
+      40% { transform: translateX(8px) rotate(2deg); }
+      60% { transform: translateX(-6px) rotate(-1deg); }
+      80% { transform: translateX(6px) rotate(1deg); }
     }
-
-    /* Speaker button pulse when playing audio */
-    .speaker-btn.is-speaking {
-      animation: pulseRing 1.1s infinite ease-out;
+    .animate-wobble {
+      animation: wobble 0.45s ease-in-out;
     }
-
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0.7; }
+      60% { transform: scale(1.06); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.35s ease-out;
+    }
     @keyframes pulseRing {
-      0% { box-shadow: 0 0 0 0 rgba(13, 148, 136, 0.5); }
-      70% { box-shadow: 0 0 0 16px rgba(13, 148, 136, 0); }
+      0% { box-shadow: 0 0 0 0 rgba(13, 148, 136, 0.45); }
+      70% { box-shadow: 0 0 0 12px rgba(13, 148, 136, 0); }
       100% { box-shadow: 0 0 0 0 rgba(13, 148, 136, 0); }
     }
-
-    /* Recording red dot pulse */
-    .rec-pulse {
-      animation: recBlink 1s infinite ease-in-out;
+    .is-speaking {
+      animation: pulseRing 1.2s infinite;
     }
-
-    @keyframes recBlink {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.85); }
+    .tile-btn {
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
     }
-
-    /* Confetti canvas overlay */
-    #confetti-canvas {
+    .tile-btn:active {
+      transform: scale(0.95);
+    }
+    .confetti-piece {
       position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+      width: 10px;
+      height: 10px;
       pointer-events: none;
-      z-index: 60;
+      z-index: 9999;
+      border-radius: 2px;
+      animation: confettiFall 1.1s ease-out forwards;
+    }
+    @keyframes confettiFall {
+      0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) rotate(540deg); opacity: 0; }
     }
   </style>
 </head>
-<body class="flex flex-col min-h-screen">
-  <!-- Confetti Overlay Canvas -->
-  <canvas id="confetti-canvas"></canvas>
-
-  <!-- Subtle Notification Toast (Replaces alert/confirm) -->
-  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
-
-  <!-- Top Navigation Bar -->
-  <header class="w-full max-w-4xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-3">
+<body class="text-slate-800 antialiased selection:bg-teal-200">
+  <!-- Top Header -->
+  <header class="w-full max-w-5xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-3">
     <div class="flex items-center gap-2.5">
       <div class="w-11 h-11 rounded-2xl bg-teal-600 text-white flex items-center justify-center shadow-md hebrew-font text-2xl font-bold select-none">
         א
@@ -154,484 +80,479 @@
       </div>
     </div>
 
-    <!-- Discreet Teacher / Audio Recorder Mode Toggle -->
-    <button
-      id="open-teacher-btn"
-      type="button"
-      class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white border border-slate-200 text-slate-600 hover:text-teal-700 text-sm font-medium shadow-sm transition cursor-pointer"
-      title="Record custom voice prompts"
-    >
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
-      </svg>
-      <span>Record Audio</span>
-      <span class="hidden md:inline text-xs text-slate-400 font-normal">/ Teacher Mode</span>
-    </button>
+    <div class="flex items-center gap-2">
+      <!-- Always-visible Cloud Sync Indicator -->
+      <span id="top-sync-status" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200 hidden sm:inline-block">
+        Connecting...
+      </span>
+
+      <!-- Discreet Teacher / Audio Recorder Mode Toggle -->
+      <button
+        id="open-teacher-btn"
+        type="button"
+        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white border border-slate-200 text-slate-600 hover:text-teal-700 text-sm font-medium shadow-sm transition cursor-pointer"
+        title="Record custom voice prompts"
+      >
+        <svg class="w-4 h-4 text-teal-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" />
+        </svg>
+        <span>Record Audio</span>
+        <span class="hidden md:inline text-xs text-slate-400 font-normal">/ Teacher Mode</span>
+      </button>
+    </div>
   </header>
 
   <!-- Main Student Game Area -->
-  <main class="flex-1 w-full max-w-4xl mx-auto px-4 py-3 sm:py-5 flex flex-col items-center">
-    <!-- Top Mode Tabs: Consonants vs Vowels (Nekudos) -->
-    <section class="w-full max-w-md mx-auto mb-3 p-1 bg-slate-200/80 rounded-2xl flex items-center gap-1 shadow-inner" role="tablist" aria-label="Game Sections">
-      <button
-        id="tab-consonants-btn"
-        type="button"
-        role="tab"
-        aria-selected="true"
-        class="flex-1 px-4 py-2.5 rounded-xl text-sm sm:text-base font-bold transition cursor-pointer bg-white text-teal-700 shadow-sm"
-      >
-        Consonants (א–ת)
-      </button>
-      <button
-        id="tab-vowels-btn"
-        type="button"
-        role="tab"
-        aria-selected="false"
-        class="flex-1 px-4 py-2.5 rounded-xl text-sm sm:text-base font-bold transition cursor-pointer text-slate-600 hover:text-slate-800"
-      >
-        Vowels (Nekudos)
-      </button>
-    </section>
-
-    <!-- Range & Sofit Filter Bar (Consonants Only) -->
-    <section id="consonant-filters-bar" class="w-full flex flex-col gap-2.5 mb-3 bg-white/80 p-3 rounded-2xl border border-slate-200 shadow-sm">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Letter Selection Controls">
-          <button
-            id="toggle-choose-letters-btn"
-            type="button"
-            class="px-3.5 py-1.5 rounded-xl text-sm font-semibold transition cursor-pointer bg-teal-600 text-white shadow-sm"
-          >
-            Choose Letters (<span id="selected-count-text">32</span>/32)
-          </button>
-          <button
-            id="select-all-letters-btn"
-            type="button"
-            class="px-3.5 py-1.5 rounded-xl text-sm font-semibold transition cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200"
-          >
-            Select All
-          </button>
-        </div>
-
-        <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-sm font-medium text-slate-700 cursor-pointer select-none">
-          <input
-            id="include-sofit-checkbox"
-            type="checkbox"
-            checked
-            class="w-4 h-4 accent-teal-600 rounded cursor-pointer"
-          />
-          <span>Include Final Letters (ך, ם, ן, ף, ץ)</span>
-        </label>
-      </div>
-
-      <!-- Collapsible Choose Letters Picker Grid -->
-      <div id="choose-letters-panel" class="hidden pt-2 border-t border-slate-200">
-        <div class="flex items-center justify-between gap-2 mb-2 text-xs text-slate-500">
-          <span>Tap letters to include/exclude them. Your selection saves automatically across devices.</span>
-          <span id="cloud-sync-status" class="font-semibold text-teal-600">Connecting...</span>
-        </div>
-        <div id="choose-letters-grid" dir="rtl" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
-          <!-- Checkboxes/toggles injected by JavaScript -->
-        </div>
-      </div>
-    </section>
-
-    <!-- Status & Controls Strip -->
-    <section class="w-full flex flex-wrap items-center justify-between gap-2.5 mb-4">
-      <!-- Progress, Score & Streak Pills -->
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="px-3.5 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-semibold text-slate-700 flex items-center gap-1.5">
-          <span class="w-2.5 h-2.5 rounded-full bg-teal-500"></span>
-          <span>Progress:</span>
-          <span id="progress-text" class="text-teal-700">0 / 32</span>
-        </div>
-        <div class="px-3.5 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-semibold text-slate-700 flex items-center gap-1.5">
-          <span>⭐</span>
-          <span>Score:</span>
-          <span id="score-text" class="text-indigo-600">0</span>
-        </div>
-        <div class="px-3.5 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-semibold text-slate-700 flex items-center gap-1.5">
-          <span>🔥</span>
-          <span>Streak:</span>
-          <span id="streak-text" class="text-amber-600">0</span>
-        </div>
-      </div>
-
-      <!-- Shuffle Toggle & Reset -->
-      <div class="flex items-center gap-2">
+  <main class="w-full max-w-5xl mx-auto px-4 pb-10 pt-2">
+    <!-- Section Tabs: Consonants vs Vowels -->
+    <div class="flex justify-center mb-4">
+      <div class="inline-flex bg-white/85 backdrop-blur p-1.5 rounded-2xl border border-slate-200 shadow-sm gap-1.5">
         <button
-          id="shuffle-toggle-btn"
+          id="tab-consonants"
           type="button"
-          class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-medium shadow-sm transition inline-flex items-center gap-1.5 cursor-pointer"
-          aria-pressed="false"
-        >
-          <svg class="w-4 h-4 text-teal-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 00-3.7-3.7 48.678 48.678 0 00-7.324 0 4.006 4.006 0 00-3.7 3.7c-.017.22-.032.441-.046.662M19.5 12l3-3m-3 3l-3-3m-12 3c0 1.232.046 2.453.138 3.662a4.006 4.006 0 003.7 3.7 48.656 48.656 0 007.324 0 4.006 4.006 0 003.7-3.7c.017-.22.032-.441.046-.662M4.5 12l3 3m-3-3l-3 3" />
-          </svg>
-          <span id="shuffle-label">Order: א → ת</span>
-        </button>
-
-        <button
-          id="reset-game-btn"
-          type="button"
-          class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-medium shadow-sm transition inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-          </svg>
-          <span>Play Again</span>
-        </button>
-      </div>
-    </section>
-
-    <!-- Progress Bar -->
-    <div class="w-full h-3 bg-slate-200/80 rounded-full overflow-hidden mb-5 shadow-inner">
-      <div id="progress-bar" class="h-full bg-gradient-to-r from-teal-400 to-emerald-500 transition-all duration-500 ease-out" style="width: 0%;"></div>
-    </div>
-
-    <!-- Vocal Prompt Card -->
-    <section class="w-full bg-white rounded-3xl border-2 border-teal-100 shadow-lg p-5 sm:p-6 mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-      <div class="text-center sm:text-left">
-        <p id="feedback-badge" class="inline-block text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-teal-50 text-teal-700 mb-2">
-          Ready to play!
-        </p>
-        <h2 id="prompt-heading" class="text-2xl sm:text-3xl font-bold text-slate-800">
-          Tap <span class="text-teal-600">Start</span> to begin
-        </h2>
-        <p id="prompt-subtext" class="text-sm text-slate-500 mt-1">
-          Click the speaker button anytime to hear the letter again.
-        </p>
-      </div>
-
-      <!-- Big Repeat Prompt Speaker Button -->
-      <button
-        id="repeat-prompt-btn"
-        type="button"
-        class="speaker-btn shrink-0 px-6 py-4 rounded-2xl bg-teal-600 hover:bg-teal-500 active:scale-95 text-white font-bold text-lg shadow-lg shadow-teal-600/25 flex items-center gap-3 transition cursor-pointer"
-      >
-        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
-        </svg>
-        <span id="repeat-btn-label">Start Game</span>
-      </button>
-    </section>
-
-    <!-- Hebrew Letter Tile Grid (RTL direction by default) -->
-    <section
-      id="letter-grid"
-      dir="rtl"
-      class="w-full grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5 sm:gap-3 max-w-4xl"
-      aria-label="Hebrew Letter Tiles"
-    >
-      <!-- Tiles injected by JavaScript -->
-    </section>
-
-    <!-- Round Complete Celebration Banner (hidden until complete) -->
-    <section
-      id="win-banner"
-      class="hidden w-full max-w-xl mt-6 bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-emerald-300 rounded-3xl p-6 text-center shadow-lg"
-    >
-      <div class="text-5xl mb-2">🎉</div>
-      <h3 id="win-heading" class="text-2xl sm:text-3xl font-bold text-emerald-800 mb-1">Kol HaKavod! You found them all!</h3>
-      <p id="win-stats" class="text-emerald-700 font-medium mb-4">Amazing listening skills!</p>
-      <button
-        id="play-again-win-btn"
-        type="button"
-        class="px-7 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-lg shadow-md transition cursor-pointer"
-      >
-        Play Again
-      </button>
-    </section>
-  </main>
-
-  <!-- Teacher Audio Recorder Modal -->
-  <div
-    id="teacher-modal"
-    class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="teacher-modal-title"
-  >
-    <div class="bg-white w-full max-w-2xl max-h-[90vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-slate-200">
-      <!-- Modal Header -->
-      <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
-        <div>
-          <h2 id="teacher-modal-title" class="text-xl font-bold text-slate-800 flex items-center gap-2">
-            <span>🎙️</span> Teacher Audio Studio
-          </h2>
-          <p class="text-xs sm:text-sm text-slate-500">
-            Record your own voice (e.g., <em>"Which one is the Tes?"</em> or <em>"Which one is the Kamatz?"</em>) or upload an MP3/WAV/M4A file. Saved automatically in your browser.
-          </p>
-        </div>
-        <button
-          id="close-teacher-btn"
-          type="button"
-          class="p-2 rounded-xl hover:bg-slate-200 text-slate-600 transition cursor-pointer"
-          aria-label="Close Teacher Mode"
-        >
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <!-- Teacher Studio Tabs: Consonants vs Vowels (Nekudos) -->
-      <div class="px-5 pt-3 pb-2 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
-        <button
-          id="teacher-tab-consonants-btn"
-          type="button"
-          class="px-4 py-1.5 rounded-xl text-sm font-bold transition cursor-pointer bg-teal-600 text-white shadow-sm"
+          class="px-5 py-2 rounded-xl text-sm font-bold bg-teal-600 text-white shadow-sm transition cursor-pointer"
         >
           Consonants (א–ת)
         </button>
         <button
-          id="teacher-tab-vowels-btn"
+          id="tab-vowels"
           type="button"
-          class="px-4 py-1.5 rounded-xl text-sm font-bold transition cursor-pointer bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
+          class="px-5 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
         >
           Vowels (Nekudos)
         </button>
       </div>
+    </div>
 
-      <!-- Modal Body: List of Consonants or Vowels -->
-      <div id="teacher-letter-list" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-slate-50/40">
-        <!-- Letter rows injected by JavaScript -->
+    <!-- Filter & Custom Selection Bar (Consonants only) -->
+    <div id="consonant-controls" class="bg-white/85 backdrop-blur rounded-2xl border border-slate-200/80 shadow-sm p-3 mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="toggle-choose-letters-btn"
+          type="button"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-sm font-semibold transition cursor-pointer"
+        >
+          <span>Choose Letters</span>
+          <span id="selected-count-badge" class="text-xs px-2 py-0.5 rounded-full bg-teal-600 text-white">0</span>
+        </button>
+
+        <button
+          id="select-all-letters-btn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition cursor-pointer"
+        >
+          Select All
+        </button>
       </div>
 
-      <!-- Modal Footer -->
-      <div class="px-5 py-3.5 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-        <span class="max-w-sm">
-          Tip: Exported files bake all active audio permanently inside the HTML so they work offline on any device (iPad, computer, phone).
-        </span>
-        <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-3">
+        <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer select-none">
+          <input id="include-sofit-checkbox" type="checkbox" class="w-4 h-4 accent-teal-600 rounded" checked />
+          <span>Include Final Letters (ך ם ן ף ץ)</span>
+        </label>
+
+        <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer select-none">
+          <input id="shuffle-checkbox" type="checkbox" class="w-4 h-4 accent-teal-600 rounded" />
+          <span>Shuffle</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Collapsible Choose Letters Panel -->
+    <div id="choose-letters-panel" class="hidden bg-white rounded-3xl border border-teal-200 shadow-md p-4 mb-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-800">Choose Letters to Practice</h2>
+          <p class="text-xs text-slate-500">Tap letters to toggle them on/off. Changes save automatically across devices.</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="cloud-sync-status" class="text-xs font-semibold text-teal-600">Connecting...</span>
           <button
-            id="export-baked-btn"
+            id="close-choose-letters-btn"
             type="button"
-            class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-white font-semibold text-sm shadow transition inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-            </svg>
-            <span>Export Game with Baked Audio (.html)</span>
-          </button>
-          <button
-            id="done-teacher-btn"
-            type="button"
-            class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-semibold text-sm shadow transition cursor-pointer"
+            class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition cursor-pointer"
           >
             Done
           </button>
         </div>
       </div>
+
+      <div id="choose-letters-grid" dir="rtl" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2"></div>
+    </div>
+
+    <!-- HUD: Progress, Score, Streak & Repeat Prompt -->
+    <div class="bg-white/90 backdrop-blur rounded-3xl border border-slate-200/80 shadow-md p-4 sm:p-5 mb-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <!-- Stats -->
+        <div class="flex items-center gap-3 sm:gap-5 flex-wrap">
+          <div class="px-3.5 py-2 rounded-2xl bg-slate-50 border border-slate-200/70">
+            <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Progress</div>
+            <div id="hud-progress" class="text-lg font-extrabold text-slate-800">0 / 0</div>
+          </div>
+          <div class="px-3.5 py-2 rounded-2xl bg-teal-50 border border-teal-200/70">
+            <div class="text-[11px] uppercase tracking-wider font-semibold text-teal-600">Score</div>
+            <div id="hud-score" class="text-lg font-extrabold text-teal-700">0</div>
+          </div>
+          <div class="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200/70">
+            <div class="text-[11px] uppercase tracking-wider font-semibold text-amber-600">Streak</div>
+            <div id="hud-streak" class="text-lg font-extrabold text-amber-700">0 🔥</div>
+          </div>
+        </div>
+
+        <!-- Prompt Status & Audio Controls -->
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span id="prompt-badge" class="text-sm font-bold px-3.5 py-2 rounded-2xl bg-slate-100 text-slate-700">
+            Tap Start to begin!
+          </span>
+
+          <button
+            id="repeat-prompt-btn"
+            type="button"
+            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-md transition cursor-pointer"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+            </svg>
+            <span id="repeat-btn-label">Start Game</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Win Banner -->
+    <div id="win-banner" class="hidden mb-5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-3xl p-6 text-center shadow-lg animate-pop">
+      <div class="text-3xl mb-1">🎉 Kol Hakavod! 🎉</div>
+      <p id="win-subtitle" class="text-emerald-50 font-medium mb-4">You found every single letter!</p>
+      <button
+        id="play-again-btn"
+        type="button"
+        class="px-6 py-2.5 rounded-2xl bg-white text-teal-700 font-bold shadow hover:bg-emerald-50 transition cursor-pointer"
+      >
+        Play Again
+      </button>
+    </div>
+
+    <!-- Letter / Vowel Tiles Grid -->
+    <div id="tiles-grid" dir="rtl" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 sm:gap-4"></div>
+  </main>
+
+  <!-- Teacher Audio Studio Modal -->
+  <div id="teacher-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white w-full max-w-3xl max-h-[90vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-slate-200">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-800">Teacher Audio Studio</h2>
+          <p class="text-xs text-slate-500">Record or upload custom voice prompts. Recordings sync automatically across devices.</p>
+        </div>
+        <button
+          id="close-teacher-btn"
+          type="button"
+          class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 font-bold flex items-center justify-center cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Studio Tabs -->
+      <div class="px-5 pt-3 pb-2 flex items-center gap-2 border-b border-slate-100">
+        <button id="teacher-tab-consonants" type="button" class="px-4 py-1.5 rounded-xl text-sm font-bold bg-teal-600 text-white cursor-pointer">
+          Consonants
+        </button>
+        <button id="teacher-tab-vowels" type="button" class="px-4 py-1.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer">
+          Vowels (Nekudos)
+        </button>
+      </div>
+
+      <!-- Recording List -->
+      <div id="teacher-letter-list" class="flex-1 overflow-y-auto p-4 space-y-2.5"></div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+        <span class="text-xs text-slate-500">Tip: On iPhone, you can also upload Voice Memos (.m4a / .mp3).</span>
+        <button
+          id="export-baked-btn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold shadow-sm transition cursor-pointer"
+        >
+          Export Game with Baked Audio (.html)
+        </button>
+      </div>
     </div>
   </div>
 
+  <!-- Subtle Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] px-4 py-2.5 rounded-2xl bg-slate-800 text-white text-sm font-semibold shadow-lg"></div>
+
   <script>
-    /**
-     * Baked Audio Data URIs (populated automatically when exporting a self-contained HTML file).
-     * Example format: { aleph: "data:audio/webm;base64,...", tes: "data:audio/mpeg;base64,..." }
-     */
+    // Baked audio placeholder (replaced when exporting standalone HTML with baked audio)
     const BAKED_AUDIO = {};
 
-    /**
-     * Full Hebrew Letter Dataset: All 22 letters, dotted/undotted pairs, and 5 Sofit forms (32 total)
-     */
+    // Complete Aleph-Beis (32 items including dotted/undotted pairs and 5 sofit letters)
     const LETTERS = [
-      { id: 'aleph',      char: 'א',        name: 'Aleph',      prompt: 'Which one is the Aleph?',      range: 'aleph-tes', isSofit: false },
-      { id: 'beis',       char: 'ב\u05BC',  name: 'Beis',       prompt: 'Which one is the Beis?',       range: 'aleph-tes', isSofit: false },
-      { id: 'veis',       char: 'ב',        name: 'Veis',       prompt: 'Which one is the Veis?',       range: 'aleph-tes', isSofit: false },
-      { id: 'gimmel',     char: 'ג',        name: 'Gimmel',     prompt: 'Which one is the Gimmel?',     range: 'aleph-tes', isSofit: false },
-      { id: 'daled',      char: 'ד',        name: 'Daled',      prompt: 'Which one is the Daled?',      range: 'aleph-tes', isSofit: false },
-      { id: 'hei',        char: 'ה',        name: 'Hei',        prompt: 'Which one is the Hei?',        range: 'aleph-tes', isSofit: false },
-      { id: 'vav',        char: 'ו',        name: 'Vav',        prompt: 'Which one is the Vav?',        range: 'aleph-tes', isSofit: false },
-      { id: 'zayin',      char: 'ז',        name: 'Zayin',      prompt: 'Which one is the Zayin?',      range: 'aleph-tes', isSofit: false },
-      { id: 'ches',       char: 'ח',        name: 'Ches',       prompt: 'Which one is the Ches?',       range: 'aleph-tes', isSofit: false },
-      { id: 'tes',        char: 'ט',        name: 'Tes',        prompt: 'Which one is the Tes?',        range: 'aleph-tes', isSofit: false },
-      { id: 'yud',        char: 'י',        name: 'Yud',        prompt: 'Which one is the Yud?',        range: 'full',      isSofit: false },
-      { id: 'kaf',        char: 'כ\u05BC',  name: 'Kaf',        prompt: 'Which one is the Kaf?',        range: 'full',      isSofit: false },
-      { id: 'chaf',       char: 'כ',        name: 'Chaf',       prompt: 'Which one is the Chaf?',       range: 'full',      isSofit: false },
-      { id: 'chaf_sofit', char: 'ך',        name: 'Chaf Sofit', prompt: 'Which one is the Chaf Sofit?', range: 'full',      isSofit: true  },
-      { id: 'lamed',      char: 'ל',        name: 'Lamed',      prompt: 'Which one is the Lamed?',      range: 'full',      isSofit: false },
-      { id: 'mem',        char: 'מ',        name: 'Mem',        prompt: 'Which one is the Mem?',        range: 'full',      isSofit: false },
-      { id: 'mem_sofit',  char: 'ם',        name: 'Mem Sofit',  prompt: 'Which one is the Mem Sofit?',  range: 'full',      isSofit: true  },
-      { id: 'nun',        char: 'נ',        name: 'Nun',        prompt: 'Which one is the Nun?',        range: 'full',      isSofit: false },
-      { id: 'nun_sofit',  char: 'ן',        name: 'Nun Sofit',  prompt: 'Which one is the Nun Sofit?',  range: 'full',      isSofit: true  },
-      { id: 'samech',     char: 'ס',        name: 'Samech',     prompt: 'Which one is the Samech?',     range: 'full',      isSofit: false },
-      { id: 'ayin',       char: 'ע',        name: 'Ayin',       prompt: 'Which one is the Ayin?',       range: 'full',      isSofit: false },
-      { id: 'pei',        char: 'פ\u05BC',  name: 'Pei',        prompt: 'Which one is the Pei?',        range: 'full',      isSofit: false },
-      { id: 'fei',        char: 'פ',        name: 'Fei',        prompt: 'Which one is the Fei?',        range: 'full',      isSofit: false },
-      { id: 'fei_sofit',  char: 'ף',        name: 'Fei Sofit',  prompt: 'Which one is the Fei Sofit?',  range: 'full',      isSofit: true  },
-      { id: 'tzadi',      char: 'צ',        name: 'Tzadi',      prompt: 'Which one is the Tzadi?',      range: 'full',      isSofit: false },
-      { id: 'tzadi_sofit',char: 'ץ',        name: 'Tzadi Sofit',prompt: 'Which one is the Tzadi Sofit?',range: 'full',      isSofit: true  },
-      { id: 'kuf',        char: 'ק',        name: 'Kuf',        prompt: 'Which one is the Kuf?',        range: 'full',      isSofit: false },
-      { id: 'reish',      char: 'ר',        name: 'Reish',      prompt: 'Which one is the Reish?',      range: 'full',      isSofit: false },
-      { id: 'shin',       char: 'ש\u05C1',  name: 'Shin',       prompt: 'Which one is the Shin?',       range: 'full',      isSofit: false },
-      { id: 'sin',        char: 'ש\u05C2',  name: 'Sin',        prompt: 'Which one is the Sin?',        range: 'full',      isSofit: false },
-      { id: 'tav',        char: 'ת\u05BC',  name: 'Tav',        prompt: 'Which one is the Tav?',        range: 'full',      isSofit: false },
-      { id: 'sav',        char: 'ת',        name: 'Sav',        prompt: 'Which one is the Sav?',        range: 'full',      isSofit: false },
+      { id: 'aleph', char: 'א', name: 'Aleph', prompt: 'Which one is the Aleph?', sofit: false },
+      { id: 'beis', char: 'ב\u05BC', name: 'Beis', prompt: 'Which one is the Beis?', sofit: false },
+      { id: 'veis', char: 'ב', name: 'Veis', prompt: 'Which one is the Veis?', sofit: false },
+      { id: 'gimel', char: 'ג', name: 'Gimel', prompt: 'Which one is the Gimel?', sofit: false },
+      { id: 'daled', char: 'ד', name: 'Daled', prompt: 'Which one is the Daled?', sofit: false },
+      { id: 'hei', char: 'ה', name: 'Hei', prompt: 'Which one is the Hei?', sofit: false },
+      { id: 'vav', char: 'ו', name: 'Vav', prompt: 'Which one is the Vav?', sofit: false },
+      { id: 'zayin', char: 'ז', name: 'Zayin', prompt: 'Which one is the Zayin?', sofit: false },
+      { id: 'ches', char: 'ח', name: 'Ches', prompt: 'Which one is the Ches?', sofit: false },
+      { id: 'tes', char: 'ט', name: 'Tes', prompt: 'Which one is the Tes?', sofit: false },
+      { id: 'yud', char: 'י', name: 'Yud', prompt: 'Which one is the Yud?', sofit: false },
+      { id: 'kaf', char: 'כ\u05BC', name: 'Kaf', prompt: 'Which one is the Kaf?', sofit: false },
+      { id: 'chaf', char: 'כ', name: 'Chaf', prompt: 'Which one is the Chaf?', sofit: false },
+      { id: 'chaf_sofit', char: 'ך', name: 'Chaf Sofit', prompt: 'Which one is the Chaf Sofit?', sofit: true },
+      { id: 'lamed', char: 'ל', name: 'Lamed', prompt: 'Which one is the Lamed?', sofit: false },
+      { id: 'mem', char: 'מ', name: 'Mem', prompt: 'Which one is the Mem?', sofit: false },
+      { id: 'mem_sofit', char: 'ם', name: 'Mem Sofit', prompt: 'Which one is the Mem Sofit?', sofit: true },
+      { id: 'nun', char: 'נ', name: 'Nun', prompt: 'Which one is the Nun?', sofit: false },
+      { id: 'nun_sofit', char: 'ן', name: 'Nun Sofit', prompt: 'Which one is the Nun Sofit?', sofit: true },
+      { id: 'samech', char: 'ס', name: 'Samech', prompt: 'Which one is the Samech?', sofit: false },
+      { id: 'ayin', char: 'ע', name: 'Ayin', prompt: 'Which one is the Ayin?', sofit: false },
+      { id: 'pei', char: 'פ\u05BC', name: 'Pei', prompt: 'Which one is the Pei?', sofit: false },
+      { id: 'fei', char: 'פ', name: 'Fei', prompt: 'Which one is the Fei?', sofit: false },
+      { id: 'fei_sofit', char: 'ף', name: 'Fei Sofit', prompt: 'Which one is the Fei Sofit?', sofit: true },
+      { id: 'tzadi', char: 'צ', name: 'Tzadi', prompt: 'Which one is the Tzadi?', sofit: false },
+      { id: 'tzadi_sofit', char: 'ץ', name: 'Tzadi Sofit', prompt: 'Which one is the Tzadi Sofit?', sofit: true },
+      { id: 'kuf', char: 'ק', name: 'Kuf', prompt: 'Which one is the Kuf?', sofit: false },
+      { id: 'reish', char: 'ר', name: 'Reish', prompt: 'Which one is the Reish?', sofit: false },
+      { id: 'shin', char: 'ש\u05C1', name: 'Shin', prompt: 'Which one is the Shin?', sofit: false },
+      { id: 'sin', char: 'ש\u05C2', name: 'Sin', prompt: 'Which one is the Sin?', sofit: false },
+      { id: 'tav', char: 'ת\u05BC', name: 'Tav', prompt: 'Which one is the Tav?', sofit: false },
+      { id: 'sav', char: 'ת', name: 'Sav', prompt: 'Which one is the Sav?', sofit: false }
     ];
 
-    /**
-     * Hebrew Vowels (Nekudos) Dataset — displayed on silent Aleph (א) for clarity
-     */
-    const NEKUDOS = [
-      { id: 'nekudah_kamatz',       char: 'א\u05B8',        name: 'Kamatz',       prompt: 'Which one is the Kamatz?',       sound: 'ah' },
-      { id: 'nekudah_patach',       char: 'א\u05B7',        name: 'Patach',       prompt: 'Which one is the Patach?',       sound: 'ah' },
-      { id: 'nekudah_tzeirei',      char: 'א\u05B5',        name: 'Tzeirei',      prompt: 'Which one is the Tzeirei?',      sound: 'ay' },
-      { id: 'nekudah_segol',        char: 'א\u05B6',        name: 'Segol',        prompt: 'Which one is the Segol?',        sound: 'eh' },
-      { id: 'nekudah_chirik',       char: 'א\u05B4',        name: 'Chirik',       prompt: 'Which one is the Chirik?',       sound: 'ee' },
-      { id: 'nekudah_cholam_chaser',char: 'א\u05B9',        name: 'Cholam',       prompt: 'Which one is the Cholam?',       sound: 'oh' },
-      { id: 'nekudah_cholam_malei', char: 'או\u05B9',       name: 'Cholam Malei', prompt: 'Which one is the Cholam Malei?', sound: 'oh' },
-      { id: 'nekudah_kubutz',       char: 'א\u05BB',        name: 'Kubutz',       prompt: 'Which one is the Kubutz?',       sound: 'oo' },
-      { id: 'nekudah_shuruk',       char: 'או\u05BC',       name: 'Shuruk',       prompt: 'Which one is the Shuruk?',       sound: 'oo' },
-      { id: 'nekudah_sheva',        char: 'א\u05B0',        name: 'Sheva',        prompt: 'Which one is the Sheva?',        sound: 'eh / silent' },
+    // 10 Distinct Nekudos (Vowels) displayed on silent Aleph
+    const VOWELS = [
+      { id: 'vowel_kamatz', char: 'א\u05B8', name: 'Kamatz', prompt: 'Which one is the Kamatz?' },
+      { id: 'vowel_patach', char: 'א\u05B7', name: 'Patach', prompt: 'Which one is the Patach?' },
+      { id: 'vowel_tzeirei', char: 'א\u05B5', name: 'Tzeirei', prompt: 'Which one is the Tzeirei?' },
+      { id: 'vowel_segol', char: 'א\u05B6', name: 'Segol', prompt: 'Which one is the Segol?' },
+      { id: 'vowel_chirik', char: 'א\u05B4', name: 'Chirik', prompt: 'Which one is the Chirik?' },
+      { id: 'vowel_cholam', char: 'א\u05B9', name: 'Cholam', prompt: 'Which one is the Cholam?' },
+      { id: 'vowel_cholam_malei', char: 'או\u05B9', name: 'Cholam Malei', prompt: 'Which one is the Cholam Malei?' },
+      { id: 'vowel_kubutz', char: 'א\u05BB', name: 'Kubutz', prompt: 'Which one is the Kubutz?' },
+      { id: 'vowel_shuruk', char: 'או\u05BC', name: 'Shuruk', prompt: 'Which one is the Shuruk?' },
+      { id: 'vowel_sheva', char: 'א\u05B0', name: 'Sheva', prompt: 'Which one is the Sheva?' }
     ];
 
-    const ALL_AUDIO_ITEMS = [...LETTERS, ...NEKUDOS];
-
-    /**
-     * IndexedDB Helper for persisting custom recorded/uploaded audio blobs
-     */
+    // IndexedDB helpers for local audio persistence
     const DB_NAME = 'HebrewLetterGameAudioDB';
-    const STORE_NAME = 'letterAudio';
-    const DB_VERSION = 1;
-    let db = null;
+    const STORE_NAME = 'audioBlobs';
+    let audioDbPromise = null;
 
     function openAudioDB() {
-      return new Promise((resolve, reject) => {
-        const request = indexedDB.open(DB_NAME, DB_VERSION);
-        request.onupgradeneeded = (event) => {
-          const database = event.target.result;
-          if (!database.objectStoreNames.contains(STORE_NAME)) {
-            database.createObjectStore(STORE_NAME);
+      if (audioDbPromise) return audioDbPromise;
+      audioDbPromise = new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME);
           }
         };
-        request.onsuccess = (event) => {
-          db = event.target.result;
-          resolve(db);
-        };
-        request.onerror = (event) => reject(event.target.error);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
       });
+      return audioDbPromise;
     }
 
-    function saveAudioBlob(letterId, blob) {
+    async function saveAudioBlob(id, blob) {
+      const db = await openAudioDB();
       return new Promise((resolve, reject) => {
-        if (!db) return reject(new Error('Database not ready'));
         const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).put(blob, letterId);
+        tx.objectStore(STORE_NAME).put(blob, id);
         tx.oncomplete = () => resolve();
-        tx.onerror = (e) => reject(e.target.error);
+        tx.onerror = () => reject(tx.error);
       });
     }
 
-    function getAudioBlob(letterId) {
+    async function deleteAudioBlob(id) {
+      const db = await openAudioDB();
       return new Promise((resolve, reject) => {
-        if (!db) return resolve(null);
-        const tx = db.transaction(STORE_NAME, 'readonly');
-        const req = tx.objectStore(STORE_NAME).get(letterId);
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = (e) => reject(e.target.error);
-      });
-    }
-
-    function deleteAudioBlob(letterId) {
-      return new Promise((resolve, reject) => {
-        if (!db) return resolve();
         const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).delete(letterId);
+        tx.objectStore(STORE_NAME).delete(id);
         tx.oncomplete = () => resolve();
-        tx.onerror = (e) => reject(e.target.error);
+        tx.onerror = () => reject(tx.error);
       });
     }
 
-    async function loadAllSavedAudioFlags() {
-      customAudioCache.clear();
-      for (const item of ALL_AUDIO_ITEMS) {
-        try {
-          const blob = await getAudioBlob(item.id);
-          if (blob) {
-            customAudioCache.set(item.id, blob);
-          }
-        } catch (err) {
-          console.warn('Could not load audio for', item.id, err);
-        }
-      }
-    }
-
-    /**
-     * In-memory cache of letterId -> Blob for fast playback & UI status
-     */
-    const customAudioCache = new Map();
-
-    /**
-     * Web Audio API sound effects (gentle positive chime & soft woody wrong nudge)
-     */
-    let audioCtx = null;
-    function getAudioContext() {
-      if (!audioCtx) {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextClass) audioCtx = new AudioContextClass();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
-      return audioCtx;
-    }
-
-    function playSuccessChime() {
+    async function loadAllAudioBlobs() {
       try {
-        const ctx = getAudioContext();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
-        notes.forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
-          gain.gain.setValueAtTime(0.001, now + idx * 0.08);
-          gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.08 + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.45);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + idx * 0.08);
-          osc.stop(now + idx * 0.08 + 0.48);
+        const db = await openAudioDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const store = tx.objectStore(STORE_NAME);
+          const keysReq = store.getAllKeys();
+          keysReq.onsuccess = () => {
+            const keys = keysReq.result || [];
+            if (keys.length === 0) return resolve();
+            let done = 0;
+            keys.forEach((key) => {
+              const getReq = store.get(key);
+              getReq.onsuccess = () => {
+                if (getReq.result) customAudioCache.set(key, getReq.result);
+                if (++done === keys.length) resolve();
+              };
+              getReq.onerror = () => {
+                if (++done === keys.length) resolve();
+              };
+            });
+          };
+          keysReq.onerror = () => resolve();
         });
-      } catch (e) {
-        // Ignore audio errors on restricted devices
+      } catch (err) {
+        console.warn('IndexedDB unavailable:', err);
       }
     }
 
-    function playGentleTryAgainSound() {
+    function blobToDataURL(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    // State
+    let activeTab = 'consonants';
+    let teacherTab = 'consonants';
+    let selectedLetterIds = new Set(LETTERS.slice(0, 10).map((l) => l.id)); // Default Aleph-Tes
+    let includeSofit = true;
+    let isShuffled = false;
+
+    let activeLetters = [];
+    let displayOrder = [];
+    let remainingQueue = [];
+    let currentTarget = null;
+    let completedIds = new Set();
+    let score = 0;
+    let streak = 0;
+    let bestStreak = 0;
+    let gameStarted = false;
+    let isLocked = false;
+
+    const customAudioCache = new Map();
+    const cloudAudioCache = new Map();
+    let activeAudioElement = null;
+    let mediaRecorder = null;
+    let recordingChunks = [];
+    let activeRecordingId = null;
+
+    // DOM Elements
+    const tabConsonantsBtn = document.getElementById('tab-consonants');
+    const tabVowelsBtn = document.getElementById('tab-vowels');
+    const consonantControls = document.getElementById('consonant-controls');
+    const toggleChooseLettersBtn = document.getElementById('toggle-choose-letters-btn');
+    const selectAllLettersBtn = document.getElementById('select-all-letters-btn');
+    const selectedCountBadge = document.getElementById('selected-count-badge');
+    const chooseLettersPanel = document.getElementById('choose-letters-panel');
+    const chooseLettersGrid = document.getElementById('choose-letters-grid');
+    const closeChooseLettersBtn = document.getElementById('close-choose-letters-btn');
+    const includeSofitCheckbox = document.getElementById('include-sofit-checkbox');
+    const shuffleCheckbox = document.getElementById('shuffle-checkbox');
+    const hudProgress = document.getElementById('hud-progress');
+    const hudScore = document.getElementById('hud-score');
+    const hudStreak = document.getElementById('hud-streak');
+    const promptBadge = document.getElementById('prompt-badge');
+    const repeatPromptBtn = document.getElementById('repeat-prompt-btn');
+    const repeatBtnLabel = document.getElementById('repeat-btn-label');
+    const winBanner = document.getElementById('win-banner');
+    const winSubtitle = document.getElementById('win-subtitle');
+    const playAgainBtn = document.getElementById('play-again-btn');
+    const tilesGrid = document.getElementById('tiles-grid');
+
+    const openTeacherBtn = document.getElementById('open-teacher-btn');
+    const closeTeacherBtn = document.getElementById('close-teacher-btn');
+    const teacherModal = document.getElementById('teacher-modal');
+    const teacherTabConsonants = document.getElementById('teacher-tab-consonants');
+    const teacherTabVowels = document.getElementById('teacher-tab-vowels');
+    const teacherLetterList = document.getElementById('teacher-letter-list');
+    const exportBakedBtn = document.getElementById('export-baked-btn');
+    const toastEl = document.getElementById('toast');
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2600);
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function setPromptUI(text, cls) {
+      promptBadge.textContent = text;
+      promptBadge.className = `text-sm font-bold px-3.5 py-2 rounded-2xl ${cls}`;
+    }
+
+    // Gentle Web Audio API chime / woody nudge
+    let sfxCtx = null;
+    function playSfx(type) {
       try {
-        const ctx = getAudioContext();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(260, now);
-        osc.frequency.exponentialRampToValueAtTime(195, now + 0.18);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.1, now + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        if (!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (sfxCtx.state === 'suspended') sfxCtx.resume();
+        const now = sfxCtx.currentTime;
+        const osc = sfxCtx.createOscillator();
+        const gain = sfxCtx.createGain();
         osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.25);
+        gain.connect(sfxCtx.destination);
+        if (type === 'correct') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.08);
+          osc.frequency.setValueAtTime(783.99, now + 0.16);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          osc.start(now);
+          osc.stop(now + 0.43);
+        } else {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(210, now);
+          osc.frequency.linearRampToValueAtTime(150, now + 0.16);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        }
       } catch (e) {}
     }
 
-    /**
-     * Playback Engine: Plays custom saved Blob if available, otherwise falls back
-     * to Web Speech API selecting a natural female English voice.
-     */
-    let activeAudioElement = null;
+    function launchConfetti(targetEl) {
+      const rect = targetEl ? targetEl.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 };
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const colors = ['#0d9488', '#f59e0b', '#ec4899', '#3b82f6', '#10b981', '#8b5cf6'];
+      for (let i = 0; i < 18; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.left = `${cx}px`;
+        piece.style.top = `${cy}px`;
+        const angle = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.4;
+        const dist = 60 + Math.random() * 90;
+        piece.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+        piece.style.setProperty('--ty', `${Math.sin(angle) * dist - 30}px`);
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 1150);
+      }
+    }
 
     function stopCurrentPromptPlayback() {
       if (activeAudioElement) {
         activeAudioElement.pause();
-        activeAudioElement.currentTime = 0;
         activeAudioElement = null;
       }
       if ('speechSynthesis' in window) {
@@ -640,30 +561,12 @@
       repeatPromptBtn.classList.remove('is-speaking');
     }
 
-    function pickPreferredFemaleVoice() {
-      if (!('speechSynthesis' in window)) return null;
-      const voices = window.speechSynthesis.getVoices();
-      if (!voices.length) return null;
-
-      const femaleHints = ['samantha', 'victoria', 'karen', 'moira', 'tessa', 'fiona', 'zira', 'hazel', 'susan', 'aria', 'jenny', 'ava', 'allison', 'google us english', 'google uk english female'];
-      const enVoices = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith('en'));
-
-      for (const hint of femaleHints) {
-        const found = enVoices.find((v) => v.name.toLowerCase().includes(hint));
-        if (found) return found;
-      }
-      return enVoices[0] || voices[0];
-    }
-
-    function playLetterPrompt(letterObj, animateMainSpeaker = true) {
-      stopCurrentPromptPlayback();
+    function playLetterPrompt(letterObj, animateBtn = true) {
       if (!letterObj) return;
+      stopCurrentPromptPlayback();
+      if (animateBtn) repeatPromptBtn.classList.add('is-speaking');
 
-      if (animateMainSpeaker) {
-        repeatPromptBtn.classList.add('is-speaking');
-      }
-
-      // Priority 1: Custom recording saved in IndexedDB (overrides baked audio)
+      // Priority 1: Local custom recording in IndexedDB
       const customBlob = customAudioCache.get(letterObj.id);
       if (customBlob) {
         const url = URL.createObjectURL(customBlob);
@@ -686,14 +589,12 @@
         return;
       }
 
-      // Priority 2: Baked audio data URI embedded inside this HTML file
-      const bakedDataUri = BAKED_AUDIO[letterObj.id];
-      if (bakedDataUri) {
-        const audio = new Audio(bakedDataUri);
+      // Priority 2: Cloud-synced audio from Firestore
+      const cloudDataUri = cloudAudioCache.get(letterObj.id);
+      if (cloudDataUri) {
+        const audio = new Audio(cloudDataUri);
         activeAudioElement = audio;
-        audio.onended = () => {
-          repeatPromptBtn.classList.remove('is-speaking');
-        };
+        audio.onended = () => repeatPromptBtn.classList.remove('is-speaking');
         audio.onerror = () => {
           repeatPromptBtn.classList.remove('is-speaking');
           speakWithTTS(letterObj.prompt);
@@ -705,243 +606,88 @@
         return;
       }
 
-      // Priority 3: Fallback to natural female English TTS voice
+      // Priority 3: Baked audio embedded in file
+      const bakedDataUri = BAKED_AUDIO[letterObj.id];
+      if (bakedDataUri) {
+        const audio = new Audio(bakedDataUri);
+        activeAudioElement = audio;
+        audio.onended = () => repeatPromptBtn.classList.remove('is-speaking');
+        audio.onerror = () => {
+          repeatPromptBtn.classList.remove('is-speaking');
+          speakWithTTS(letterObj.prompt);
+        };
+        audio.play().catch(() => {
+          repeatPromptBtn.classList.remove('is-speaking');
+          speakWithTTS(letterObj.prompt);
+        });
+        return;
+      }
+
+      // Priority 4: Default TTS fallback
       speakWithTTS(letterObj.prompt);
     }
 
     function speakWithTTS(text) {
       if (!('speechSynthesis' in window)) {
         repeatPromptBtn.classList.remove('is-speaking');
-        showToast('Audio unavailable in this browser.');
         return;
       }
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'en-US';
       utter.rate = 0.92;
-      utter.pitch = 1.05;
-      const voice = pickPreferredFemaleVoice();
-      if (voice) utter.voice = voice;
+      const voices = window.speechSynthesis.getVoices();
+      const preferred = voices.find((v) => /female|samantha|victoria|karen|zira|google us english/i.test(v.name) && v.lang.startsWith('en'));
+      if (preferred) utter.voice = preferred;
       utter.onend = () => repeatPromptBtn.classList.remove('is-speaking');
       utter.onerror = () => repeatPromptBtn.classList.remove('is-speaking');
       window.speechSynthesis.speak(utter);
     }
 
-    // Ensure voices are loaded on Chrome/Safari
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.onvoiceschanged = () => {
-        pickPreferredFemaleVoice();
-      };
+    function getFilteredLetters() {
+      if (activeTab === 'vowels') return [...VOWELS];
+      const pool = LETTERS.filter((l) => (includeSofit || !l.sofit) && selectedLetterIds.has(l.id));
+      return pool.length > 0 ? pool : [LETTERS[0]];
     }
 
-    /**
-     * Confetti Animation Engine
-     */
-    const confettiCanvas = document.getElementById('confetti-canvas');
-    const cCtx = confettiCanvas.getContext('2d');
-    let confettiPieces = [];
-    let confettiFrame = null;
-
-    function resizeConfettiCanvas() {
-      confettiCanvas.width = window.innerWidth;
-      confettiCanvas.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resizeConfettiCanvas);
-    resizeConfettiCanvas();
-
-    function launchConfetti(count = 55) {
-      const colors = ['#14b8a6', '#22c55e', '#f59e0b', '#3b82f6', '#ec4899', '#a855f7'];
-      for (let i = 0; i < count; i++) {
-        confettiPieces.push({
-          x: window.innerWidth / 2 + (Math.random() - 0.5) * 160,
-          y: window.innerHeight * 0.42,
-          vx: (Math.random() - 0.5) * 13,
-          vy: -Math.random() * 12 - 4,
-          size: Math.random() * 8 + 5,
-          color: colors[Math.floor(Math.random() * colors.length)],
-          rotation: Math.random() * 360,
-          vRot: (Math.random() - 0.5) * 14,
-          life: 1,
+    function saveCurrentProgress() {
+      if (window.saveProgressToCloud) {
+        window.saveProgressToCloud(activeTab, {
+          score,
+          streak,
+          bestStreak,
+          completedIds: Array.from(completedIds),
+          updatedAt: Date.now()
         });
       }
-      if (!confettiFrame) {
-        animateConfetti();
-      }
     }
 
-    function animateConfetti() {
-      cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
-      confettiPieces.forEach((p) => {
-        p.vy += 0.32;
-        p.x += p.vx;
-        p.y += p.vy;
-        p.rotation += p.vRot;
-        p.life -= 0.014;
-
-        cCtx.save();
-        cCtx.translate(p.x, p.y);
-        cCtx.rotate((p.rotation * Math.PI) / 180);
-        cCtx.globalAlpha = Math.max(0, p.life);
-        cCtx.fillStyle = p.color;
-        cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
-        cCtx.restore();
-      });
-
-      confettiPieces = confettiPieces.filter((p) => p.life > 0 && p.y < confettiCanvas.height + 20);
-      if (confettiPieces.length > 0) {
-        confettiFrame = requestAnimationFrame(animateConfetti);
-      } else {
-        confettiFrame = null;
-        cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
-      }
-    }
-
-    /**
-     * Toast Helper (Non-blocking alternative to alert)
-     */
-    function showToast(message) {
-      const container = document.getElementById('toast-container');
-      const toast = document.createElement('div');
-      toast.className = 'px-4 py-2 rounded-full bg-slate-800 text-white text-sm font-medium shadow-lg transition-opacity duration-300';
-      toast.textContent = message;
-      container.innerHTML = '';
-      container.appendChild(toast);
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        setTimeout(() => toast.remove(), 300);
-      }, 2400);
-    }
-
-    /**
-     * Student Game State
-     */
-    let gameStarted = false;
-    let isLocked = false;
-    let isShuffled = false;
-    let activeTab = 'consonants'; // 'consonants' | 'vowels'
-    let teacherActiveTab = 'consonants'; // 'consonants' | 'vowels'
-    let selectedLetterIds = new Set(LETTERS.map((l) => l.id));
-    let isChoosePanelOpen = false;
-    let includeSofit = true;
-    let activeLetters = [...LETTERS];
-    let displayOrder = [...activeLetters];
-    let remainingQueue = [];
-    let completedIds = new Set();
-    let currentTarget = null;
-    let score = 0;
-    let streak = 0;
-    let bestStreak = 0;
-
-    // DOM Elements
-    const tabConsonantsBtn = document.getElementById('tab-consonants-btn');
-    const tabVowelsBtn = document.getElementById('tab-vowels-btn');
-    const consonantFiltersBar = document.getElementById('consonant-filters-bar');
-    const letterGrid = document.getElementById('letter-grid');
-    const progressTextEl = document.getElementById('progress-text');
-    const progressBarEl = document.getElementById('progress-bar');
-    const scoreTextEl = document.getElementById('score-text');
-    const streakTextEl = document.getElementById('streak-text');
-    const toggleChooseLettersBtn = document.getElementById('toggle-choose-letters-btn');
-    const selectedCountTextEl = document.getElementById('selected-count-text');
-    const selectAllLettersBtn = document.getElementById('select-all-letters-btn');
-    const chooseLettersPanel = document.getElementById('choose-letters-panel');
-    const chooseLettersGrid = document.getElementById('choose-letters-grid');
-    const cloudSyncStatusEl = document.getElementById('cloud-sync-status');
-    const includeSofitCheckbox = document.getElementById('include-sofit-checkbox');
-    const feedbackBadgeEl = document.getElementById('feedback-badge');
-    const promptHeadingEl = document.getElementById('prompt-heading');
-    const promptSubtextEl = document.getElementById('prompt-subtext');
-    const repeatPromptBtn = document.getElementById('repeat-prompt-btn');
-    const repeatBtnLabel = document.getElementById('repeat-btn-label');
-    const shuffleToggleBtn = document.getElementById('shuffle-toggle-btn');
-    const shuffleLabel = document.getElementById('shuffle-label');
-    const resetGameBtn = document.getElementById('reset-game-btn');
-    const winBanner = document.getElementById('win-banner');
-    const winHeading = document.getElementById('win-heading');
-    const winStats = document.getElementById('win-stats');
-    const playAgainWinBtn = document.getElementById('play-again-win-btn');
-
-    function shuffleArray(arr) {
-      const copy = [...arr];
-      for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
-      }
-      return copy;
-    }
-
-    function setPromptUI(badgeText, badgeClasses, headingHTML, subtext) {
-      feedbackBadgeEl.textContent = badgeText;
-      feedbackBadgeEl.className = `inline-block text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full mb-2 ${badgeClasses}`;
-      promptHeadingEl.innerHTML = headingHTML;
-      promptSubtextEl.textContent = subtext;
-    }
-
-    function getFilteredLetters() {
-      if (activeTab === 'vowels') {
-        return [...NEKUDOS];
-      }
-      const chosen = LETTERS.filter((letter) => {
-        if (!selectedLetterIds.has(letter.id)) return false;
-        if (!includeSofit && letter.isSofit) return false;
-        return true;
-      });
-      return chosen.length > 0 ? chosen : [...LETTERS];
-    }
-
-    function updateFilterUI() {
-      const isConsonants = activeTab === 'consonants';
-      tabConsonantsBtn.setAttribute('aria-selected', String(isConsonants));
-      tabVowelsBtn.setAttribute('aria-selected', String(!isConsonants));
-
-      tabConsonantsBtn.className = isConsonants
-        ? 'flex-1 px-4 py-2.5 rounded-xl text-sm sm:text-base font-bold transition cursor-pointer bg-white text-teal-700 shadow-sm'
-        : 'flex-1 px-4 py-2.5 rounded-xl text-sm sm:text-base font-bold transition cursor-pointer text-slate-600 hover:text-slate-800';
-      tabVowelsBtn.className = !isConsonants
-        ? 'flex-1 px-4 py-2.5 rounded-xl text-sm sm:text-base font-bold transition cursor-pointer bg-white text-teal-700 shadow-sm'
-        : 'flex-1 px-4 py-2.5 rounded-xl text-sm sm:text-base font-bold transition cursor-pointer text-slate-600 hover:text-slate-800';
-
-      consonantFiltersBar.classList.toggle('hidden', !isConsonants);
-      chooseLettersPanel.classList.toggle('hidden', !isConsonants || !isChoosePanelOpen);
-
-      const visibleSelectedCount = LETTERS.filter((l) => selectedLetterIds.has(l.id) && (includeSofit || !l.isSofit)).length;
-      const maxAvailableCount = LETTERS.filter((l) => includeSofit || !l.isSofit).length;
-      selectedCountTextEl.textContent = `${visibleSelectedCount}`;
-
-      const allSelected = visibleSelectedCount === maxAvailableCount;
-      selectAllLettersBtn.className = allSelected
-        ? 'px-3.5 py-1.5 rounded-xl text-sm font-semibold transition cursor-pointer bg-emerald-600 text-white shadow-sm'
-        : 'px-3.5 py-1.5 rounded-xl text-sm font-semibold transition cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200';
-      selectAllLettersBtn.textContent = allSelected ? 'All Selected' : 'Select All';
-
-      includeSofitCheckbox.disabled = false;
-      includeSofitCheckbox.parentElement.classList.remove('opacity-50');
-
-      if (!isShuffled) {
-        shuffleLabel.textContent = !isConsonants ? 'Order: Standard' : 'Order: א → ת';
-      }
-      renderChooseLettersGrid();
+    function updateHUD() {
+      const total = activeLetters.length || 0;
+      hudProgress.textContent = `${completedIds.size} / ${total}`;
+      hudScore.textContent = `${score}`;
+      hudStreak.textContent = `${streak} 🔥`;
+      selectedCountBadge.textContent = `${LETTERS.filter((l) => (includeSofit || !l.sofit) && selectedLetterIds.has(l.id)).length}`;
     }
 
     function renderChooseLettersGrid() {
       chooseLettersGrid.innerHTML = '';
-      LETTERS.forEach((letter) => {
-        if (!includeSofit && letter.isSofit) return;
+      LETTERS.filter((l) => includeSofit || !l.sofit).forEach((letter) => {
         const isSelected = selectedLetterIds.has(letter.id);
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `px-2 py-2 rounded-xl border-2 flex flex-col items-center justify-center transition cursor-pointer ${
+        btn.className = `flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border-2 transition cursor-pointer ${
           isSelected
             ? 'bg-teal-50 border-teal-500 text-teal-900 shadow-sm'
-            : 'bg-white border-slate-200 text-slate-400 hover:border-slate-300'
+            : 'bg-slate-50 border-slate-200 text-slate-400 hover:border-slate-300'
         }`;
         btn.innerHTML = `
-          <span class="hebrew-font text-2xl font-bold leading-none">${letter.char}</span>
+          <span class="hebrew-font text-3xl font-bold leading-none">${letter.char}</span>
           <span class="text-[10px] font-semibold mt-1 truncate max-w-full">${letter.name}</span>
         `;
         btn.addEventListener('click', () => {
           if (selectedLetterIds.has(letter.id)) {
-            if (selectedLetterIds.size === 1) {
-              showToast('Keep at least 1 letter selected.');
+            if (selectedLetterIds.size <= 1) {
+              showToast('Keep at least one letter selected!');
               return;
             }
             selectedLetterIds.delete(letter.id);
@@ -951,74 +697,52 @@
           if (window.saveSelectedLettersToCloud) {
             window.saveSelectedLettersToCloud(Array.from(selectedLetterIds), includeSofit);
           }
-          applyFilterAndReset(gameStarted);
+          applyFilterAndReset(false);
         });
         chooseLettersGrid.appendChild(btn);
       });
     }
 
     function applyFilterAndReset(shouldStart = false) {
-      stopCurrentPromptPlayback();
       activeLetters = getFilteredLetters();
       displayOrder = isShuffled ? shuffleArray(activeLetters) : [...activeLetters];
-      completedIds.clear();
-      score = 0;
-      streak = 0;
-      bestStreak = 0;
-      currentTarget = null;
-      remainingQueue = [];
-      gameStarted = false;
-      isLocked = false;
-      winBanner.classList.add('hidden');
-      repeatBtnLabel.textContent = 'Start Game';
-      setPromptUI(
-        'Ready to play!',
-        'bg-teal-50 text-teal-700',
-        'Tap <span class="text-teal-600">Start</span> to begin',
-        'Click the speaker button anytime to hear the letter again.'
-      );
-      updateFilterUI();
-      renderGrid();
-      updateHUD();
       if (shouldStart) {
         startNewGame();
+      } else {
+        renderGrid();
+        renderChooseLettersGrid();
+        updateHUD();
       }
     }
 
     function renderGrid() {
-      letterGrid.innerHTML = '';
-      if (activeTab === 'vowels') {
-        letterGrid.className = 'w-full grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4 max-w-3xl';
-      } else if (displayOrder.length <= 10) {
-        letterGrid.className = 'w-full grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4 max-w-3xl';
+      tilesGrid.innerHTML = '';
+      const count = displayOrder.length;
+      if (count > 20) {
+        tilesGrid.className = 'grid grid-cols-3 sm:grid-cols-5 md:grid-cols-7 lg:grid-cols-8 gap-2.5 sm:gap-3';
+      } else if (count > 10) {
+        tilesGrid.className = 'grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 sm:gap-4';
       } else {
-        letterGrid.className = 'w-full grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5 sm:gap-3 max-w-4xl';
+        tilesGrid.className = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4';
       }
 
-      displayOrder.forEach((letter) => {
+      displayOrder.forEach((item) => {
+        const isDone = completedIds.has(item.id);
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.dataset.letterId = letter.id;
-        btn.className = `letter-tile relative rounded-2xl border-2 border-slate-200 bg-white flex flex-col items-center justify-center p-2.5 sm:p-3 aspect-square cursor-pointer focus:outline-none focus:ring-4 focus:ring-teal-200 ${
-          completedIds.has(letter.id) ? 'is-done' : ''
+        btn.dataset.id = item.id;
+        btn.className = `tile-btn relative flex flex-col items-center justify-center rounded-3xl border-2 shadow-sm select-none cursor-pointer aspect-square ${
+          isDone
+            ? 'bg-emerald-50 border-emerald-400 text-emerald-700'
+            : 'bg-white hover:bg-teal-50/50 border-slate-200 hover:border-teal-400 text-slate-800 shadow-md'
         }`;
-        btn.setAttribute('aria-label', letter.name);
-        btn.innerHTML = `<span class="hebrew-font ${
-          displayOrder.length <= 10 ? 'text-5xl sm:text-6xl' : 'text-4xl sm:text-5xl'
-        } font-bold text-slate-800 leading-none pointer-events-none">${letter.char}</span>`;
-        btn.addEventListener('click', () => handleTileClick(letter, btn));
-        letterGrid.appendChild(btn);
+        btn.innerHTML = `
+          <span class="hebrew-font ${count > 20 ? 'text-4xl sm:text-5xl' : 'text-6xl sm:text-7xl'} font-bold">${item.char}</span>
+          ${isDone ? '<span class="absolute top-2 right-2 text-base">✅</span>' : ''}
+        `;
+        btn.addEventListener('click', () => handleTileClick(item, btn));
+        tilesGrid.appendChild(btn);
       });
-    }
-
-    function updateHUD() {
-      const total = activeLetters.length;
-      const done = completedIds.size;
-      progressTextEl.textContent = `${done} / ${total}`;
-      scoreTextEl.textContent = `${score}`;
-      streakTextEl.textContent = `${streak}`;
-      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-      progressBarEl.style.width = `${pct}%`;
     }
 
     function startNewGame() {
@@ -1034,6 +758,7 @@
       isLocked = false;
       winBanner.classList.add('hidden');
       repeatBtnLabel.textContent = 'Repeat Prompt';
+      saveCurrentProgress();
       renderGrid();
       updateHUD();
       nextRound();
@@ -1042,238 +767,117 @@
     function nextRound() {
       if (remainingQueue.length === 0) {
         currentTarget = null;
-        isLocked = true;
+        isLocked = false;
+        setPromptUI('All Done! 🎉', 'bg-emerald-100 text-emerald-700');
+        winSubtitle.textContent = `Score: ${score} • Best Streak: ${bestStreak} 🔥`;
         winBanner.classList.remove('hidden');
-        winHeading.textContent =
-          activeTab === 'vowels'
-            ? 'Kol HaKavod! You found all the Nekudos!'
-            : 'Kol HaKavod! You found them all!';
-        winStats.textContent = `Score: ${score} • Best Streak: ${bestStreak}`;
-        setPromptUI(
-          'Round Complete! 🎉',
-          'bg-emerald-100 text-emerald-700',
-          'Amazing listening skills!',
-          'Tap Play Again to practice another round.'
-        );
-        launchConfetti(90);
+        launchConfetti(winBanner);
         return;
       }
-
-      currentTarget = remainingQueue[0];
-      isLocked = false;
-      setPromptUI(
-        'Listen carefully!',
-        'bg-teal-50 text-teal-700',
-        activeTab === 'vowels' ? 'Which vowel did you hear?' : 'Which letter did you hear?',
-        'Tap the matching tile below, or press Repeat Prompt.'
-      );
-      setTimeout(() => {
-        if (currentTarget && gameStarted) {
-          playLetterPrompt(currentTarget);
-        }
-      }, 220);
+      currentTarget = remainingQueue.shift();
+      setPromptUI('Listen & tap the tile!', 'bg-teal-50 text-teal-700');
+      playLetterPrompt(currentTarget, true);
     }
 
     function handleTileClick(letter, btnEl) {
-      if (!gameStarted || !currentTarget) {
+      if (!gameStarted) {
         startNewGame();
         return;
       }
-      if (isLocked || completedIds.has(letter.id)) return;
+      if (isLocked || !currentTarget) return;
+      if (completedIds.has(letter.id)) return;
 
       if (letter.id === currentTarget.id) {
         isLocked = true;
-        playSuccessChime();
-        launchConfetti(35);
-        btnEl.classList.add('is-correct');
+        playSfx('correct');
+        launchConfetti(btnEl);
         completedIds.add(letter.id);
-        remainingQueue.shift();
         score += 10;
         streak += 1;
         if (streak > bestStreak) bestStreak = streak;
         updateHUD();
-        setPromptUI(
-          'Correct! ⭐',
-          'bg-emerald-100 text-emerald-700',
-          `Yes! That is <span class="text-emerald-600">${letter.name}</span>`,
-          'Great job! Getting the next prompt ready...'
-        );
+        saveCurrentProgress();
+        setPromptUI('Correct! ⭐', 'bg-emerald-100 text-emerald-700');
+        btnEl.classList.remove('bg-white', 'border-slate-200');
+        btnEl.classList.add('bg-emerald-100', 'border-emerald-500', 'animate-pop');
+        if (!btnEl.querySelector('.absolute')) {
+          const check = document.createElement('span');
+          check.className = 'absolute top-2 right-2 text-base';
+          check.textContent = '✅';
+          btnEl.appendChild(check);
+        }
         setTimeout(() => {
-          btnEl.classList.remove('is-correct');
-          btnEl.classList.add('is-done');
+          isLocked = false;
           nextRound();
-        }, 1050);
+        }, 850);
       } else {
-        playGentleTryAgainSound();
+        playSfx('wrong');
         streak = 0;
         updateHUD();
-        btnEl.classList.remove('is-wrong');
-        void btnEl.offsetWidth; // trigger reflow to restart wobble
-        btnEl.classList.add('is-wrong');
-        setPromptUI(
-          'Try again!',
-          'bg-amber-100 text-amber-800',
-          `That was <span class="text-amber-700">${letter.name}</span>`,
-          'Listen again and tap the matching tile.'
-        );
+        saveCurrentProgress();
+        setPromptUI('Try again!', 'bg-rose-100 text-rose-700');
+        btnEl.classList.remove('animate-wobble');
+        void btnEl.offsetWidth;
+        btnEl.classList.add('animate-wobble', 'border-rose-400', 'bg-rose-50');
         setTimeout(() => {
-          btnEl.classList.remove('is-wrong');
-        }, 550);
+          btnEl.classList.remove('border-rose-400', 'bg-rose-50');
+        }, 500);
       }
     }
 
-    /**
-     * Event Listeners: Student Game Controls & Tabs
-     */
-    tabConsonantsBtn.addEventListener('click', () => {
-      if (activeTab === 'consonants') return;
-      activeTab = 'consonants';
-      applyFilterAndReset(false);
-    });
-
-    tabVowelsBtn.addEventListener('click', () => {
-      if (activeTab === 'vowels') return;
-      activeTab = 'vowels';
-      applyFilterAndReset(false);
-    });
-
-    repeatPromptBtn.addEventListener('click', () => {
-      if (!gameStarted || !currentTarget) {
-        startNewGame();
-      } else {
-        playLetterPrompt(currentTarget);
-      }
-    });
-
-    toggleChooseLettersBtn.addEventListener('click', () => {
-      isChoosePanelOpen = !isChoosePanelOpen;
-      updateFilterUI();
-    });
-
-    selectAllLettersBtn.addEventListener('click', () => {
-      selectedLetterIds = new Set(LETTERS.map((l) => l.id));
-      if (window.saveSelectedLettersToCloud) {
-        window.saveSelectedLettersToCloud(Array.from(selectedLetterIds), includeSofit);
-      }
-      applyFilterAndReset(gameStarted);
-      showToast('All letters selected!');
-    });
-
-    includeSofitCheckbox.addEventListener('change', (e) => {
-      includeSofit = e.target.checked;
-      if (window.saveSelectedLettersToCloud) {
-        window.saveSelectedLettersToCloud(Array.from(selectedLetterIds), includeSofit);
-      }
-      applyFilterAndReset(gameStarted);
-    });
-
-    shuffleToggleBtn.addEventListener('click', () => {
-      isShuffled = !isShuffled;
-      if (isShuffled) {
-        displayOrder = shuffleArray(activeLetters);
-        shuffleLabel.textContent = 'Order: Shuffled';
-        shuffleToggleBtn.setAttribute('aria-pressed', 'true');
-        shuffleToggleBtn.classList.add('border-teal-400', 'bg-teal-50');
-      } else {
-        displayOrder = [...activeLetters];
-        shuffleLabel.textContent = activeTab === 'vowels' ? 'Order: Standard' : 'Order: א → ת';
-        shuffleToggleBtn.setAttribute('aria-pressed', 'false');
-        shuffleToggleBtn.classList.remove('border-teal-400', 'bg-teal-50');
-      }
-      renderGrid();
-    });
-
-    resetGameBtn.addEventListener('click', startNewGame);
-    playAgainWinBtn.addEventListener('click', startNewGame);
-
-    /**
-     * Teacher Audio Studio Modal & Recording Logic
-     */
-    const openTeacherBtn = document.getElementById('open-teacher-btn');
-    const closeTeacherBtn = document.getElementById('close-teacher-btn');
-    const doneTeacherBtn = document.getElementById('done-teacher-btn');
-    const teacherModal = document.getElementById('teacher-modal');
-    const teacherTabConsonantsBtn = document.getElementById('teacher-tab-consonants-btn');
-    const teacherTabVowelsBtn = document.getElementById('teacher-tab-vowels-btn');
-    const teacherLetterList = document.getElementById('teacher-letter-list');
-    const exportBakedBtn = document.getElementById('export-baked-btn');
-
-    let mediaRecorder = null;
-    let recordingChunks = [];
-    let activeRecordingId = null;
-
-    function openTeacherModal() {
-      stopCurrentPromptPlayback();
-      teacherModal.classList.remove('hidden');
-      renderTeacherList();
-    }
-
-    function closeTeacherModal() {
-      stopActiveRecording();
-      teacherModal.classList.add('hidden');
-    }
-
-    function stopActiveRecording() {
-      if (mediaRecorder && mediaRecorder.state === 'recording') {
-        mediaRecorder.stop();
-      }
-      activeRecordingId = null;
-    }
-
+    // Teacher Audio Studio rendering
     function renderTeacherList() {
-      const isConsonants = teacherActiveTab === 'consonants';
-      teacherTabConsonantsBtn.className = isConsonants
-        ? 'px-4 py-1.5 rounded-xl text-sm font-bold transition cursor-pointer bg-teal-600 text-white shadow-sm'
-        : 'px-4 py-1.5 rounded-xl text-sm font-bold transition cursor-pointer bg-white text-slate-600 border border-slate-200 hover:bg-slate-100';
-      teacherTabVowelsBtn.className = !isConsonants
-        ? 'px-4 py-1.5 rounded-xl text-sm font-bold transition cursor-pointer bg-teal-600 text-white shadow-sm'
-        : 'px-4 py-1.5 rounded-xl text-sm font-bold transition cursor-pointer bg-white text-slate-600 border border-slate-200 hover:bg-slate-100';
-
-      const items = isConsonants ? LETTERS : NEKUDOS;
+      const items = teacherTab === 'vowels' ? VOWELS : LETTERS;
       teacherLetterList.innerHTML = '';
 
       items.forEach((item) => {
         const hasCustom = customAudioCache.has(item.id);
+        const hasCloud = cloudAudioCache.has(item.id);
         const hasBaked = Boolean(BAKED_AUDIO[item.id]);
         const isRecordingThis = activeRecordingId === item.id;
 
         let statusBadge = '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Default TTS</span>';
         if (hasCustom) {
-          statusBadge = '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Custom (New)</span>';
+          statusBadge = '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Custom (Synced)</span>';
+        } else if (hasCloud) {
+          statusBadge = '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">☁️ Cloud Audio</span>';
         } else if (hasBaked) {
           statusBadge = '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Baked in File</span>';
         }
 
         const row = document.createElement('div');
-        row.className = 'bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm';
+        row.className = 'flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200';
         row.innerHTML = `
-          <div class="flex items-center gap-3 min-w-[160px]">
-            <div class="w-12 h-12 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center hebrew-font text-3xl font-bold text-slate-800 shrink-0">
+          <div class="flex items-center gap-3 min-w-[140px]">
+            <div class="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center hebrew-font text-3xl font-bold text-slate-800">
               ${item.char}
             </div>
             <div>
-              <div class="font-bold text-slate-800 leading-tight">${item.name}</div>
-              <div class="mt-1 flex items-center gap-1.5">${statusBadge}</div>
+              <div class="font-bold text-slate-800 text-sm">${item.name}</div>
+              <div class="mt-0.5">${statusBadge}</div>
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" data-action="record" class="px-3 py-1.5 rounded-xl text-sm font-semibold transition cursor-pointer inline-flex items-center gap-1.5 ${
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" data-action="record" class="px-3 py-1.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
               isRecordingThis
-                ? 'bg-red-600 hover:bg-red-500 text-white'
-                : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+                ? 'bg-rose-600 text-white animate-pulse'
+                : 'bg-teal-600 hover:bg-teal-700 text-white'
             }">
-              <span class="w-2.5 h-2.5 rounded-full ${isRecordingThis ? 'bg-white rec-pulse' : 'bg-rose-500'}"></span>
-              <span>${isRecordingThis ? 'Stop' : 'Record'}</span>
+              ${isRecordingThis ? '⏹ Stop' : '🎤 Record'}
             </button>
-            <button type="button" data-action="play" class="px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-sm font-semibold transition cursor-pointer">
-              Play
+
+            <button type="button" data-action="play" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-sm font-semibold transition cursor-pointer">
+              ▶ Play
             </button>
-            <label class="px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-semibold transition cursor-pointer">
+
+            <label class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-sm font-semibold transition cursor-pointer">
               Upload
-              <input type="file" accept="audio/*" class="hidden" data-action="upload" />
+              <input type="file" accept="audio/*" data-action="upload" class="hidden" />
             </label>
+
             ${
-              hasCustom
+              hasCustom || hasCloud
                 ? `<button type="button" data-action="delete" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-red-600 text-sm font-semibold transition cursor-pointer" title="${hasBaked ? 'Revert to Baked Audio' : 'Delete Recording'}">✕</button>`
                 : ''
             }
@@ -1288,7 +892,12 @@
           try {
             await saveAudioBlob(item.id, file);
             customAudioCache.set(item.id, file);
-            showToast(`Uploaded audio for ${item.name}`);
+            const dataUrl = await blobToDataURL(file);
+            cloudAudioCache.set(item.id, dataUrl);
+            if (window.saveAudioToCloud) {
+              await window.saveAudioToCloud(item.id, dataUrl);
+            }
+            showToast(`Uploaded & synced audio for ${item.name}`);
             renderTeacherList();
           } catch (err) {
             showToast('Could not save uploaded file.');
@@ -1299,6 +908,10 @@
           delBtn.addEventListener('click', async () => {
             await deleteAudioBlob(item.id);
             customAudioCache.delete(item.id);
+            cloudAudioCache.delete(item.id);
+            if (window.deleteAudioFromCloud) {
+              await window.deleteAudioFromCloud(item.id);
+            }
             showToast(hasBaked ? `Reverted ${item.name} to baked audio` : `Deleted recording for ${item.name}`);
             renderTeacherList();
           });
@@ -1309,23 +922,23 @@
     }
 
     async function toggleRecordForItem(itemId) {
-      if (activeRecordingId === itemId) {
-        stopActiveRecording();
+      if (activeRecordingId === itemId && mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
         return;
       }
-      stopActiveRecording();
-
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast('Microphone unavailable here. Use Upload instead!');
-        return;
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
       }
-
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         recordingChunks = [];
-        const preferredTypes = ['audio/webm', 'audio/mp4', 'audio/ogg'];
-        const mimeType = preferredTypes.find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || '';
-        mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        const options = {};
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported('audio/mp4')) {
+          options.mimeType = 'audio/mp4';
+        } else if (window.MediaRecorder && MediaRecorder.isTypeSupported('audio/webm')) {
+          options.mimeType = 'audio/webm';
+        }
+        mediaRecorder = new MediaRecorder(stream, options);
         activeRecordingId = itemId;
 
         mediaRecorder.ondataavailable = (e) => {
@@ -1339,7 +952,12 @@
             try {
               await saveAudioBlob(itemId, blob);
               customAudioCache.set(itemId, blob);
-              showToast('Recording saved!');
+              const dataUrl = await blobToDataURL(blob);
+              cloudAudioCache.set(itemId, dataUrl);
+              if (window.saveAudioToCloud) {
+                await window.saveAudioToCloud(itemId, dataUrl);
+              }
+              showToast('Recording saved & synced!');
             } catch (err) {
               showToast('Could not save recording.');
             }
@@ -1351,86 +969,126 @@
         mediaRecorder.start();
         renderTeacherList();
       } catch (err) {
-        showToast('Microphone access denied. Use Upload instead.');
-        activeRecordingId = null;
-        renderTeacherList();
+        showToast('Mic blocked in preview. Use Upload or open over HTTPS.');
       }
     }
 
-    function blobToDataURL(blob) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
+    async function exportBakedHtml() {
+      const mergedAudio = { ...BAKED_AUDIO };
+      cloudAudioCache.forEach((dataUrl, id) => {
+        mergedAudio[id] = dataUrl;
       });
+      for (const [id, blob] of customAudioCache.entries()) {
+        try {
+          mergedAudio[id] = await blobToDataURL(blob);
+        } catch (e) {}
+      }
+      let html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const replacement = `const BAKED_AUDIO = ${JSON.stringify(mergedAudio)};`;
+      html = html.replace(/const BAKED_AUDIO = \{[\s\S]*?\};/, replacement);
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'hebrew_letter_game_baked.html';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported game with baked audio!');
     }
 
-    async function exportBakedGame() {
-      exportBakedBtn.disabled = true;
-      const originalText = exportBakedBtn.innerHTML;
-      exportBakedBtn.innerHTML = '<span>Baking audio...</span>';
-      try {
-        const bakedMap = { ...BAKED_AUDIO };
-        for (const [id, blob] of customAudioCache.entries()) {
-          bakedMap[id] = await blobToDataURL(blob);
-        }
-        const rawHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-        const bakedJson = JSON.stringify(bakedMap);
-        const updatedHtml = rawHtml.replace(
-          /const BAKED_AUDIO\s*=\s*\{[\s\S]*?\};/,
-          `const BAKED_AUDIO = ${bakedJson};`
-        );
-        const fileBlob = new Blob([updatedHtml], { type: 'text/html;charset=utf-8' });
-        const url = URL.createObjectURL(fileBlob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'hebrew_letter_game_baked.html';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-        showToast('Exported game with baked audio!');
-      } catch (err) {
-        console.error('Export failed:', err);
-        showToast('Export failed. Please try again.');
-      } finally {
-        exportBakedBtn.disabled = false;
-        exportBakedBtn.innerHTML = originalText;
-      }
-    }
+    // Event Listeners
+    tabConsonantsBtn.addEventListener('click', () => {
+      activeTab = 'consonants';
+      tabConsonantsBtn.className = 'px-5 py-2 rounded-xl text-sm font-bold bg-teal-600 text-white shadow-sm transition cursor-pointer';
+      tabVowelsBtn.className = 'px-5 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer';
+      consonantControls.classList.remove('hidden');
+      gameStarted = false;
+      repeatBtnLabel.textContent = 'Start Game';
+      setPromptUI('Tap Start to begin!', 'bg-slate-100 text-slate-700');
+      applyFilterAndReset(false);
+    });
 
-    openTeacherBtn.addEventListener('click', openTeacherModal);
-    closeTeacherBtn.addEventListener('click', closeTeacherModal);
-    doneTeacherBtn.addEventListener('click', closeTeacherModal);
-    teacherTabConsonantsBtn.addEventListener('click', () => {
-      stopActiveRecording();
-      teacherActiveTab = 'consonants';
+    tabVowelsBtn.addEventListener('click', () => {
+      activeTab = 'vowels';
+      tabVowelsBtn.className = 'px-5 py-2 rounded-xl text-sm font-bold bg-teal-600 text-white shadow-sm transition cursor-pointer';
+      tabConsonantsBtn.className = 'px-5 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer';
+      consonantControls.classList.add('hidden');
+      chooseLettersPanel.classList.add('hidden');
+      gameStarted = false;
+      repeatBtnLabel.textContent = 'Start Game';
+      setPromptUI('Tap Start to begin!', 'bg-slate-100 text-slate-700');
+      applyFilterAndReset(false);
+    });
+
+    toggleChooseLettersBtn.addEventListener('click', () => {
+      chooseLettersPanel.classList.toggle('hidden');
+      renderChooseLettersGrid();
+    });
+
+    closeChooseLettersBtn.addEventListener('click', () => {
+      chooseLettersPanel.classList.add('hidden');
+    });
+
+    selectAllLettersBtn.addEventListener('click', () => {
+      const available = LETTERS.filter((l) => includeSofit || !l.sofit);
+      selectedLetterIds = new Set(available.map((l) => l.id));
+      if (window.saveSelectedLettersToCloud) {
+        window.saveSelectedLettersToCloud(Array.from(selectedLetterIds), includeSofit);
+      }
+      showToast('All letters selected!');
+      applyFilterAndReset(false);
+    });
+
+    includeSofitCheckbox.addEventListener('change', (e) => {
+      includeSofit = e.target.checked;
+      if (window.saveSelectedLettersToCloud) {
+        window.saveSelectedLettersToCloud(Array.from(selectedLetterIds), includeSofit);
+      }
+      applyFilterAndReset(false);
+    });
+
+    shuffleCheckbox.addEventListener('change', (e) => {
+      isShuffled = e.target.checked;
+      applyFilterAndReset(false);
+    });
+
+    repeatPromptBtn.addEventListener('click', () => {
+      if (!gameStarted || !currentTarget) {
+        startNewGame();
+      } else {
+        playLetterPrompt(currentTarget, true);
+      }
+    });
+
+    playAgainBtn.addEventListener('click', () => startNewGame());
+
+    openTeacherBtn.addEventListener('click', () => {
+      teacherModal.classList.remove('hidden');
       renderTeacherList();
     });
-    teacherTabVowelsBtn.addEventListener('click', () => {
-      stopActiveRecording();
-      teacherActiveTab = 'vowels';
+
+    closeTeacherBtn.addEventListener('click', () => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
+      teacherModal.classList.add('hidden');
+    });
+
+    teacherTabConsonants.addEventListener('click', () => {
+      teacherTab = 'consonants';
+      teacherTabConsonants.className = 'px-4 py-1.5 rounded-xl text-sm font-bold bg-teal-600 text-white cursor-pointer';
+      teacherTabVowels.className = 'px-4 py-1.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer';
       renderTeacherList();
     });
-    exportBakedBtn.addEventListener('click', exportBakedGame);
 
-    /**
-     * Initialize App on Load
-     */
-    window.addEventListener('DOMContentLoaded', async () => {
-      updateFilterUI();
-      renderGrid();
-      updateHUD();
-      try {
-        await openAudioDB();
-        await loadAllSavedAudioFlags();
-      } catch (err) {
-        console.warn('IndexedDB unavailable; falling back to default TTS only.', err);
-      }
+    teacherTabVowels.addEventListener('click', () => {
+      teacherTab = 'vowels';
+      teacherTabVowels.className = 'px-4 py-1.5 rounded-xl text-sm font-bold bg-teal-600 text-white cursor-pointer';
+      teacherTabConsonants.className = 'px-4 py-1.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer';
+      renderTeacherList();
     });
 
-    // Expose hook for Firestore sync module
+    exportBakedBtn.addEventListener('click', exportBakedHtml);
+
+    // Expose hooks for Firestore sync module
     window.applyCloudLetterSettings = (ids, sofitFlag) => {
       if (Array.isArray(ids) && ids.length > 0) {
         const validIds = ids.filter((id) => LETTERS.some((l) => l.id === id));
@@ -1444,25 +1102,60 @@
       }
       applyFilterAndReset(false);
     };
+
+    window.applyCloudAudio = (id, dataUrl) => {
+      if (dataUrl) {
+        cloudAudioCache.set(id, dataUrl);
+      } else {
+        cloudAudioCache.delete(id);
+      }
+      if (!teacherModal.classList.contains('hidden')) {
+        renderTeacherList();
+      }
+    };
+
+    window.applyCloudProgress = (tab, data) => {
+      if (!data || tab !== activeTab) return;
+      if (typeof data.score === 'number') score = data.score;
+      if (typeof data.streak === 'number') streak = data.streak;
+      if (typeof data.bestStreak === 'number') bestStreak = data.bestStreak;
+      if (Array.isArray(data.completedIds)) {
+        completedIds = new Set(data.completedIds);
+      }
+      updateHUD();
+      renderGrid();
+    };
+
+    // Initial load
+    loadAllAudioBlobs().then(() => {
+      applyFilterAndReset(false);
+    });
   </script>
 
-  <!-- Firestore Cross-Device Persistence for Selected Letters -->
+  <!-- Firestore Cross-Device Persistence for Selected Letters, Recordings & Progress -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const statusEl = document.getElementById('cloud-sync-status');
+    const topStatusEl = document.getElementById('top-sync-status');
 
     function setSyncStatus(text, isError = false) {
-      if (!statusEl) return;
-      statusEl.textContent = text;
-      statusEl.className = isError
-        ? 'font-semibold text-amber-600'
-        : 'font-semibold text-teal-600';
+      if (statusEl) {
+        statusEl.textContent = text;
+        statusEl.className = isError
+          ? 'font-semibold text-amber-600'
+          : 'font-semibold text-teal-600';
+      }
+      if (topStatusEl) {
+        topStatusEl.textContent = text;
+        topStatusEl.className = isError
+          ? 'text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 hidden sm:inline-block'
+          : 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 hidden sm:inline-block';
+      }
     }
 
-    // Separate appId so this game does not overwrite your other game's Firestore data
     const APP_ID = 'hebrew-letter-game';
 
     const firebaseConfig = {
@@ -1481,7 +1174,6 @@
         const auth = getAuth(app);
         const db = getFirestore(app);
 
-        // Try anonymous auth first, falling back cleanly if Anonymous Auth isn't enabled
         try {
           await signInAnonymously(auth);
         } catch (authErr) {
@@ -1489,8 +1181,6 @@
         }
 
         const settingsRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'gameSettings', 'selectedLetters');
-
-        // Listen for real-time updates across devices
         onSnapshot(
           settingsRef,
           (snapshot) => {
@@ -1503,24 +1193,95 @@
             setSyncStatus('☁️ Synced across devices');
           },
           (err) => {
-            console.error('Firestore snapshot error:', err);
+            console.error('Firestore settings snapshot error:', err);
             setSyncStatus('💻 Local mode', true);
           }
         );
 
-        // Save helper called whenever the user toggles a letter or clicks Select All
         window.saveSelectedLettersToCloud = async (letterIds, includeSofit) => {
           try {
             setSyncStatus('Saving...');
-            await setDoc(settingsRef, {
-              letterIds,
-              includeSofit,
-              updatedAt: Date.now()
-            });
+            await setDoc(settingsRef, { letterIds, includeSofit, updatedAt: Date.now() });
             setSyncStatus('☁️ Synced across devices');
           } catch (err) {
             console.error('Failed to save letter settings:', err);
             setSyncStatus('💻 Local mode', true);
+          }
+        };
+
+        const audioColRef = collection(db, 'artifacts', APP_ID, 'public', 'data', 'audio');
+        onSnapshot(
+          audioColRef,
+          (snapshot) => {
+            snapshot.docChanges().forEach((change) => {
+              if (window.applyCloudAudio) {
+                if (change.type === 'removed') {
+                  window.applyCloudAudio(change.doc.id, null);
+                } else {
+                  const data = change.doc.data();
+                  if (data && data.dataUrl) {
+                    window.applyCloudAudio(change.doc.id, data.dataUrl);
+                  }
+                }
+              }
+            });
+            setSyncStatus('☁️ Synced across devices');
+          },
+          (err) => {
+            console.error('Firestore audio snapshot error:', err);
+          }
+        );
+
+        window.saveAudioToCloud = async (itemId, dataUrl) => {
+          try {
+            if (!dataUrl || dataUrl.length > 900000) {
+              console.warn('Audio clip too large for single Firestore document (~1MB limit).');
+              return;
+            }
+            setSyncStatus('Saving audio...');
+            const audioDocRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'audio', itemId);
+            await setDoc(audioDocRef, { dataUrl, updatedAt: Date.now() });
+            setSyncStatus('☁️ Synced across devices');
+          } catch (err) {
+            console.error('Failed to save audio to cloud:', err);
+            setSyncStatus('💻 Local mode', true);
+          }
+        };
+
+        window.deleteAudioFromCloud = async (itemId) => {
+          try {
+            const audioDocRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'audio', itemId);
+            await deleteDoc(audioDocRef);
+            setSyncStatus('☁️ Synced across devices');
+          } catch (err) {
+            console.error('Failed to delete audio from cloud:', err);
+          }
+        };
+
+        const progressRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'progress', 'current');
+        onSnapshot(
+          progressRef,
+          (snapshot) => {
+            if (snapshot.exists()) {
+              const allProgress = snapshot.data();
+              if (allProgress && allProgress.consonants && window.applyCloudProgress) {
+                window.applyCloudProgress('consonants', allProgress.consonants);
+              }
+              if (allProgress && allProgress.vowels && window.applyCloudProgress) {
+                window.applyCloudProgress('vowels', allProgress.vowels);
+              }
+            }
+          },
+          (err) => {
+            console.error('Firestore progress snapshot error:', err);
+          }
+        );
+
+        window.saveProgressToCloud = async (tab, progressData) => {
+          try {
+            await setDoc(progressRef, { [tab]: progressData }, { merge: true });
+          } catch (err) {
+            console.error('Failed to save progress to cloud:', err);
           }
         };
       } catch (err) {
