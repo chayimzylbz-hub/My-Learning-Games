@@ -1168,6 +1168,31 @@
       measurementId: "G-H5Z3F55H7F"
     };
 
+    const LS_SETTINGS_KEY = `${APP_ID}_selectedLetters_v1`;
+    const LS_PROGRESS_KEY = `${APP_ID}_progress_v1`;
+
+    // Immediately restore local backup before Firestore responds
+    try {
+      const cachedSettings = JSON.parse(localStorage.getItem(LS_SETTINGS_KEY) || 'null');
+      if (cachedSettings && window.applyCloudLetterSettings) {
+        window.applyCloudLetterSettings(cachedSettings.letterIds, cachedSettings.includeSofit);
+      }
+      const cachedProgress = JSON.parse(localStorage.getItem(LS_PROGRESS_KEY) || 'null');
+      if (cachedProgress && window.applyCloudProgress) {
+        if (cachedProgress.consonants) window.applyCloudProgress('consonants', cachedProgress.consonants);
+        if (cachedProgress.vowels) window.applyCloudProgress('vowels', cachedProgress.vowels);
+      }
+    } catch (e) {}
+
+    function showSyncError(err) {
+      const code = err?.code || 'error';
+      if (code === 'permission-denied') {
+        setSyncStatus('🔒 Firestore Rules blocked', true);
+      } else {
+        setSyncStatus(`💻 Local mode (${code})`, true);
+      }
+    }
+
     async function initCloudSync() {
       try {
         const app = initializeApp(firebaseConfig);
@@ -1186,6 +1211,7 @@
           (snapshot) => {
             if (snapshot.exists()) {
               const data = snapshot.data();
+              localStorage.setItem(LS_SETTINGS_KEY, JSON.stringify(data));
               if (window.applyCloudLetterSettings) {
                 window.applyCloudLetterSettings(data.letterIds, data.includeSofit);
               }
@@ -1194,18 +1220,22 @@
           },
           (err) => {
             console.error('Firestore settings snapshot error:', err);
-            setSyncStatus('💻 Local mode', true);
+            showSyncError(err);
           }
         );
 
         window.saveSelectedLettersToCloud = async (letterIds, includeSofit) => {
+          const payload = { letterIds, includeSofit, updatedAt: Date.now() };
+          try {
+            localStorage.setItem(LS_SETTINGS_KEY, JSON.stringify(payload));
+          } catch (e) {}
           try {
             setSyncStatus('Saving...');
-            await setDoc(settingsRef, { letterIds, includeSofit, updatedAt: Date.now() });
+            await setDoc(settingsRef, payload);
             setSyncStatus('☁️ Synced across devices');
           } catch (err) {
             console.error('Failed to save letter settings:', err);
-            setSyncStatus('💻 Local mode', true);
+            showSyncError(err);
           }
         };
 
@@ -1229,6 +1259,7 @@
           },
           (err) => {
             console.error('Firestore audio snapshot error:', err);
+            showSyncError(err);
           }
         );
 
@@ -1244,7 +1275,7 @@
             setSyncStatus('☁️ Synced across devices');
           } catch (err) {
             console.error('Failed to save audio to cloud:', err);
-            setSyncStatus('💻 Local mode', true);
+            showSyncError(err);
           }
         };
 
@@ -1255,6 +1286,7 @@
             setSyncStatus('☁️ Synced across devices');
           } catch (err) {
             console.error('Failed to delete audio from cloud:', err);
+            showSyncError(err);
           }
         };
 
@@ -1264,6 +1296,9 @@
           (snapshot) => {
             if (snapshot.exists()) {
               const allProgress = snapshot.data();
+              try {
+                localStorage.setItem(LS_PROGRESS_KEY, JSON.stringify(allProgress));
+              } catch (e) {}
               if (allProgress && allProgress.consonants && window.applyCloudProgress) {
                 window.applyCloudProgress('consonants', allProgress.consonants);
               }
@@ -1274,19 +1309,26 @@
           },
           (err) => {
             console.error('Firestore progress snapshot error:', err);
+            showSyncError(err);
           }
         );
 
         window.saveProgressToCloud = async (tab, progressData) => {
           try {
+            const existing = JSON.parse(localStorage.getItem(LS_PROGRESS_KEY) || '{}');
+            existing[tab] = progressData;
+            localStorage.setItem(LS_PROGRESS_KEY, JSON.stringify(existing));
+          } catch (e) {}
+          try {
             await setDoc(progressRef, { [tab]: progressData }, { merge: true });
           } catch (err) {
             console.error('Failed to save progress to cloud:', err);
+            showSyncError(err);
           }
         };
       } catch (err) {
         console.error('Cloud sync initialization failed:', err);
-        setSyncStatus('💻 Local mode', true);
+        showSyncError(err);
       }
     }
 
