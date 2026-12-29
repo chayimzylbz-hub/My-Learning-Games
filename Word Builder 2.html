@@ -729,50 +729,6 @@
     </div>
   </div>
 
-  <!-- My Words Inventory Modal (Add / Batch Import / View by Level) -->
-  <div id="my-words-modal" class="modal-backdrop">
-    <div class="modal">
-      <div class="modal-header">
-        <h2 class="modal-title">📚 My Words Inventory</h2>
-        <button id="close-my-words-btn" class="icon-btn" type="button">✖</button>
-      </div>
-      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-        <span style="font-size:0.78rem; font-weight:700; color:var(--muted); text-transform:uppercase;">Level:</span>
-        <select id="my-words-level-select" class="icon-btn" style="padding:6px 10px; font-size:0.86rem;">
-          <option value="cvc-1">CVC Level 1</option>
-          <option value="cvc-2">CVC Level 2</option>
-          <option value="cvc-3">CVC Level 3</option>
-          <option value="cvc-1-digraph">CVC Digraphs (L1)</option>
-          <option value="cvc-2-digraph">CVC Digraphs (L2)</option>
-          <option value="cvc-3-digraph">CVC Digraphs (L3)</option>
-          <option value="ccvc">CCVC</option>
-          <option value="cvcc">CVCC</option>
-          <option value="ccvcc">CCVCC</option>
-          <option value="cccvc">CCCVC</option>
-          <option value="cccvcc">CCCVCC+</option>
-          <option value="vt-ouow">Vowel Team: ou/ow (out)</option>
-          <option value="vt-auaw">Vowel Team: au/aw</option>
-          <option value="vt-oioy">Vowel Team: oi/oy</option>
-        </select>
-        <span id="my-words-count-badge" class="badge" style="padding:3px 10px; font-size:0.78rem;">0 words</span>
-      </div>
-      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:#f8fafc; border:1.5px solid #e2e8f0; border-radius:14px; padding:10px;">
-        <textarea id="my-words-import-input" rows="2" placeholder="Add a word or batch import (comma, space, or newline separated)..." class="icon-btn" style="flex:1; min-width:220px; font-weight:600; cursor:text; resize:vertical;"></textarea>
-        <button id="my-words-add-btn" class="pill-btn active" type="button">➕ Add / Batch Import</button>
-      </div>
-      <div class="task-col" style="max-height:42vh; min-height:180px;">
-        <div id="my-words-list" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
-      </div>
-      <div style="font-size:0.8rem; color:var(--muted); margin-top:4px;">
-        Tip: Click <strong>📷</strong> to upload, <strong>drag &amp; drop</strong> an image from Google Images onto any word, or click a word chip &amp; press <strong>Ctrl+V / Cmd+V</strong> to paste.
-      </div>
-      <input id="word-image-file-input" type="file" accept="image/*" style="display:none;" />
-      <div style="display:flex; justify-content:flex-end;">
-        <button id="done-my-words-btn" class="primary-btn" type="button">Done</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Select & Order Letters Modal (Find the Letter Mode) -->
   <div id="letter-task-modal" class="modal-backdrop">
     <div class="modal">
@@ -799,6 +755,51 @@
       <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
         <button id="clear-letter-task-btn" class="pill-btn danger" type="button">Clear (Use Default A–Z)</button>
         <button id="start-letter-task-btn" class="primary-btn" type="button">▶ Start Letter Task</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- My Words Inventory Modal (Add / Batch Import / View by Level) -->
+  <div id="my-words-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">📚 My Words Inventory</h2>
+        <button id="close-my-words-btn" class="icon-btn" type="button">✖</button>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <span style="font-size:0.78rem; font-weight:700; color:var(--muted); text-transform:uppercase;">Level:</span>
+        <select id="my-words-level-select" class="icon-btn" style="padding:6px 10px; font-size:0.86rem;">
+          <option value="cvc-1">CVC Level 1</option>
+          <option value="cvc-2">CVC Level 2</option>
+          <option value="cvc-3">CVC Level 3</option>
+          <option value="cvc-1-digraph">CVC Digraphs (L1)</option>
+          <option value="cvc-2-digraph">CVC Digraphs (L2)</option>
+          <option value="cvc-3-digraph">CVC Digraphs (L3)</option>
+          <option value="ccvc">CCVC</option>
+          <option value="cvcc">CVCC</option>
+          <option value="ccvcc">CCVCC</option>
+          <option value="cccvc">CCCVC</option>
+          <option value="cccvcc">CCCVCC+</option>
+          <option value="vt-ouow">Vowel Teams: OU/OW</option>
+          <option value="vt-auaw">Vowel Teams: AU/AW</option>
+          <option value="vt-oioy">Vowel Teams: OI/OY</option>
+        </select>
+        <span id="my-words-count-badge" class="badge" style="padding:3px 10px; font-size:0.78rem;">0 words</span>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:#f8fafc; border:1.5px solid #e2e8f0; border-radius:14px; padding:10px;">
+        <textarea id="my-words-import-input" rows="2" placeholder="Add a word or batch import (comma, space, or newline separated)..." class="icon-btn" style="flex:1; min-width:220px; font-weight:600; cursor:text; resize:vertical;"></textarea>
+        <button id="my-words-add-btn" class="pill-btn active" type="button">➕ Add / Batch Import</button>
+      </div>
+      <div class="task-col" style="max-height:42vh; min-height:180px;">
+        <div id="my-words-list" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+      </div>
+      <div style="font-size:0.8rem; color:var(--muted); margin-top:4px;">
+        Tip: Click <strong>📷</strong> to upload, <strong>drag &amp; drop</strong> an image from Google Images onto any word, or click a word chip &amp; press <strong>Ctrl+V / Cmd+V</strong> to paste.
+      </div>
+      <input id="word-image-file-input" type="file" accept="image/*" style="display:none;" />
+      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <button id="download-master-list-btn" class="pill-btn" type="button">⬇️ Download Master List</button>
+        <button id="done-my-words-btn" class="primary-btn" type="button">Done</button>
       </div>
     </div>
   </div>
@@ -932,6 +933,7 @@
     const STORAGE_KEY = 'cvc_builder_students_v2';
     const SUFFIX_STORAGE_KEY = 'cvc_builder_custom_suffixes_v1';
     const IMAGE_CACHE_KEY = 'cvc_builder_word_images_v1';
+    const CUSTOM_WORDS_STORAGE_KEY = 'cvc_builder_custom_words_v1';
     const DELETED_WORDS_STORAGE_KEY = 'cvc_builder_deleted_words_v1';
     const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
     const DIGRAPHS = ['TH', 'SH', 'CH'];
@@ -1000,19 +1002,19 @@
       K: 'https://i.postimg.cc/fb1t8xb4/IMG-4413.jpg',
       L: 'https://i.postimg.cc/zf4bxnfr/IMG-4414.jpg',
       M: 'https://i.postimg.cc/8CxJZhCg/IMG-4415.jpg',
-      N: 'https://i.postimg.cc/s2bQTp2y/IMG-4416.jpg',
-      O: 'https://i.postimg.cc/N0Z9d10s/IMG-4417.jpg',
-      P: 'https://i.postimg.cc/k52RNjqY/IMG-4400.jpg',
-      Q: 'https://i.postimg.cc/TPBLtrP3/IMG-4418.jpg',
-      R: 'https://i.postimg.cc/VN2rKjN6/IMG-4419.jpg',
-      S: 'https://i.postimg.cc/jjBwMzj2/IMG-4420.jpg',
-      T: 'https://i.postimg.cc/yND3hfsP/IMG-4398.jpg',
-      U: 'https://i.postimg.cc/rmWd3Kdc/IMG-4421.jpg',
-      V: 'https://i.postimg.cc/tTP1wY1q/IMG-4422.jpg',
-      W: 'https://i.postimg.cc/C1DZXzZL/IMG-4423.jpg',
-      X: 'https://i.postimg.cc/MTRcNvcp/IMG-4424.jpg',
-      Y: 'https://i.postimg.cc/V6MSpdS6/IMG-4425.jpg',
-      Z: 'https://i.postimg.cc/k52RNjqw/IMG-4399.jpg'
+      CHIP:'🍟', RICH:'💰', MUCH:'🙌', SUCH:'✨', THAT:'👉', THIS:'👇', THEM:'👥', WITH:'🤝', THIN:'📏', BATH:'🛁', MATH:'➕', MOTH:'🦋',
+      ROB:'🕵️', RIB:'🍖', KIT:'🧰', KID:'🧒', SIX:'6️⃣', FIX:'🔧', MIX:'🥣', TUB:'🛁', RUB:'🧽', CUB:'🐻', SUB:'🥪', GUM:'🍬', HUM:'🎶', WEB:'🕸️', DEN:'🐻', MEN:'👨‍👨‍👦', PEG:'📌', KEG:'🛢️', VET:'🩺',
+      FROG:'🐸', FLAG:'🚩', CLAP:'👏', SLIP:'🍌', STEP:'🪜', STOP:'🛑', SNAP:'🫰', SPIN:'🌀', SPOT:'⚫',
+      SWIM:'🏊', DRUM:'🥁', DROP:'💧', GRAB:'✊', PLAN:'📋', PLUG:'🔌', PLUM:'🍑', CRAB:'🦀', CRIB:'👶', FLAT:'📏', FLIP:'🤸',
+      HAND:'✋', LAND:'🏝️', SAND:'🏖️', BAND:'🎸', CAMP:'⛺', LAMP:'💡', JUMP:'🦘', BUMP:'🤕', DUMP:'🚛', DESK:'🪑',
+      MASK:'🎭', FAST:'⚡', LAST:'🏁', NEST:'🪺', BEST:'🏆', REST:'😌', GIFT:'🎁', LIFT:'🏋️', MILK:'🥛', BELT:'🥋',
+      PLANT:'🪴', STAMP:'📬', CLAMP:'🗜️', CRISP:'🥔', DRINK:'🥤', BLINK:'😉', FRONT:'⬆️', FROST:'❄️', CRUST:'🥧', TRUST:'🤝', STUNT:'🤸', SPEND:'💳', BLEND:'🌀', TREND:'📈', SWIFT:'🦅', TWIST:'🌪️',
+      STRAP:'🎒', STRIP:'🎞️', SCRUB:'🧼', SPLASH:'💦', SPRING:'🌱', STRONG:'💪', STRING:'🧵', STREET:'🛣️',
+      SPRINT:'🏃‍♂️', STRAND:'🏖️', SCRIPT:'📜', STRICT:'📏', SPLINT:'🩹', SCRAPT:'📄', THRUST:'🚀', SCRATCH:'🐾',
+      OUT:'🚪', LOUD:'📢', CLOUD:'☁️', ROUND:'⚪', FOUND:'🔎', SOUND:'🔊', MOUTH:'👄', SOUTH:'⬇️', COUCH:'🛋️', HOUSE:'🏠', MOUSE:'🐭',
+      COW:'🐄', NOW:'⏰', HOW:'❓', BOW:'🎀', WOW:'🤩', DOWN:'⬇️', TOWN:'🏘️', BROWN:'BROWN'.length ? '🟫' : '🟫', CROWN:'👑', CLOWN:'🤡',
+      HAUL:'🚚', MAUL:'🔨', PAUL:'🧑', SAUCE:'🥫', PAUSE:'⏸️', FAULT:'⚠️', VAULT:'🏦', SAW:'🪚', PAW:'🐾', JAW:'🦷', LAW:'⚖️', RAW:'🥩', CLAW:'🦀', DRAW:'✏️', STRAW:'🥤', HAWK:'🦅', YAWN:'🥱', LAWN:'🌿', DAWN:'🌅',
+      OIL:'🛢️', BOIL:'♨️', COIL:'🌀', SOIL:'🪴', TOIL:'⛏️', COIN:'🪙', JOIN:'🔗', POINT:'👉', NOISE:'🔊', VOICE:'🗣️', BOY:'👦', TOY:'🧸', JOY:'😄', SOY:'🫘', ENJOY:'🎉', ROYAL:'👑', LOYAL:'🤝'
     };
 
     const WORD_BANKS = {
@@ -1167,6 +1169,7 @@
     const myWordsModal = document.getElementById('my-words-modal');
     const closeMyWordsBtn = document.getElementById('close-my-words-btn');
     const doneMyWordsBtn = document.getElementById('done-my-words-btn');
+    const downloadMasterListBtn = document.getElementById('download-master-list-btn');
     const myWordsLevelSelect = document.getElementById('my-words-level-select');
     const myWordsCountBadge = document.getElementById('my-words-count-badge');
     const myWordsImportInput = document.getElementById('my-words-import-input');
@@ -1234,6 +1237,19 @@
     function saveDeletedWordsToStorage() {
       try {
         localStorage.setItem(DELETED_WORDS_STORAGE_KEY, JSON.stringify(deletedWordsByLevel));
+      } catch (e) {}
+    }
+
+    function loadCustomWordsFromStorage() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_WORDS_STORAGE_KEY);
+        if (raw) customImportedWords = JSON.parse(raw) || {};
+      } catch (e) { customImportedWords = {}; }
+    }
+
+    function saveCustomWordsToStorage() {
+      try {
+        localStorage.setItem(CUSTOM_WORDS_STORAGE_KEY, JSON.stringify(customImportedWords));
       } catch (e) {}
     }
 
@@ -1856,7 +1872,6 @@
       choices.forEach(letter => {
         const tile = document.createElement('div');
         tile.className = 'tile letter-choice-tile';
-        if (VOWELS.has(letter)) tile.classList.add('vowel-tile');
         tile.dataset.unit = letter;
         renderUnitContent(tile, letter);
         tile.addEventListener('click', () => handleLetterChoice(tile, letter));
@@ -2514,6 +2529,7 @@
           addedCount++;
         }
       });
+      if (addedCount > 0) saveCustomWordsToStorage();
       return addedCount;
     }
 
@@ -2560,6 +2576,7 @@
         rm.addEventListener('click', () => {
           if (Array.isArray(customImportedWords[key])) {
             customImportedWords[key] = customImportedWords[key].filter(item => item !== w);
+            saveCustomWordsToStorage();
           }
           if (!Array.isArray(deletedWordsByLevel[key])) deletedWordsByLevel[key] = [];
           if (!deletedWordsByLevel[key].includes(w)) {
@@ -2736,6 +2753,31 @@
     }
     if (closeMyWordsBtn) closeMyWordsBtn.addEventListener('click', () => myWordsModal.classList.remove('open'));
     if (doneMyWordsBtn) doneMyWordsBtn.addEventListener('click', () => myWordsModal.classList.remove('open'));
+    if (downloadMasterListBtn) {
+      downloadMasterListBtn.addEventListener('click', () => {
+        const allKeys = ['cvc-1', 'cvc-2', 'cvc-3', 'cvc-1-digraph', 'cvc-2-digraph', 'cvc-3-digraph', 'ccvc', 'cvcc', 'ccvcc', 'cccvc', 'cccvcc', 'vt-ouow', 'vt-auaw', 'vt-oioy'];
+        const masterBanks = {};
+        allKeys.forEach(k => {
+          masterBanks[k] = getCompleteWordBankForKey(k);
+        });
+        const exportPayload = {
+          exportedAt: new Date().toISOString(),
+          suffixes: [...SUFFIX_LIST],
+          customImportedWords,
+          deletedWordsByLevel,
+          masterBanks
+        };
+        const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'word_builder_master_list.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      });
+    }
     if (myWordsLevelSelect) myWordsLevelSelect.addEventListener('change', renderMyWordsModal);
     if (myWordsAddBtn) {
       myWordsAddBtn.addEventListener('click', () => {
@@ -2769,23 +2811,27 @@
     });
 
     closeTaskBtn.addEventListener('click', () => taskModal.classList.remove('open'));
-    clearTaskBtn.addEventListener('click', () => {
-      draftQueue = [];
-      renderTaskModal();
-    });
-    startTaskBtn.addEventListener('click', () => {
-      const stu = getActiveStudent();
-      const key = getCurrentTaskKey();
-      if (!stu.customTaskQueues) stu.customTaskQueues = {};
-      stu.customTaskQueues[key] = [...draftQueue];
-      saveStudentsToStorage();
-      if (typeof window.savePlayerToCloud === 'function') {
-        window.savePlayerToCloud(stu, false);
-      }
-      taskModal.classList.remove('open');
-      rebuildQueue();
-      loadCurrentWord();
-    });
+    if (clearTaskBtn) {
+      clearTaskBtn.addEventListener('click', () => {
+        draftQueue = [];
+        renderTaskModal();
+      });
+    }
+    if (startTaskBtn) {
+      startTaskBtn.addEventListener('click', () => {
+        const stu = getActiveStudent();
+        const key = getCurrentTaskKey();
+        if (!stu.customTaskQueues) stu.customTaskQueues = {};
+        stu.customTaskQueues[key] = [...draftQueue];
+        saveStudentsToStorage();
+        if (typeof window.savePlayerToCloud === 'function') {
+          window.savePlayerToCloud(stu, false);
+        }
+        taskModal.classList.remove('open');
+        rebuildQueue();
+        loadCurrentWord();
+      });
+    }
 
     // Teacher Digraph filter (th / sh / ch)
     if (digraphFilterRow) {
@@ -2923,6 +2969,7 @@
     window.addEventListener('load', () => {
       if ('speechSynthesis' in window) preferredVoice = pickPreferredVoice();
       loadImageCache();
+      loadCustomWordsFromStorage();
       loadDeletedWordsFromStorage();
       loadSuffixesFromStorage();
       renderSuffixChips();
