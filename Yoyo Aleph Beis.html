@@ -889,19 +889,39 @@
         row.querySelector('[data-action="upload"]').addEventListener('change', async (e) => {
           const file = e.target.files?.[0];
           if (!file) return;
+          // 1. Always keep in memory for immediate playback
+          customAudioCache.set(item.id, file);
+
+          // 2. Try saving to local IndexedDB without blocking Firestore sync
+          let savedLocal = false;
           try {
             await saveAudioBlob(item.id, file);
-            customAudioCache.set(item.id, file);
+            savedLocal = true;
+          } catch (dbErr) {
+            console.warn('IndexedDB unavailable for upload, continuing with memory/cloud:', dbErr);
+          }
+
+          // 3. Convert to base64 and sync to Firestore
+          let savedCloud = false;
+          try {
             const dataUrl = await blobToDataURL(file);
             cloudAudioCache.set(item.id, dataUrl);
             if (window.saveAudioToCloud) {
               await window.saveAudioToCloud(item.id, dataUrl);
+              savedCloud = true;
             }
-            showToast(`Uploaded & synced audio for ${item.name}`);
-            renderTeacherList();
-          } catch (err) {
-            showToast('Could not save uploaded file.');
+          } catch (cloudErr) {
+            console.warn('Could not sync uploaded file to cloud:', cloudErr);
           }
+
+          if (savedCloud) {
+            showToast(`Uploaded & synced audio for ${item.name}`);
+          } else if (savedLocal) {
+            showToast(`Uploaded ${item.name} locally`);
+          } else {
+            showToast(`Loaded ${item.name} for this session`);
+          }
+          renderTeacherList();
         });
         const delBtn = row.querySelector('[data-action="delete"]');
         if (delBtn) {
