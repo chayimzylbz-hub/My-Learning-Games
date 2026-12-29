@@ -430,19 +430,12 @@
                         }
                     });
 
-                    // Merge cloud players with any local-only players so nothing gets lost
-                    const mergedMap = new Map();
-                    cloudPlayers.forEach(p => mergedMap.set(playerDocId(p.name), p));
-                    players.forEach(localP => {
-                        const id = playerDocId(localP.name);
-                        if (!mergedMap.has(id)) {
-                            mergedMap.set(id, localP);
-                            savePlayerToCloud(localP);
-                        }
-                    });
+                    // Use cloud players as the source of truth so deleted/trashed players never repopulate
+                    const trashIds = new Set(trashPlayers.map(tp => playerDocId(tp.name)));
+                    const filteredCloud = cloudPlayers.filter(p => !trashIds.has(playerDocId(p.name)));
 
-                    if (mergedMap.size > 0) {
-                        players = Array.from(mergedMap.values());
+                    if (filteredCloud.length > 0) {
+                        players = filteredCloud;
                         if (!players.some(p => p.name === currentPlayerName)) {
                             currentPlayerName = players[0].name;
                         }
@@ -462,6 +455,49 @@
                 }, (err) => {
                     console.warn('Cloud players sync error:', err);
                     setSyncStatus('⚠️ Sync paused (offline)');
+                });
+
+                // Sync Garbage Bin across devices so deleted players stay deleted everywhere
+                const trashCol = collection(db, 'artifacts', appId, 'public', 'data', 'trash');
+                onSnapshot(trashCol, (snapshot) => {
+                    const cloudTrash = [];
+                    snapshot.forEach(d => {
+                        const data = d.data();
+                        if (data && data.name) {
+                            cloudTrash.push({
+                                name: String(data.name).trim(),
+                                highScore: Number(data.highScore) || 0,
+                                bestDistance: Number(data.bestDistance) || 0,
+                                points: Number(data.points) || 0,
+                                keys: Number(data.keys) || 0,
+                                cards: Array.isArray(data.cards) ? data.cards : cloneDefaultDeck()
+                            });
+                        }
+                    });
+                    trashPlayers = cloudTrash;
+                    const trashIds = new Set(trashPlayers.map(tp => playerDocId(tp.name)));
+                    const beforeLen = players.length;
+                    players = players.filter(p => !trashIds.has(playerDocId(p.name)));
+                    if (players.length === 0 && beforeLen > 0) {
+                        players = [{ name: 'Player 1', highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck() }];
+                    }
+                    if (!players.some(p => p.name === currentPlayerName)) {
+                        currentPlayerName = players[0].name;
+                    }
+                    try {
+                        localStorage.setItem(STORAGE_TRASH_KEY, JSON.stringify(trashPlayers));
+                        localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
+                        localStorage.setItem(STORAGE_CURRENT_KEY, currentPlayerName);
+                    } catch (e) {}
+                    renderPlayerList();
+                    updateHUD();
+                    if (!manageModal.classList.contains('hidden')) {
+                        renderManagePlayers();
+                        populateStudentSelect();
+                        renderManageCards();
+                    }
+                }, (err) => {
+                    console.warn('Cloud trash sync error:', err);
                 });
 
                 const pinRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'teacher');
@@ -1133,30 +1169,35 @@
 
         function createGateMesh(item) {
             const group = new THREE.Group();
-            const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+            const c = document.createElement('canvas'); c.width = 512; c.height = 512;
             const ctx = c.getContext('2d');
-            const drawFrame = () => { ctx.strokeStyle = '#4f46e5'; ctx.lineWidth = 14; ctx.strokeRect(7, 7, 242, 242); };
+            const drawFrame = () => { ctx.strokeStyle = '#4f46e5'; ctx.lineWidth = 28; ctx.strokeRect(14, 14, 484, 484); };
             const tex = new THREE.CanvasTexture(c);
 
             if (gateMode === 'english') {
-                ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256); drawFrame();
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512); drawFrame();
                 const enText = (item.en && !/^https?:\/\//i.test(item.en)) ? item.en : '(No translation)';
                 ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                ctx.font = enText.length > 22 ? 'bold 24px Fredoka, sans-serif' : enText.length > 12 ? 'bold 30px Fredoka, sans-serif' : 'bold 38px Fredoka, sans-serif';
-                wrapCanvasText(ctx, enText, 128, 128, 210, enText.length > 22 ? 30 : 38);
+                // Much larger, bolder font so English words are readable from far away
+                let fontSize = 104;
+                if (enText.length > 18) fontSize = 58;
+                else if (enText.length > 12) fontSize = 72;
+                else if (enText.length > 8) fontSize = 86;
+                ctx.font = `900 ${fontSize}px Fredoka, sans-serif`;
+                wrapCanvasText(ctx, enText, 256, 256, 430, fontSize * 1.15);
                 tex.needsUpdate = true;
             } else {
                 const drawPlaceholder = () => {
-                    ctx.fillStyle = '#f1f5f9'; ctx.fillRect(0, 0, 256, 256); drawFrame();
-                    ctx.font = '58px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                    ctx.fillText('🖼️', 128, 112);
-                    ctx.fillStyle = '#64748b'; ctx.font = 'bold 20px Fredoka, sans-serif';
-                    ctx.fillText('No Image', 128, 168);
+                    ctx.fillStyle = '#f1f5f9'; ctx.fillRect(0, 0, 512, 512); drawFrame();
+                    ctx.font = '116px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText('🖼️', 256, 224);
+                    ctx.fillStyle = '#64748b'; ctx.font = 'bold 40px Fredoka, sans-serif';
+                    ctx.fillText('No Image', 256, 336);
                     tex.needsUpdate = true;
                 };
-                ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256); drawFrame();
-                ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 26px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                ctx.fillText('Loading...', 128, 128);
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512); drawFrame();
+                ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 52px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText('Loading...', 256, 256);
                 const rawUrl = (item.img || '').trim();
                 if (!rawUrl || (!/^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith('data:'))) {
                     drawPlaceholder();
@@ -1168,8 +1209,8 @@
                         img.src = url;
                     };
                     img.onload = () => {
-                        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256);
-                        const pad = 14, box = 256 - pad * 2, ratio = Math.max(box / img.width, box / img.height);
+                        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512);
+                        const pad = 28, box = 512 - pad * 2, ratio = Math.max(box / img.width, box / img.height);
                         const w = img.width * ratio, h = img.height * ratio, x = pad + (box - w) / 2, y = pad + (box - h) / 2;
                         ctx.save(); ctx.beginPath(); ctx.rect(pad, pad, box, box); ctx.clip(); ctx.drawImage(img, x, y, w, h); ctx.restore();
                         drawFrame(); tex.needsUpdate = true;
@@ -1265,13 +1306,35 @@
             }
 
             const lanes = shuffleArray([0, 1, 2]);
-            const obsLane1 = lanes[0];
             const obsZ = -Math.max(36, baseSpeed * 1.9);
-            if (Math.random() < 0.45) spawnTrainInLane(obsLane1, obsZ, obsLane1 === currentTargetLane ? true : Math.random() < 0.65);
-            else {
-                const bType = Math.random() < 0.5 ? 'low' : 'overhead';
-                const bMesh = createBarrierMesh(bType); bMesh.position.set(LANE_X[obsLane1], 0, obsZ); scene.add(bMesh);
-                activeObstacles.push({ mesh: bMesh, type: bType, lane: obsLane1, hit: false });
+
+            // Spawn obstacles on all 3 tracks simultaneously in ~40% of waves (always keeping them fair/passable)
+            if (waveCount >= 2 && Math.random() < 0.4) {
+                for (let lane = 0; lane < 3; lane++) {
+                    const roll = Math.random();
+                    if (roll < 0.35) {
+                        // Train with ramp so it's always passable
+                        spawnTrainInLane(lane, obsZ, true);
+                    } else if (roll < 0.68) {
+                        const bMesh = createBarrierMesh('low');
+                        bMesh.position.set(LANE_X[lane], 0, obsZ);
+                        scene.add(bMesh);
+                        activeObstacles.push({ mesh: bMesh, type: 'low', lane, hit: false });
+                    } else {
+                        const bMesh = createBarrierMesh('overhead');
+                        bMesh.position.set(LANE_X[lane], 0, obsZ);
+                        scene.add(bMesh);
+                        activeObstacles.push({ mesh: bMesh, type: 'overhead', lane, hit: false });
+                    }
+                }
+            } else {
+                const obsLane1 = lanes[0];
+                if (Math.random() < 0.45) spawnTrainInLane(obsLane1, obsZ, obsLane1 === currentTargetLane ? true : Math.random() < 0.65);
+                else {
+                    const bType = Math.random() < 0.5 ? 'low' : 'overhead';
+                    const bMesh = createBarrierMesh(bType); bMesh.position.set(LANE_X[obsLane1], 0, obsZ); scene.add(bMesh);
+                    activeObstacles.push({ mesh: bMesh, type: bType, lane: obsLane1, hit: false });
+                }
             }
         }
 
