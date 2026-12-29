@@ -26,9 +26,10 @@
     </style>
 </head>
 <body>
+    <!-- 3D Three.js Game Canvas -->
     <div id="game-container"></div>
 
-    <!-- Top HUD -->
+    <!-- Top HUD (Running Scene) -->
     <div id="hud" class="hidden fixed inset-x-0 top-0 p-2 sm:p-4 pointer-events-none z-20 flex flex-col gap-1.5 sm:gap-2 max-w-full overflow-x-hidden">
         <div class="flex flex-wrap items-center justify-between gap-1.5 w-full">
             <div class="flex items-center gap-1.5 pointer-events-auto order-1">
@@ -58,22 +59,21 @@
                 <button id="sfx-btn" class="pointer-events-auto bg-white/90 backdrop-blur-sm px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full shadow-md border-2 border-emerald-400 text-base sm:text-lg leading-none active:scale-90 transition-transform" title="Toggle Sound Effects">👟</button>
             </div>
 
+            <!-- HUD Stats: Points, High Record, Keys (Crowns & Stars Removed) -->
             <div class="flex items-center gap-1.5 pointer-events-auto order-3 w-full sm:w-auto justify-start sm:justify-end flex-wrap">
-                <div class="bg-white/90 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-2xl shadow-md border-2 border-amber-400 flex items-center gap-1" title="Run Score">
-                    <span class="text-sm sm:text-lg">⭐</span>
-                    <span id="score-display" class="font-bold text-slate-800 text-xs sm:text-base">0</span>
-                </div>
                 <div class="bg-white/90 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-2xl shadow-md border-2 border-emerald-400 flex items-center gap-1" title="Points (1 per 2 consecutive correct)">
                     <span class="text-xs sm:text-base">🏅</span>
                     <span id="points-display" class="font-bold text-emerald-800 text-xs sm:text-sm">0</span>
                 </div>
-                <div class="bg-white/90 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-2xl shadow-md border-2 border-purple-400 flex items-center gap-1" title="Personal Best">
-                    <span class="text-xs sm:text-base">👑</span>
-                    <span id="best-display" class="font-bold text-purple-800 text-xs sm:text-sm">0</span>
+                <div class="bg-white/90 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-2xl shadow-md border-2 border-amber-400 flex items-center gap-1" title="High Record">
+                    <span class="text-xs sm:text-base">🏆</span>
+                    <span class="text-[10px] sm:text-xs font-bold text-amber-800">High Record:</span>
+                    <span id="best-display" class="font-bold text-amber-950 text-xs sm:text-sm">0</span>
                 </div>
                 <div class="bg-white/90 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-2xl shadow-md border-2 border-sky-400 flex items-center gap-1" title="Saved Blue Keys">
                     <span class="text-xs sm:text-base">🔑</span>
-                    <span id="keys-display" class="font-bold text-slate-800 text-xs sm:text-base">0</span>
+                    <span class="text-[10px] sm:text-xs font-bold text-sky-800">Keys:</span>
+                    <span id="keys-display" class="font-bold text-slate-900 text-xs sm:text-sm">0</span>
                 </div>
             </div>
         </div>
@@ -87,6 +87,8 @@
                 <span>📏 <span id="distance-display">0</span>m</span>
                 <span class="text-slate-400">|</span>
                 <span class="text-amber-300" title="Personal Record Distance">🏆 <span id="best-distance-display">0</span>m</span>
+                <span class="text-slate-400">|</span>
+                <span class="text-sky-300" title="Consecutive Correct for Blue Key">🔑 <span id="key-streak-display">0</span>/5</span>
                 <span class="text-slate-400">|</span>
                 <span>⚡ <span id="speed-display">16</span> m/s</span>
             </div>
@@ -108,7 +110,7 @@
         </div>
     </div>
 
-    <!-- Start Screen -->
+    <!-- Start Screen (Main Menu) -->
     <div id="start-screen" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 z-30">
         <div class="bg-white rounded-3xl shadow-2xl p-4 sm:p-6 max-w-sm w-full text-center border-4 border-indigo-500 max-h-[92dvh] overflow-y-auto">
             <div class="text-4xl sm:text-5xl mb-1.5">🏃‍♂️</div>
@@ -190,7 +192,6 @@
                 <button id="manage-close-btn" type="button" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl">✕ Close</button>
             </div>
 
-            <!-- Tabs -->
             <div class="flex gap-1.5 mb-3 shrink-0">
                 <button type="button" data-tab="players" class="manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white">👥 Players</button>
                 <button type="button" data-tab="cards" class="manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">🃏 Cards</button>
@@ -201,7 +202,6 @@
                 <!-- Tab 1: Players -->
                 <div id="tab-players" class="flex flex-col gap-2">
                     <div id="manage-players-list" class="flex flex-col gap-2"></div>
-                    <!-- Garbage Bin -->
                     <div id="trash-section" class="hidden mt-2 pt-3 border-t-2 border-dashed border-slate-300 flex flex-col gap-2">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-bold uppercase tracking-wider text-slate-600">🗑️ Garbage Bin (<span id="trash-count">0</span>)</span>
@@ -217,7 +217,6 @@
                         <select id="manage-student-select" class="w-full px-3 py-1.5 rounded-xl border-2 border-indigo-200 bg-white font-bold text-sm text-slate-800"></select>
                     </div>
 
-                    <!-- Single Card Editor -->
                     <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 flex flex-col gap-2">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-bold text-slate-700" id="card-form-title">➕ Add Single Card</span>
@@ -239,7 +238,6 @@
                         <button id="card-save-btn" type="button" class="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm rounded-xl">Save Card</button>
                     </div>
 
-                    <!-- Batch Import -->
                     <div class="bg-amber-50 p-3 rounded-2xl border border-amber-200 flex flex-col gap-2">
                         <div class="text-xs font-bold text-amber-900">📥 Batch Import (CSV, TSV, or 3-line paste)</div>
                         <textarea id="batch-input" rows="4" placeholder="Hebrew, English, ImageURL&#10;OR paste 3 lines per card:&#10;Hebrew&#10;English&#10;https://..." class="w-full px-2.5 py-2 rounded-xl border-2 border-amber-200 text-xs font-mono bg-white focus:outline-none focus:border-amber-500"></textarea>
@@ -281,10 +279,25 @@
         <div class="bg-white rounded-3xl shadow-2xl p-6 max-w-sm w-full text-center border-4 border-indigo-400 max-h-[92dvh] overflow-y-auto">
             <div class="text-4xl mb-1">⏸️</div>
             <h2 class="text-2xl font-bold text-slate-900 mb-3">Paused</h2>
+
+            <!-- Keys & High Record clearly displayed in Pause Menu -->
+            <div class="grid grid-cols-2 gap-2 mb-3">
+                <div class="bg-sky-50 border-2 border-sky-300 rounded-2xl p-2.5">
+                    <div class="text-[10px] font-bold uppercase text-sky-700">Keys</div>
+                    <div class="text-lg font-extrabold text-sky-950">🔑 <span id="pause-keys">0</span></div>
+                </div>
+                <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-2.5">
+                    <div class="text-[10px] font-bold uppercase text-amber-700">High Record</div>
+                    <div class="text-lg font-extrabold text-amber-950">🏆 <span id="pause-best">0</span></div>
+                </div>
+            </div>
+
             <div class="bg-slate-100 rounded-2xl p-3 mb-3 flex justify-around text-sm font-bold text-slate-700">
                 <div>📏 <span id="pause-distance">0</span>m</div>
+                <div>🏅 <span id="pause-points">0</span></div>
                 <div>⚡ <span id="pause-speed">16</span> m/s</div>
             </div>
+
             <div class="bg-amber-50 rounded-2xl p-2.5 mb-3 text-left border border-amber-200">
                 <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-1.5">🎯 Gate Mode (Next Wave)</div>
                 <div class="grid grid-cols-2 gap-1.5">
@@ -292,6 +305,7 @@
                     <button type="button" data-mode="english" class="mode-opt py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-indigo-50 transition">🔤 English</button>
                 </div>
             </div>
+
             <div class="bg-indigo-50 rounded-2xl p-3 mb-4 text-left border border-indigo-200">
                 <div class="flex items-center justify-between mb-2">
                     <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">🎵 Music</span>
@@ -311,9 +325,10 @@
                     <button data-track="-1" class="music-opt col-span-2 px-2 py-1.5 rounded-xl text-[11px] font-bold transition">🔇 Music Off</button>
                 </div>
             </div>
+
             <div class="flex flex-col gap-2">
                 <button id="resume-btn" class="w-full py-3 bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-lg rounded-2xl shadow-lg active:scale-95 transition">▶️ Resume</button>
-                <button id="quit-to-menu-btn" class="w-full py-2.5 bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-sm rounded-2xl active:scale-95 transition">🏠 End Run & Main Menu</button>
+                <button id="quit-to-menu-btn" class="w-full py-2.5 bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-sm rounded-2xl active:scale-95 transition">🏠 End Run &amp; Main Menu</button>
             </div>
         </div>
     </div>
@@ -328,15 +343,14 @@
         <div class="bg-white rounded-3xl shadow-2xl p-6 max-w-sm w-full text-center border-4 border-rose-400 max-h-[92dvh] overflow-y-auto">
             <div class="text-5xl mb-2">🏁</div>
             <h2 class="text-3xl font-bold text-slate-900 mb-1">Run Complete!</h2>
-            <div id="new-highscore-badge" class="hidden mb-2 inline-block bg-amber-300 text-amber-950 font-extrabold text-xs uppercase tracking-wider px-3 py-1 rounded-full shadow">🏆 New High Score!</div>
-            <div class="bg-slate-100 rounded-2xl p-3 mb-3 flex justify-around text-xs sm:text-sm font-bold text-slate-700">
-                <div>⭐ <span id="final-score">0</span></div>
+            <div id="new-highscore-badge" class="hidden mb-2 inline-block bg-amber-300 text-amber-950 font-extrabold text-xs uppercase tracking-wider px-3 py-1 rounded-full shadow">🏆 New High Record!</div>
+            <div class="bg-slate-100 rounded-2xl p-3 mb-3 flex flex-wrap justify-around gap-2 text-xs sm:text-sm font-bold text-slate-700">
                 <div>🏅 <span id="final-points">0</span></div>
-                <div>👑 <span id="final-best">0</span></div>
-                <div>🔑 <span id="final-keys">0</span></div>
+                <div>🏆 High Record: <span id="final-best">0</span></div>
+                <div>🔑 Keys: <span id="final-keys">0</span></div>
             </div>
             <div class="bg-indigo-50 rounded-2xl p-3 mb-4 text-left border border-indigo-200">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 mb-1.5">🏆 High Scores</div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 mb-1.5">🏆 High Record Leaderboard</div>
                 <div id="leaderboard-list" class="flex flex-col gap-1 max-h-32 overflow-y-auto text-xs font-bold"></div>
             </div>
             <div class="flex flex-col gap-2.5">
@@ -365,15 +379,11 @@
             measurementId: "G-H5Z3F55H7F"
         };
         const syncStatusEl = document.getElementById('cloud-sync-status');
-        let db = null;
-        let auth = null;
-        let cloudUser = null;
-        let cloudReady = false;
+        let db = null, auth = null, cloudUser = null, cloudReady = false;
 
         function setSyncStatus(text) {
             if (syncStatusEl) syncStatusEl.textContent = text;
         }
-
         function playerDocId(name) {
             return encodeURIComponent(String(name || '').trim().toLowerCase());
         }
@@ -390,7 +400,6 @@
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
-
                 setSyncStatus('☁️ Connecting...');
                 try {
                     if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
@@ -429,16 +438,11 @@
                             });
                         }
                     });
-
-                    // Use cloud players as the source of truth so deleted/trashed players never repopulate
                     const trashIds = new Set(trashPlayers.map(tp => playerDocId(tp.name)));
                     const filteredCloud = cloudPlayers.filter(p => !trashIds.has(playerDocId(p.name)));
-
                     if (filteredCloud.length > 0) {
                         players = filteredCloud;
-                        if (!players.some(p => p.name === currentPlayerName)) {
-                            currentPlayerName = players[0].name;
-                        }
+                        if (!players.some(p => p.name === currentPlayerName)) currentPlayerName = players[0].name;
                         try {
                             localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
                             localStorage.setItem(STORAGE_CURRENT_KEY, currentPlayerName);
@@ -446,18 +450,12 @@
                         renderPlayerList();
                         updateHUD();
                         if (!manageModal.classList.contains('hidden')) {
-                            renderManagePlayers();
-                            populateStudentSelect();
-                            renderManageCards();
+                            renderManagePlayers(); populateStudentSelect(); renderManageCards();
                         }
                     }
                     setSyncStatus('☁️ Synced across devices');
-                }, (err) => {
-                    console.warn('Cloud players sync error:', err);
-                    setSyncStatus('⚠️ Sync paused (offline)');
-                });
+                }, () => setSyncStatus('⚠️ Sync paused (offline)'));
 
-                // Sync Garbage Bin across devices so deleted players stay deleted everywhere
                 const trashCol = collection(db, 'artifacts', appId, 'public', 'data', 'trash');
                 onSnapshot(trashCol, (snapshot) => {
                     const cloudTrash = [];
@@ -481,75 +479,24 @@
                     if (players.length === 0 && beforeLen > 0) {
                         players = [{ name: 'Player 1', highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck() }];
                     }
-                    if (!players.some(p => p.name === currentPlayerName)) {
-                        currentPlayerName = players[0].name;
-                    }
+                    if (!players.some(p => p.name === currentPlayerName)) currentPlayerName = players[0].name;
                     try {
                         localStorage.setItem(STORAGE_TRASH_KEY, JSON.stringify(trashPlayers));
                         localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
                         localStorage.setItem(STORAGE_CURRENT_KEY, currentPlayerName);
                     } catch (e) {}
-                    renderPlayerList();
-                    updateHUD();
+                    renderPlayerList(); updateHUD();
                     if (!manageModal.classList.contains('hidden')) {
-                        renderManagePlayers();
-                        populateStudentSelect();
-                        renderManageCards();
+                        renderManagePlayers(); populateStudentSelect(); renderManageCards();
                     }
-                }, (err) => {
-                    console.warn('Cloud trash sync error:', err);
                 });
 
                 const pinRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'teacher');
                 onSnapshot(pinRef, (snap) => {
-                    if (snap.exists() && snap.data().pin) {
-                        teacherPin = String(snap.data().pin);
-                    }
-                }, (err) => {
-                    console.warn('Cloud PIN sync error:', err);
+                    if (snap.exists() && snap.data().pin) teacherPin = String(snap.data().pin);
                 });
             } catch (err) {
-                console.warn('Cloud init error:', err);
-                const msg = err && err.code ? err.code : (err && err.message ? err.message : 'local mode');
-                setSyncStatus(`⚠️ Cloud unavailable (${msg})`);
-            }
-        }
-
-        async function savePlayerToCloud(playerObj) {
-            if (!cloudReady || !cloudUser || !db || !playerObj) return;
-            try {
-                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'players', playerDocId(playerObj.name));
-                await setDoc(ref, {
-                    name: playerObj.name,
-                    highScore: Number(playerObj.highScore) || 0,
-                    bestDistance: Number(playerObj.bestDistance) || 0,
-                    points: Number(playerObj.points) || 0,
-                    keys: Number(playerObj.keys) || 0,
-                    cards: Array.isArray(playerObj.cards) ? playerObj.cards : []
-                });
-            } catch (err) {
-                console.warn('Cloud save error:', err);
-                setSyncStatus('⚠️ Save failed (check connection)');
-            }
-        }
-
-        async function deletePlayerFromCloud(name) {
-            if (!cloudReady || !cloudUser || !db) return;
-            try {
-                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'players', playerDocId(name));
-                await deleteDoc(ref);
-            } catch (err) {
-                console.warn('Cloud delete error:', err);
-            }
-        }
-
-        async function savePinToCloud(newPin) {
-            if (!cloudReady || !cloudUser || !db) return;
-            try {
-                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'teacher');
-                await setDoc(ref, { pin: String(newPin) });
-            } catch (err) {
-                console.warn('Cloud PIN save error:', err);
+                setSyncStatus('💻 Local mode (this device only)');
             }
         }
 
@@ -603,19 +550,23 @@
         const countdownOverlay = document.getElementById('countdown-overlay');
         const countdownText = document.getElementById('countdown-text');
 
-        const scoreDisplay = document.getElementById('score-display');
         const pointsDisplay = document.getElementById('points-display');
         const bestDisplay = document.getElementById('best-display');
         const keysDisplay = document.getElementById('keys-display');
+        const keyStreakDisplay = document.getElementById('key-streak-display');
         const livesDisplay = document.getElementById('lives-display');
         const promptSubtitle = document.getElementById('prompt-subtitle');
         const wordDisplay = document.getElementById('word-display');
         const distanceDisplay = document.getElementById('distance-display');
         const bestDistanceDisplay = document.getElementById('best-distance-display');
         const speedDisplay = document.getElementById('speed-display');
+
+        const pauseKeys = document.getElementById('pause-keys');
+        const pauseBest = document.getElementById('pause-best');
+        const pausePoints = document.getElementById('pause-points');
         const pauseDistance = document.getElementById('pause-distance');
         const pauseSpeed = document.getElementById('pause-speed');
-        const finalScore = document.getElementById('final-score');
+
         const finalPoints = document.getElementById('final-points');
         const finalBest = document.getElementById('final-best');
         const finalKeys = document.getElementById('final-keys');
@@ -686,25 +637,185 @@
         const STORAGE_MODE_KEY = 'hebrewVocabRunner_gateMode_v2';
         const STORAGE_MUSIC_KEY = 'hebrewVocabRunner_musicTrack_v2';
         const STORAGE_SFX_KEY = 'hebrewVocabRunner_sfxEnabled_v2';
+        const STORAGE_CLOUD_QUEUE_KEY = 'hebrewVocabRunner_cloudQueue_v1';
 
         let players = [{ name: 'Player 1', highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck() }];
         let trashPlayers = [];
         let currentPlayerName = 'Player 1';
         let teacherPin = '1234';
-        let gateMode = 'picture'; // 'picture' or 'english'
+        let gateMode = 'picture';
         let editingCardId = null;
         let uploadedImgData = '';
-
+        let pendingCloudQueue = [];
+        let isFlushingCloudQueue = false;
+        let cloudSaveTimer = null;
         // --- Audio State ---
         let audioCtx = null, isMusicMuted = false, isSfxEnabled = true, selectedTrack = 0, musicInterval = null, musicStep = 0, lastStepPhase = 0;
 
         // --- Game State ---
         let isRunning = false, isPaused = false, isCountingDown = false, countdownTimer = null;
-        let score = 0, lives = 3, correctStreak = 0, heartStreak = 0, waveCount = 1;
+        let score = 0, lives = 3, correctStreak = 0, keyStreak = 0, heartStreak = 0, waveCount = 1;
         let baseSpeed = 16, speed = 16, distanceTraveled = 0, announcedNewDistRecord = false;
         let currentLane = 1, playerY = 0, velocityY = 0, isJumping = false, duckTimer = 0, invulnTimer = 0, runCycle = 0;
         let currentTargetWord = null, currentTargetLane = 1;
-        let activeGates = [], activeObstacles = [];
+        let activeGates = [], activeObstacles = [], activeKeys = [];
+
+        async function savePlayerToCloud(playerObj) {
+            if (!playerObj) return;
+            const safePlayer = sanitizePlayerForCloud(playerObj);
+            const docId = playerDocId(safePlayer.name);
+            if (!cloudReady || !cloudUser || !db) {
+                enqueueCloudOp({ kind: 'player', id: docId, payload: safePlayer });
+                return;
+            }
+            setSyncStatus('☁️ Saving...');
+            try {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'players', docId);
+                await setDoc(ref, safePlayer);
+                removeQueuedCloudOp('player', docId);
+                setSyncStatus('☁️ Backed up to cloud');
+            } catch (err) {
+                console.warn('Cloud save error, queued for retry:', err);
+                enqueueCloudOp({ kind: 'player', id: docId, payload: safePlayer });
+            }
+        }
+        async function deletePlayerFromCloud(name) {
+            const docId = playerDocId(name);
+            if (!cloudReady || !cloudUser || !db) {
+                enqueueCloudOp({ kind: 'delete_player', id: docId, payload: { name } });
+                return;
+            }
+            try {
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'players', docId));
+                removeQueuedCloudOp('delete_player', docId);
+            } catch (e) {
+                enqueueCloudOp({ kind: 'delete_player', id: docId, payload: { name } });
+            }
+        }
+        async function saveTrashToCloud(playerObj) {
+            if (!playerObj) return;
+            const safeTrash = sanitizePlayerForCloud(playerObj);
+            const docId = playerDocId(safeTrash.name);
+            if (!cloudReady || !cloudUser || !db) {
+                enqueueCloudOp({ kind: 'trash', id: docId, payload: safeTrash });
+                return;
+            }
+            try {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'trash', docId), safeTrash);
+                removeQueuedCloudOp('trash', docId);
+            } catch (e) {
+                enqueueCloudOp({ kind: 'trash', id: docId, payload: safeTrash });
+            }
+        }
+        async function deleteTrashFromCloud(name) {
+            const docId = playerDocId(name);
+            if (!cloudReady || !cloudUser || !db) {
+                enqueueCloudOp({ kind: 'delete_trash', id: docId, payload: { name } });
+                return;
+            }
+            try {
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'trash', docId));
+                removeQueuedCloudOp('delete_trash', docId);
+            } catch (e) {
+                enqueueCloudOp({ kind: 'delete_trash', id: docId, payload: { name } });
+            }
+        }
+        async function savePinToCloud(newPin) {
+            const payload = { pin: String(newPin) };
+            if (!cloudReady || !cloudUser || !db) {
+                enqueueCloudOp({ kind: 'pin', id: 'teacher', payload });
+                return;
+            }
+            try {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'teacher'), payload);
+                removeQueuedCloudOp('pin', 'teacher');
+            } catch (e) {
+                enqueueCloudOp({ kind: 'pin', id: 'teacher', payload });
+            }
+        }
+
+        function sanitizePlayerForCloud(playerObj) {
+            const cards = Array.isArray(playerObj.cards) ? playerObj.cards.map((c, idx) => {
+                let img = String(c.img || '').trim();
+                // Keep Firestore documents safely under the 1MB limit
+                if (img.startsWith('data:') && img.length > 180000) {
+                    img = '';
+                }
+                return {
+                    id: c.id || ('c_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
+                    he: String(c.he || '').trim(),
+                    en: String(c.en || '').trim(),
+                    img
+                };
+            }).filter(c => c.he) : [];
+            return {
+                name: String(playerObj.name || 'Player').trim(),
+                highScore: Number(playerObj.highScore) || 0,
+                bestDistance: Number(playerObj.bestDistance) || 0,
+                points: Number(playerObj.points) || 0,
+                keys: Number(playerObj.keys) || 0,
+                bestStreak: Number(playerObj.bestStreak) || 0,
+                totalCorrect: Number(playerObj.totalCorrect) || 0,
+                updatedAt: Date.now(),
+                cards
+            };
+        }
+
+        function loadCloudQueue() {
+            try {
+                const raw = localStorage.getItem(STORAGE_CLOUD_QUEUE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                pendingCloudQueue = Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                pendingCloudQueue = [];
+            }
+        }
+
+        function persistCloudQueue() {
+            try {
+                localStorage.setItem(STORAGE_CLOUD_QUEUE_KEY, JSON.stringify(pendingCloudQueue));
+            } catch (e) {}
+        }
+
+        function enqueueCloudOp(op) {
+            pendingCloudQueue = pendingCloudQueue.filter(item => !(item.kind === op.kind && item.id === op.id));
+            pendingCloudQueue.push(op);
+            persistCloudQueue();
+            setSyncStatus(`⏳ Offline queued (${pendingCloudQueue.length})`);
+        }
+
+        function removeQueuedCloudOp(kind, id) {
+            const before = pendingCloudQueue.length;
+            pendingCloudQueue = pendingCloudQueue.filter(item => !(item.kind === kind && item.id === id));
+            if (pendingCloudQueue.length !== before) persistCloudQueue();
+        }
+
+        async function flushCloudQueue() {
+            if (!cloudReady || !cloudUser || !db || isFlushingCloudQueue || pendingCloudQueue.length === 0) return;
+            isFlushingCloudQueue = true;
+            setSyncStatus(`☁️ Backing up ${pendingCloudQueue.length} item(s)...`);
+            const snapshot = pendingCloudQueue.slice();
+            for (const op of snapshot) {
+                try {
+                    if (op.kind === 'player') {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'players', op.id), sanitizePlayerForCloud(op.payload));
+                    } else if (op.kind === 'delete_player') {
+                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'players', op.id));
+                    } else if (op.kind === 'trash') {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'trash', op.id), sanitizePlayerForCloud(op.payload));
+                    } else if (op.kind === 'delete_trash') {
+                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'trash', op.id));
+                    } else if (op.kind === 'pin') {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'teacher'), op.payload);
+                    }
+                    removeQueuedCloudOp(op.kind, op.id);
+                } catch (err) {
+                    console.warn('Retry flush failed for op:', op.kind, err);
+                }
+            }
+            isFlushingCloudQueue = false;
+            setSyncStatus(pendingCloudQueue.length === 0 ? '☁️ Backed up to cloud' : `⏳ Offline queued (${pendingCloudQueue.length})`);
+        }
 
         function loadState() {
             try {
@@ -767,34 +878,11 @@
                 localStorage.setItem(STORAGE_TRASH_KEY, JSON.stringify(trashPlayers));
                 localStorage.setItem(STORAGE_CURRENT_KEY, currentPlayerName);
             } catch (e) { console.warn(e); }
-            players.forEach(p => savePlayerToCloud(p));
-        }
-
-        async function saveTrashToCloud(playerObj) {
-            if (!cloudReady || !cloudUser || !db || !playerObj) return;
-            try {
-                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'trash', playerDocId(playerObj.name));
-                await setDoc(ref, {
-                    name: playerObj.name,
-                    highScore: Number(playerObj.highScore) || 0,
-                    bestDistance: Number(playerObj.bestDistance) || 0,
-                    points: Number(playerObj.points) || 0,
-                    keys: Number(playerObj.keys) || 0,
-                    cards: Array.isArray(playerObj.cards) ? playerObj.cards : []
-                });
-            } catch (err) {
-                console.warn('Cloud trash save error:', err);
-            }
-        }
-
-        async function deleteTrashFromCloud(name) {
-            if (!cloudReady || !cloudUser || !db) return;
-            try {
-                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'trash', playerDocId(name));
-                await deleteDoc(ref);
-            } catch (err) {
-                console.warn('Cloud trash delete error:', err);
-            }
+            clearTimeout(cloudSaveTimer);
+            cloudSaveTimer = setTimeout(() => {
+                players.forEach(p => savePlayerToCloud(p));
+                flushCloudQueue();
+            }, 120);
         }
 
         function getCurrentPlayer() {
@@ -808,15 +896,15 @@
             feedbackBanner.className = `bg-white/95 px-4 py-1 rounded-full shadow-lg border-2 ${colorClass} text-xs sm:text-sm font-bold text-slate-800`;
             feedbackBanner.classList.remove('hidden');
             clearTimeout(feedbackBanner._t);
-            feedbackBanner._t = setTimeout(() => feedbackBanner.classList.add('hidden'), 1400);
+            feedbackBanner._t = setTimeout(() => feedbackBanner.classList.add('hidden'), 1800);
         }
 
         function updateHUD() {
             const p = getCurrentPlayer();
-            scoreDisplay.textContent = score;
             pointsDisplay.textContent = p.points || 0;
-            bestDisplay.textContent = Math.max(p.highScore, score);
+            bestDisplay.textContent = Math.max(p.highScore || 0, score);
             keysDisplay.textContent = p.keys || 0;
+            keyStreakDisplay.textContent = keyStreak;
             livesDisplay.textContent = lives > 0 ? '❤️'.repeat(lives) : '💔';
             distanceDisplay.textContent = Math.floor(distanceTraveled);
             if (bestDistanceDisplay) bestDistanceDisplay.textContent = p.bestDistance || 0;
@@ -853,6 +941,7 @@
             });
         }
 
+        // Main Menu player list: Keys and High Record clearly listed (No crowns/stars)
         function renderPlayerList() {
             playerList.innerHTML = '';
             players.forEach(p => {
@@ -860,9 +949,17 @@
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = active
-                    ? 'w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm flex justify-between items-center'
-                    : 'w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-indigo-200 hover:bg-indigo-100 flex justify-between items-center';
-                btn.innerHTML = `<span class="truncate">${p.name}</span><span class="shrink-0 ml-1">🏅${p.points || 0} 🔑${p.keys || 0} (${p.cards.length})</span>`;
+                    ? 'w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm flex flex-col gap-0.5'
+                    : 'w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-indigo-200 hover:bg-indigo-100 flex flex-col gap-0.5';
+                btn.innerHTML = `
+                    <div class="flex justify-between items-center w-full">
+                        <span class="truncate text-sm">${p.name}</span>
+                        <span class="text-[10px] opacity-85 shrink-0">${p.cards.length} cards</span>
+                    </div>
+                    <div class="flex items-center gap-3 text-[11px] ${active ? 'text-indigo-100' : 'text-slate-600'}">
+                        <span>🔑 Keys: ${p.keys || 0}</span>
+                        <span>🏆 High Record: ${p.highScore || 0}</span>
+                    </div>`;
                 btn.addEventListener('click', () => {
                     currentPlayerName = p.name;
                     savePlayers();
@@ -876,11 +973,11 @@
 
         function renderLeaderboard() {
             leaderboardList.innerHTML = '';
-            players.slice().sort((a, b) => b.highScore - a.highScore).forEach((p, idx) => {
+            players.slice().sort((a, b) => (b.highScore || 0) - (a.highScore || 0)).forEach((p, idx) => {
                 const row = document.createElement('div');
                 const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
                 row.className = `flex justify-between items-center px-2.5 py-1 rounded-lg ${p.name === currentPlayerName ? 'bg-indigo-200/80 text-indigo-950' : 'bg-white text-slate-700'}`;
-                row.innerHTML = `<span>${medal} ${p.name}</span><span>🏅${p.points || 0} · 👑${p.highScore}</span>`;
+                row.innerHTML = `<span>${medal} ${p.name}</span><span>🔑 ${p.keys || 0} · 🏆 ${p.highScore || 0}</span>`;
                 leaderboardList.appendChild(row);
             });
         }
@@ -895,11 +992,9 @@
             });
             manageStudentSelect.value = players.some(p => p.name === prev) ? prev : currentPlayerName;
         }
-
         function getManagedPlayer() {
             return players.find(p => p.name === manageStudentSelect.value) || getCurrentPlayer();
         }
-
         function resetCardForm() {
             editingCardId = null; uploadedImgData = '';
             cardFormTitle.textContent = '➕ Add Single Card';
@@ -907,7 +1002,6 @@
             cardHeInput.value = ''; cardEnInput.value = ''; cardImgInput.value = '';
             cardImgPreview.classList.add('hidden'); cardImgPreview.src = '';
         }
-
         function processImageFileToCard(file) {
             if (!file) return;
             const reader = new FileReader();
@@ -915,17 +1009,18 @@
                 const img = new Image();
                 img.onload = () => {
                     const c = document.createElement('canvas');
-                    const max = 256, scale = Math.min(1, max / Math.max(img.width, img.height));
-                    c.width = img.width * scale; c.height = img.height * scale;
+                    const max = 200, scale = Math.min(1, max / Math.max(img.width, img.height));
+                    c.width = Math.max(1, Math.round(img.width * scale));
+                    c.height = Math.max(1, Math.round(img.height * scale));
                     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-                    uploadedImgData = c.toDataURL('image/jpeg', 0.8);
+                    // Compress to JPEG so Firestore backups stay well within document limits
+                    uploadedImgData = c.toDataURL('image/jpeg', 0.65);
                     cardImgInput.value = ''; cardImgPreview.src = uploadedImgData; cardImgPreview.classList.remove('hidden');
                 };
                 img.src = ev.target.result;
             };
             reader.readAsDataURL(file);
         }
-
         function handleCardPaste(e) {
             if (manageModal.classList.contains('hidden')) return;
             const items = (e.clipboardData || window.clipboardData)?.items;
@@ -945,7 +1040,6 @@
                 }
             }
         }
-
         function renderManageCards() {
             const p = getManagedPlayer();
             manageCardCount.textContent = p.cards.length;
@@ -1034,6 +1128,12 @@
             footstep: () => playTone(90 + Math.random() * 25, 40, 0.055, 'triangle', 0.09),
             bang: () => { playTone(150, 42, 0.22, 'sawtooth', 0.18); playTone(95, 30, 0.18, 'square', 0.08); },
             correct: () => { playTone(523, 523, 0.10, 'triangle', 0.14); setTimeout(() => playTone(659, 659, 0.10, 'triangle', 0.14), 80); setTimeout(() => playTone(784, 1046, 0.22, 'triangle', 0.14), 160); },
+            keyPickup: () => {
+                playTone(587.3, 587.3, 0.12, 'triangle', 0.32);
+                setTimeout(() => playTone(880, 880, 0.14, 'triangle', 0.32), 70);
+                setTimeout(() => playTone(1174.7, 1174.7, 0.16, 'triangle', 0.34), 140);
+                setTimeout(() => playTone(1568.0, 1760.0, 0.34, 'sine', 0.36), 220);
+            },
             miss: () => playTone(220, 150, 0.22, 'sawtooth', 0.08),
             crash: () => { playTone(160, 45, 0.38, 'sawtooth', 0.2); playTone(100, 28, 0.32, 'square', 0.1); }
         };
@@ -1152,6 +1252,77 @@
         armR.add(armRMesh, handR); player.add(armR);
         scene.add(player);
 
+        // --- Old-Fashioned Metallic Blue Key (Subway Surfers Style) ---
+        function createBlueKeyMesh() {
+            const group = new THREE.Group();
+            const keyMat = new THREE.MeshStandardMaterial({
+                color: 0x0ea5e9,
+                emissive: 0x0284c7,
+                emissiveIntensity: 0.55,
+                metalness: 0.85,
+                roughness: 0.2
+            });
+            // Ornate ring bow
+            const bow = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.13, 12, 24), keyMat);
+            bow.position.y = 0.62;
+            // Collar ring
+            const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.16, 12), keyMat);
+            collar.position.y = 0.12;
+            // Cylinder shaft
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 1.0, 12), keyMat);
+            shaft.position.y = -0.38;
+            // Notched teeth
+            const tooth1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.11), keyMat);
+            tooth1.position.set(0.16, -0.72, 0);
+            const tooth2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.11), keyMat);
+            tooth2.position.set(0.13, -0.50, 0);
+            // Glowing halo ring
+            const halo = new THREE.Mesh(
+                new THREE.RingGeometry(0.88, 1.0, 28),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+            );
+            group.add(bow, collar, shaft, tooth1, tooth2, halo);
+            return group;
+        }
+
+        function spawnBlueKeyOnTrack() {
+            // Pick a randomized distance that stays well clear of the answer gates
+            const minZ = Math.max(32, speed * 1.4);
+            const maxZ = Math.max(66, speed * 2.8);
+            const minGateBuffer = 22;
+
+            let zPos = -(minZ + Math.random() * (maxZ - minZ));
+            for (let attempt = 0; attempt < 12; attempt++) {
+                const candidateZ = -(minZ + Math.random() * (maxZ - minZ));
+                const tooCloseToGate = activeGates.some(g => Math.abs(g.mesh.position.z - candidateZ) < minGateBuffer);
+                if (!tooCloseToGate) {
+                    zPos = candidateZ;
+                    break;
+                }
+            }
+
+            // Prefer a lane that doesn't have an obstacle near this random Z position
+            const blockedLanes = new Set();
+            activeObstacles.forEach(obs => {
+                const obsZ = obs.mesh.position.z;
+                const halfL = obs.type === 'train' ? (obs.length / 2 + 6) : 8;
+                if (Math.abs(obsZ - zPos) < halfL + 10) blockedLanes.add(obs.lane);
+            });
+            const clearLanes = [0, 1, 2].filter(l => !blockedLanes.has(l));
+            const lane = clearLanes.length > 0
+                ? clearLanes[Math.floor(Math.random() * clearLanes.length)]
+                : Math.floor(Math.random() * 3);
+
+            // Vary height slightly so it stays clearly visible and fun to grab
+            const baseY = 2.0 + Math.random() * 1.1;
+            const keyMesh = createBlueKeyMesh();
+            keyMesh.scale.setScalar(1.25);
+            keyMesh.position.set(LANE_X[lane], baseY, zPos);
+            scene.add(keyMesh);
+            activeKeys.push({ mesh: keyMesh, lane, collected: false, baseY });
+            showFeedback('🔑 5 IN A ROW! Grab the BLUE KEY ahead! 🏃‍♂️', 'border-sky-400');
+        }
+
         // --- Gate & Obstacle Spawners ---
         function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
             const words = String(text).split(/\s+/);
@@ -1178,7 +1349,6 @@
                 ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512); drawFrame();
                 const enText = (item.en && !/^https?:\/\//i.test(item.en)) ? item.en : '(No translation)';
                 ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                // Much larger, bolder font so English words are readable from far away
                 let fontSize = 104;
                 if (enText.length > 18) fontSize = 58;
                 else if (enText.length > 12) fontSize = 72;
@@ -1199,15 +1369,11 @@
                 ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 52px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                 ctx.fillText('Loading...', 256, 256);
                 const rawUrl = (item.img || '').trim();
-                if (!rawUrl || (!/^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith('data:'))) {
-                    drawPlaceholder();
-                } else {
+                if (!rawUrl || (!/^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith('data:'))) drawPlaceholder();
+                else {
                     const img = new Image();
                     let attempt = 0;
-                    const tryLoad = (url) => {
-                        img.crossOrigin = 'anonymous';
-                        img.src = url;
-                    };
+                    const tryLoad = (url) => { img.crossOrigin = 'anonymous'; img.src = url; };
                     img.onload = () => {
                         ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512);
                         const pad = 28, box = 512 - pad * 2, ratio = Math.max(box / img.width, box / img.height);
@@ -1218,11 +1384,8 @@
                     img.onerror = () => {
                         attempt++;
                         if (attempt === 1 && !rawUrl.startsWith('data:')) {
-                            const stripped = rawUrl.replace(/^https?:\/\//i, '');
-                            tryLoad('https://images.weserv.nl/?url=' + encodeURIComponent(stripped));
-                        } else {
-                            drawPlaceholder();
-                        }
+                            tryLoad('https://images.weserv.nl/?url=' + encodeURIComponent(rawUrl.replace(/^https?:\/\//i, '')));
+                        } else drawPlaceholder();
                     };
                     tryLoad(rawUrl);
                 }
@@ -1308,40 +1471,44 @@
             const lanes = shuffleArray([0, 1, 2]);
             const obsZ = -Math.max(36, baseSpeed * 1.9);
 
-            // Spawn obstacles on all 3 tracks simultaneously in ~40% of waves (always keeping them fair/passable)
-            if (waveCount >= 2 && Math.random() < 0.4) {
-                for (let lane = 0; lane < 3; lane++) {
-                    const roll = Math.random();
-                    if (roll < 0.35) {
-                        // Train with ramp so it's always passable
-                        spawnTrainInLane(lane, obsZ, true);
-                    } else if (roll < 0.68) {
-                        const bMesh = createBarrierMesh('low');
-                        bMesh.position.set(LANE_X[lane], 0, obsZ);
-                        scene.add(bMesh);
-                        activeObstacles.push({ mesh: bMesh, type: 'low', lane, hit: false });
-                    } else {
-                        const bMesh = createBarrierMesh('overhead');
-                        bMesh.position.set(LANE_X[lane], 0, obsZ);
-                        scene.add(bMesh);
-                        activeObstacles.push({ mesh: bMesh, type: 'overhead', lane, hit: false });
-                    }
+            // Randomized obstacle combinations: sometimes 3 together, sometimes 2 together
+            const spawnObstacleInLane = (lane, type) => {
+                if (type === 'train') {
+                    spawnTrainInLane(lane, obsZ, true);
+                } else {
+                    const bMesh = createBarrierMesh(type);
+                    bMesh.position.set(LANE_X[lane], 0, obsZ);
+                    scene.add(bMesh);
+                    activeObstacles.push({ mesh: bMesh, type, lane, hit: false });
                 }
+            };
+
+            const types = ['train', 'low', 'overhead'];
+            const countRoll = Math.random();
+            if (countRoll < 0.5) {
+                // 3 obstacles together in various randomized combinations (always passable)
+                const combo = Math.random() < 0.55
+                    ? shuffleArray(['train', 'low', 'overhead'])
+                    : [
+                        types[Math.floor(Math.random() * types.length)],
+                        types[Math.floor(Math.random() * types.length)],
+                        types[Math.floor(Math.random() * types.length)]
+                    ];
+                for (let i = 0; i < 3; i++) spawnObstacleInLane(lanes[i], combo[i]);
             } else {
-                const obsLane1 = lanes[0];
-                if (Math.random() < 0.45) spawnTrainInLane(obsLane1, obsZ, obsLane1 === currentTargetLane ? true : Math.random() < 0.65);
-                else {
-                    const bType = Math.random() < 0.5 ? 'low' : 'overhead';
-                    const bMesh = createBarrierMesh(bType); bMesh.position.set(LANE_X[obsLane1], 0, obsZ); scene.add(bMesh);
-                    activeObstacles.push({ mesh: bMesh, type: bType, lane: obsLane1, hit: false });
-                }
+                // 2 obstacles together in various randomized combinations
+                const t1 = types[Math.floor(Math.random() * types.length)];
+                const t2 = types[Math.floor(Math.random() * types.length)];
+                spawnObstacleInLane(lanes[0], t1);
+                spawnObstacleInLane(lanes[1], t2);
             }
         }
 
         function clearEntities() {
             activeGates.forEach(g => scene.remove(g.mesh));
             activeObstacles.forEach(o => scene.remove(o.mesh));
-            activeGates = []; activeObstacles = [];
+            activeKeys.forEach(k => scene.remove(k.mesh));
+            activeGates = []; activeObstacles = []; activeKeys = [];
         }
 
         function startGame() {
@@ -1356,7 +1523,7 @@
             clearInterval(countdownTimer); isCountingDown = false;
             countdownOverlay.classList.add('hidden'); musicMenu.classList.add('hidden');
             clearEntities();
-            score = 0; lives = 3; correctStreak = 0; heartStreak = 0; waveCount = 1;
+            score = 0; lives = 3; correctStreak = 0; keyStreak = 0; heartStreak = 0; waveCount = 1;
             baseSpeed = 16; speed = 16; distanceTraveled = 0; announcedNewDistRecord = false;
             currentLane = 1; player.position.set(LANE_X[1], 0, 0); player.visible = true;
             playerY = 0; velocityY = 0; isJumping = false; duckTimer = 0; invulnTimer = 0;
@@ -1382,14 +1549,13 @@
             player.visible = true; stopMusic();
             hud.classList.add('hidden'); touchControls.classList.add('hidden'); pauseScreen.classList.add('hidden');
             const p = getCurrentPlayer();
-            const isNewRecord = score > p.highScore;
+            const isNewRecord = score > (p.highScore || 0);
             if (isNewRecord) p.highScore = score;
-            if (Math.floor(distanceTraveled) > (p.bestDistance || 0)) {
-                p.bestDistance = Math.floor(distanceTraveled);
-            }
+            if (Math.floor(distanceTraveled) > (p.bestDistance || 0)) p.bestDistance = Math.floor(distanceTraveled);
             savePlayers();
-            finalScore.textContent = score; finalPoints.textContent = p.points || 0;
-            finalBest.textContent = p.highScore; finalKeys.textContent = p.keys || 0;
+            finalPoints.textContent = p.points || 0;
+            finalBest.textContent = p.highScore || 0;
+            finalKeys.textContent = p.keys || 0;
             newHighscoreBadge.classList.toggle('hidden', !isNewRecord);
             renderLeaderboard(); renderPlayerList();
             keyContinueBtn.classList.toggle('hidden', (p.keys || 0) <= 0);
@@ -1407,7 +1573,7 @@
 
         function registerMistake(msg) {
             if (invulnTimer > 0) return;
-            lives--; correctStreak = 0; heartStreak = 0; invulnTimer = 0.7;
+            lives--; correctStreak = 0; keyStreak = 0; heartStreak = 0; invulnTimer = 0.7;
             sfx.crash(); showFeedback(msg, 'border-rose-400'); updateHUD();
             if (lives <= 0) endGame();
         }
@@ -1415,7 +1581,12 @@
         function pauseGame() {
             if (!isRunning || isPaused || isCountingDown) return;
             isPaused = true; stopMusic();
-            pauseDistance.textContent = Math.floor(distanceTraveled); pauseSpeed.textContent = Math.round(speed);
+            const p = getCurrentPlayer();
+            pauseKeys.textContent = p.keys || 0;
+            pauseBest.textContent = Math.max(p.highScore || 0, score);
+            pausePoints.textContent = p.points || 0;
+            pauseDistance.textContent = Math.floor(distanceTraveled);
+            pauseSpeed.textContent = Math.round(speed);
             syncModeUI(); syncMusicButtonsUI(); pauseScreen.classList.remove('hidden');
         }
         function resumeGame() {
@@ -1433,9 +1604,7 @@
         // --- Teacher PIN & Manage Modal ---
         function openManageModal() {
             manageModal.classList.remove('hidden');
-            renderManagePlayers();
-            populateStudentSelect();
-            renderManageCards();
+            renderManagePlayers(); populateStudentSelect(); renderManageCards();
         }
         function renderManagePlayers() {
             managePlayersList.innerHTML = '';
@@ -1445,63 +1614,49 @@
                 row.innerHTML = `
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-1.5 flex-1 min-w-[160px]">
-                            <input type="text" maxlength="16" value="${p.name}" class="name-input flex-1 min-w-0 px-2 py-1 rounded-lg border-2 border-indigo-200 bg-white text-sm font-bold text-slate-800 focus:outline-none focus:border-indigo-500" aria-label="Name for ${p.name}" />
+                            <input type="text" maxlength="16" value="${p.name}" class="name-input flex-1 min-w-0 px-2 py-1 rounded-lg border-2 border-indigo-200 bg-white text-sm font-bold text-slate-800 focus:outline-none focus:border-indigo-500" />
                             <button type="button" class="save-name-btn px-2 py-1 bg-indigo-500 hover:bg-indigo-400 text-white rounded-lg text-[11px] font-bold shrink-0">Rename</button>
                         </div>
-                        <div class="text-[11px] font-bold text-slate-500 shrink-0">🏅 ${p.points || 0} · 🔑 ${p.keys || 0} · 🏆 ${p.bestDistance || 0}m · ${p.cards.length} cards</div>
+                        <div class="text-[11px] font-bold text-slate-500 shrink-0">🏅 ${p.points || 0} · 🔑 ${p.keys || 0} · 🏆 ${p.highScore || 0}</div>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <div class="flex items-center gap-1.5">
                             <span class="text-[11px] font-bold text-slate-500">Pts:</span>
-                            <input type="number" min="0" value="${p.points || 0}" class="pts-input w-16 px-2 py-1 rounded-lg border-2 border-emerald-200 bg-white text-xs font-bold text-center text-slate-800 focus:outline-none focus:border-emerald-500" aria-label="Points for ${p.name}" />
+                            <input type="number" min="0" value="${p.points || 0}" class="pts-input w-16 px-2 py-1 rounded-lg border-2 border-emerald-200 bg-white text-xs font-bold text-center text-slate-800" />
                             <button type="button" class="save-pts-btn px-2 py-1 bg-emerald-500 hover:bg-emerald-400 text-white rounded-lg text-[11px] font-bold">Save</button>
                             <button type="button" class="reset-pts-btn px-2 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg text-[11px] font-bold">Reset</button>
                         </div>
                         <button type="button" class="del-player-btn px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-lg text-[11px] font-bold">🗑️ Delete</button>
                     </div>`;
-
                 const nameInput = row.querySelector('.name-input');
                 const saveName = () => {
                     const newName = nameInput.value.trim();
                     if (!newName || newName === p.name) { nameInput.value = p.name; return; }
-                    if (players.some(x => x !== p && x.name.toLowerCase() === newName.toLowerCase())) {
-                        nameInput.value = p.name;
-                        return;
-                    }
-                    const oldName = p.name;
-                    p.name = newName;
+                    if (players.some(x => x !== p && x.name.toLowerCase() === newName.toLowerCase())) { nameInput.value = p.name; return; }
+                    const oldName = p.name; p.name = newName;
                     if (currentPlayerName === oldName) currentPlayerName = newName;
                     deletePlayerFromCloud(oldName);
                     savePlayers(); renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList(); updateHUD();
                 };
                 row.querySelector('.save-name-btn').addEventListener('click', saveName);
                 nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') saveName(); });
-
                 const ptsInput = row.querySelector('.pts-input');
-                const savePts = () => {
-                    p.points = Math.max(0, parseInt(ptsInput.value, 10) || 0);
-                    savePlayers(); renderManagePlayers(); renderPlayerList(); updateHUD();
-                };
+                const savePts = () => { p.points = Math.max(0, parseInt(ptsInput.value, 10) || 0); savePlayers(); renderManagePlayers(); renderPlayerList(); updateHUD(); };
                 row.querySelector('.save-pts-btn').addEventListener('click', savePts);
                 ptsInput.addEventListener('keydown', e => { if (e.key === 'Enter') savePts(); });
-                row.querySelector('.reset-pts-btn').addEventListener('click', () => {
-                    p.points = 0;
-                    savePlayers(); renderManagePlayers(); renderPlayerList(); updateHUD();
-                });
+                row.querySelector('.reset-pts-btn').addEventListener('click', () => { p.points = 0; savePlayers(); renderManagePlayers(); renderPlayerList(); updateHUD(); });
                 row.querySelector('.del-player-btn').addEventListener('click', () => {
                     if (players.length <= 1) return;
                     const removedName = p.name;
                     players = players.filter(x => x !== p);
                     trashPlayers.unshift(p);
                     if (currentPlayerName === removedName) currentPlayerName = players[0].name;
-                    deletePlayerFromCloud(removedName);
-                    saveTrashToCloud(p);
+                    deletePlayerFromCloud(removedName); saveTrashToCloud(p);
                     savePlayers(); renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList(); updateHUD();
                 });
                 managePlayersList.appendChild(row);
             });
 
-            // Render Garbage Bin
             if (trashSection && manageTrashList && trashCount) {
                 trashCount.textContent = trashPlayers.length;
                 trashSection.classList.toggle('hidden', trashPlayers.length === 0);
@@ -1512,7 +1667,7 @@
                     trow.innerHTML = `
                         <div class="min-w-0">
                             <div class="font-bold text-sm text-slate-700 truncate">${tp.name}</div>
-                            <div class="text-[11px] font-bold text-slate-500">🏅 ${tp.points || 0} pts · 🔑 ${tp.keys || 0} keys · 🏆 ${tp.bestDistance || 0}m</div>
+                            <div class="text-[11px] font-bold text-slate-500">🔑 ${tp.keys || 0} keys · 🏆 ${tp.highScore || 0}</div>
                         </div>
                         <div class="flex items-center gap-1.5">
                             <button type="button" class="restore-btn px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-white rounded-lg text-[11px] font-bold">♻️ Restore</button>
@@ -1520,18 +1675,12 @@
                         </div>`;
                     trow.querySelector('.restore-btn').addEventListener('click', () => {
                         trashPlayers.splice(idx, 1);
-                        let restoredName = tp.name;
-                        if (players.some(x => x.name.toLowerCase() === restoredName.toLowerCase())) {
-                            restoredName = tp.name + ' (Restored)';
-                            tp.name = restoredName;
-                        }
-                        players.push(tp);
-                        deleteTrashFromCloud(tp.name);
+                        if (players.some(x => x.name.toLowerCase() === tp.name.toLowerCase())) tp.name += ' (Restored)';
+                        players.push(tp); deleteTrashFromCloud(tp.name);
                         savePlayers(); renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList(); updateHUD();
                     });
                     trow.querySelector('.perm-del-btn').addEventListener('click', () => {
-                        const removed = trashPlayers.splice(idx, 1)[0];
-                        deleteTrashFromCloud(removed.name);
+                        const removed = trashPlayers.splice(idx, 1)[0]; deleteTrashFromCloud(removed.name);
                         savePlayers(); renderManagePlayers();
                     });
                     manageTrashList.appendChild(trow);
@@ -1566,36 +1715,24 @@
         }
 
         // --- Event Wiring ---
-        loadState();
-        renderPlayerList();
-        syncModeUI();
-        syncMusicButtonsUI();
-        initCloudSync();
-        document.querySelectorAll('.mode-opt').forEach(btn => {
-            btn.addEventListener('click', () => {
-                gateMode = btn.getAttribute('data-mode');
-                try { localStorage.setItem(STORAGE_MODE_KEY, gateMode); } catch (e) {}
-                syncModeUI();
-            });
-        });
-
+        loadCloudQueue();
+        loadState(); renderPlayerList(); syncModeUI(); syncMusicButtonsUI(); initCloudSync();
+        window.addEventListener('online', () => { flushCloudQueue(); });
+        setInterval(() => { if (navigator.onLine) flushCloudQueue(); }, 15000);
+        document.querySelectorAll('.mode-opt').forEach(btn => btn.addEventListener('click', () => {
+            gateMode = btn.getAttribute('data-mode');
+            try { localStorage.setItem(STORAGE_MODE_KEY, gateMode); } catch (e) {}
+            syncModeUI();
+        }));
         addPlayerBtn.addEventListener('click', () => {
-            const name = newPlayerInput.value.trim();
-            if (!name) return;
+            const name = newPlayerInput.value.trim(); if (!name) return;
             const existing = players.find(p => p.name.toLowerCase() === name.toLowerCase());
             if (existing) currentPlayerName = existing.name;
-            else {
-                players.push({ name, highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck() });
-                currentPlayerName = name;
-            }
+            else { players.push({ name, highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck() }); currentPlayerName = name; }
             newPlayerInput.value = ''; savePlayers(); renderPlayerList(); updateHUD();
         });
         newPlayerInput.addEventListener('keydown', e => { if (e.key === 'Enter') addPlayerBtn.click(); });
-
-        managePlayersBtn.addEventListener('click', () => {
-            pinInput.value = ''; pinError.classList.add('hidden');
-            pinModal.classList.remove('hidden'); pinInput.focus();
-        });
+        managePlayersBtn.addEventListener('click', () => { pinInput.value = ''; pinError.classList.add('hidden'); pinModal.classList.remove('hidden'); pinInput.focus(); });
         document.getElementById('pin-cancel-btn').addEventListener('click', () => pinModal.classList.add('hidden'));
         document.getElementById('pin-submit-btn').addEventListener('click', () => {
             if (pinInput.value === teacherPin) { pinModal.classList.add('hidden'); openManageModal(); }
@@ -1603,20 +1740,15 @@
         });
         pinInput.addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('pin-submit-btn').click(); });
         document.getElementById('manage-close-btn').addEventListener('click', () => manageModal.classList.add('hidden'));
-
-        document.querySelectorAll('.manage-tab').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const tab = btn.getAttribute('data-tab');
-                document.querySelectorAll('.manage-tab').forEach(b => {
-                    const active = b === btn;
-                    b.className = active ? 'manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white' : 'manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700';
-                });
-                document.getElementById('tab-players').classList.toggle('hidden', tab !== 'players');
-                document.getElementById('tab-cards').classList.toggle('hidden', tab !== 'cards');
-                document.getElementById('tab-pin').classList.toggle('hidden', tab !== 'pin');
+        document.querySelectorAll('.manage-tab').forEach(btn => btn.addEventListener('click', () => {
+            const tab = btn.getAttribute('data-tab');
+            document.querySelectorAll('.manage-tab').forEach(b => {
+                b.className = b === btn ? 'manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white' : 'manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700';
             });
-        });
-
+            document.getElementById('tab-players').classList.toggle('hidden', tab !== 'players');
+            document.getElementById('tab-cards').classList.toggle('hidden', tab !== 'cards');
+            document.getElementById('tab-pin').classList.toggle('hidden', tab !== 'pin');
+        }));
         manageStudentSelect.addEventListener('change', () => { resetCardForm(); renderManageCards(); });
         cardCancelEditBtn.addEventListener('click', resetCardForm);
         cardImgInput.addEventListener('input', () => {
@@ -1624,61 +1756,40 @@
             if (url) { uploadedImgData = ''; cardImgPreview.src = url; cardImgPreview.classList.remove('hidden'); }
             else if (!uploadedImgData) cardImgPreview.classList.add('hidden');
         });
-        cardFileInput.addEventListener('change', e => {
-            const file = e.target.files[0]; if (!file) return;
-            processImageFileToCard(file);
-        });
+        cardFileInput.addEventListener('change', e => { if (e.target.files[0]) processImageFileToCard(e.target.files[0]); });
         if (cardPasteZone) cardPasteZone.addEventListener('paste', handleCardPaste);
         document.addEventListener('paste', handleCardPaste);
         cardSaveBtn.addEventListener('click', () => {
-            const he = cardHeInput.value.trim();
-            const en = cardEnInput.value.trim();
-            const img = uploadedImgData || cardImgInput.value.trim();
+            const he = cardHeInput.value.trim(), en = cardEnInput.value.trim(), img = uploadedImgData || cardImgInput.value.trim();
             if (!he) return;
             const p = getManagedPlayer();
-            if (editingCardId) {
-                const existing = p.cards.find(x => x.id === editingCardId);
-                if (existing) { existing.he = he; existing.en = en; existing.img = img; }
-            } else {
-                p.cards.push({ id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), he, en, img });
-            }
+            if (editingCardId) { const ex = p.cards.find(x => x.id === editingCardId); if (ex) { ex.he = he; ex.en = en; ex.img = img; } }
+            else p.cards.push({ id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), he, en, img });
             savePlayers(); resetCardForm(); renderManageCards(); renderPlayerList();
         });
-        document.getElementById('reset-deck-btn').addEventListener('click', () => {
-            const p = getManagedPlayer(); p.cards = cloneDefaultDeck();
-            savePlayers(); renderManageCards(); renderPlayerList();
-        });
-
+        document.getElementById('reset-deck-btn').addEventListener('click', () => { const p = getManagedPlayer(); p.cards = cloneDefaultDeck(); savePlayers(); renderManageCards(); renderPlayerList(); });
         batchInput.addEventListener('input', () => { batchPreview.textContent = parseBatchText(batchInput.value).label; });
         batchFileInput.addEventListener('change', e => {
             const file = e.target.files[0]; if (!file) return;
-            const r = new FileReader();
-            r.onload = ev => { batchInput.value = ev.target.result; batchPreview.textContent = parseBatchText(batchInput.value).label; };
-            r.readAsText(file);
+            const r = new FileReader(); r.onload = ev => { batchInput.value = ev.target.result; batchPreview.textContent = parseBatchText(batchInput.value).label; }; r.readAsText(file);
         });
         batchImportBtn.addEventListener('click', () => {
-            const res = parseBatchText(batchInput.value);
-            if (!res.cards.length) return;
+            const res = parseBatchText(batchInput.value); if (!res.cards.length) return;
             const p = getManagedPlayer();
-            if (batchModeSelect.value === 'replace') p.cards = res.cards;
-            else p.cards = p.cards.concat(res.cards);
+            p.cards = batchModeSelect.value === 'replace' ? res.cards : p.cards.concat(res.cards);
             batchInput.value = ''; batchPreview.textContent = `Imported ${res.cards.length} cards!`;
             savePlayers(); renderManageCards(); renderPlayerList();
         });
-
         document.getElementById('save-pin-btn').addEventListener('click', () => {
             const n = newPinInput.value.trim(), c = confirmPinInput.value.trim();
             pinSaveMsg.classList.remove('hidden');
             if (!n || n.length < 4) { pinSaveMsg.textContent = 'PIN must be at least 4 characters.'; pinSaveMsg.className = 'text-xs font-bold text-center text-rose-600'; return; }
             if (n !== c) { pinSaveMsg.textContent = 'PINs do not match.'; pinSaveMsg.className = 'text-xs font-bold text-center text-rose-600'; return; }
-            teacherPin = n;
-            try { localStorage.setItem(STORAGE_PIN_KEY, teacherPin); } catch (e) {}
-            savePinToCloud(teacherPin);
+            teacherPin = n; try { localStorage.setItem(STORAGE_PIN_KEY, teacherPin); } catch (e) {} savePinToCloud(teacherPin);
             newPinInput.value = ''; confirmPinInput.value = '';
             pinSaveMsg.textContent = '✅ PIN updated!'; pinSaveMsg.className = 'text-xs font-bold text-center text-emerald-600';
         });
 
-        // Controls
         startBtn.addEventListener('click', startGame);
         restartBtn.addEventListener('click', startGame);
         switchPlayerBtn.addEventListener('click', quitToMainMenu);
@@ -1688,14 +1799,12 @@
         keyContinueBtn.addEventListener('click', () => continueGame(true));
         previewContinueBtn.addEventListener('click', () => continueGame(false));
         skipSpeedBtn.addEventListener('click', () => { if (!isRunning) return; waveCount += 4; baseSpeed = 16 + (waveCount - 1) * 0.9; speed = baseSpeed; updateHUD(); });
-
         if (startMusicTabBtn && startMusicPanel) {
             startMusicTabBtn.addEventListener('click', () => {
                 const isHidden = startMusicPanel.classList.toggle('hidden');
                 if (startMusicArrow) startMusicArrow.textContent = isHidden ? '▾' : '▴';
             });
         }
-
         musicBtn.addEventListener('click', e => { e.stopPropagation(); musicMenu.classList.toggle('hidden'); });
         document.querySelectorAll('.music-opt').forEach(btn => btn.addEventListener('click', () => {
             selectedTrack = parseInt(btn.getAttribute('data-track'), 10);
@@ -1706,7 +1815,6 @@
             musicMenu.classList.add('hidden');
         }));
         document.addEventListener('click', () => musicMenu.classList.add('hidden'));
-
         function toggleSfx() {
             isSfxEnabled = !isSfxEnabled;
             try { localStorage.setItem(STORAGE_SFX_KEY, String(isSfxEnabled)); } catch (e) {}
@@ -1763,8 +1871,7 @@
                 const curP = getCurrentPlayer();
                 if (curDist > (curP.bestDistance || 0)) {
                     if (!announcedNewDistRecord && (curP.bestDistance || 0) > 0) {
-                        announcedNewDistRecord = true;
-                        sfx.correct();
+                        announcedNewDistRecord = true; sfx.correct();
                         showFeedback('🎉🏆 NEW DISTANCE RECORD! KEEP GOING! 🚀', 'border-amber-400');
                     }
                     curP.bestDistance = curDist;
@@ -1806,6 +1913,32 @@
                 const stepPhase = Math.floor(runCycle / Math.PI);
                 if (stepPhase !== lastStepPhase) { lastStepPhase = stepPhase; if (!isJumping && duckTimer <= 0) sfx.footstep(); }
 
+                // Update & Collect Manual Blue Keys
+                for (let i = activeKeys.length - 1; i >= 0; i--) {
+                    const k = activeKeys[i];
+                    k.mesh.position.z += speed * dt;
+                    k.mesh.rotation.y += dt * 2.8;
+                    k.mesh.position.y = k.baseY + Math.sin(clock.elapsedTime * 5 + i) * 0.25;
+                    if (!k.collected && k.lane === currentLane && Math.abs(k.mesh.position.z) < 1.8) {
+                        k.collected = true;
+                        const p = getCurrentPlayer();
+                        p.keys = (p.keys || 0) + 1;
+                        savePlayers();
+                        sfx.keyPickup();
+                        updateHUD();
+                        showFeedback('🔑 +1 BLUE KEY COLLECTED! 🎉', 'border-sky-400');
+                        scene.remove(k.mesh);
+                        activeKeys.splice(i, 1);
+                        continue;
+                    }
+                    if (k.mesh.position.z > 14) {
+                        scene.remove(k.mesh);
+                        activeKeys.splice(i, 1);
+                        showFeedback('Missed the Blue Key! Hit 5 in a row again.', 'border-amber-400');
+                    }
+                }
+
+                // Obstacles
                 for (let i = activeObstacles.length - 1; i >= 0; i--) {
                     const obs = activeObstacles[i];
                     obs.mesh.position.z += speed * dt;
@@ -1823,6 +1956,7 @@
                     if (obs.mesh.position.z > 30) { scene.remove(obs.mesh); activeObstacles.splice(i, 1); }
                 }
 
+                // Vocab Gates
                 if (isRunning) {
                     let waveResolved = false;
                     for (let i = activeGates.length - 1; i >= 0; i--) {
@@ -1833,16 +1967,16 @@
                             waveResolved = true;
                             if (gate.isCorrect) {
                                 const p = getCurrentPlayer();
-                                score += 10; correctStreak++; heartStreak++;
+                                score += 10; correctStreak++; keyStreak++; heartStreak++;
                                 let msg = `✅ ${currentTargetWord.he}!`;
                                 if (correctStreak >= 2) {
                                     correctStreak = 0;
                                     p.points = (p.points || 0) + 1;
                                     msg += ' +1 🏅 Point!';
                                 }
-                                if (waveCount % 5 === 0) {
-                                    p.keys = (p.keys || 0) + 1;
-                                    msg += ' +1 🔑 Key!';
+                                if (keyStreak >= 5) {
+                                    keyStreak = 0;
+                                    spawnBlueKeyOnTrack();
                                 }
                                 if (heartStreak >= 3) {
                                     heartStreak = 0;
