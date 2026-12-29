@@ -446,16 +446,20 @@
       height: 108px;
       font-size: 2.8rem;
       cursor: pointer;
+      color: var(--text) !important;
+      border-color: #cbd5e1 !important;
+      background: #ffffff !important;
+      outline: none !important;
       transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
     }
-    .letter-choice-tile:hover { transform: translateY(-3px) scale(1.03); border-color: var(--primary); }
+    .letter-choice-tile:hover { transform: translateY(-3px) scale(1.03); border-color: var(--primary) !important; }
     .letter-choice-tile.choice-correct {
-      border-color: var(--ok-border);
-      background: var(--ok-bg);
-      color: var(--ok-text);
+      border-color: var(--ok-border) !important;
+      background: var(--ok-bg) !important;
+      color: var(--ok-text) !important;
       transform: scale(1.06);
     }
-    .letter-choice-tile.choice-wrong { border-color: #fde68a; background: #fffbeb; opacity: 0.72; }
+    .letter-choice-tile.choice-wrong { border-color: #fde68a !important; background: #fffbeb !important; opacity: 0.72; }
     @media (max-width: 600px) {
       .letter-choice-tile { width: 74px; height: 84px; font-size: 2.2rem; }
     }
@@ -1121,8 +1125,17 @@
       };
     }
 
-    function speakText(text, rate = 0.85) {
-      if (!soundEnabled || !('speechSynthesis' in window)) return;
+    function speakText(text, rate = 0.85, onEnd = null) {
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        if (typeof onEnd === 'function') onEnd();
+      };
+      if (!soundEnabled || !('speechSynthesis' in window)) {
+        if (typeof onEnd === 'function') setTimeout(done, 1400);
+        return;
+      }
       try {
         clearTimeout(pendingSpeakTimer);
         const session = ++speechSessionId;
@@ -1135,9 +1148,23 @@
           utter.lang = 'en-US';
           utter.rate = rate;
           utter.pitch = 1.05;
+          utter.onend = () => {
+            if (session === speechSessionId) done();
+          };
+          utter.onerror = () => {
+            if (session === speechSessionId) done();
+          };
           window.speechSynthesis.speak(utter);
         }, 120);
-      } catch (e) {}
+        // Safety fallback in case a mobile browser never fires utter.onend
+        if (typeof onEnd === 'function') {
+          setTimeout(() => {
+            if (session === speechSessionId) done();
+          }, 4500);
+        }
+      } catch (e) {
+        done();
+      }
     }
 
     function speakWord(word) {
@@ -1731,21 +1758,23 @@
         const msg = pickRandom(CORRECT_FEEDBACK);
         feedbackEl.className = 'feedback ok';
         feedbackEl.textContent = `${msg} +${ptsEarned} pt`;
-        speakText(`${msg} That is ${currentTargetLetter.toLowerCase()}!`, 0.9);
 
         if (currentIndex + 1 >= currentLetterQueue.length) {
           isTaskFinished = true;
           feedbackEl.textContent = `🎉 All done! ${msg} (+${ptsEarned} pts)`;
           nextWordBtn.classList.add('hidden');
           playAgainBtn.classList.remove('hidden');
+          speakText(`${msg} That is ${currentTargetLetter.toLowerCase()}!`, 0.9);
         } else {
           nextWordBtn.classList.add('hidden');
-          setTimeout(() => {
-            if (!isTaskFinished && currentMode === 'letter-id' && letterAnswered) {
-              currentIndex++;
-              loadCurrentWord();
-            }
-          }, 1600);
+          speakText(`${msg} That is ${currentTargetLetter.toLowerCase()}!`, 0.9, () => {
+            pendingPromptTimer = setTimeout(() => {
+              if (!isTaskFinished && currentMode === 'letter-id' && letterAnswered) {
+                currentIndex++;
+                loadCurrentWord();
+              }
+            }, 350);
+          });
         }
       } else {
         currentWordHadError = true;
@@ -1948,15 +1977,7 @@
         lastOverSlot = null;
       }
 
-      if (!moved) {
-        if (dragOrigin === trayArea) {
-          const empty = cachedSlots.map(s => s.el).find(s => s.children.length === 0);
-          if (empty) placeTileInSlot(tile, empty);
-        } else {
-          dragOrigin.classList.remove('filled', 'correct');
-          trayArea.appendChild(tile);
-        }
-      } else {
+      if (moved) {
         const hit = cachedSlots.find(({ rect }) =>
           e.clientX >= rect.left - 12 && e.clientX <= rect.right + 12 &&
           e.clientY >= rect.top - 12 && e.clientY <= rect.bottom + 12
@@ -2009,21 +2030,23 @@
 
         feedbackEl.className = 'feedback ok';
         feedbackEl.textContent = `Great job! +${ptsEarned} pt`;
-        speakText(`Great job! ${currentWord.toLowerCase()}`, 0.9);
 
         if (currentIndex + 1 >= currentQueue.length) {
           isTaskFinished = true;
           feedbackEl.textContent = `🎉 All done! You finished the task! (+${ptsEarned} pts)`;
           nextWordBtn.classList.add('hidden');
           playAgainBtn.classList.remove('hidden');
+          speakText(`Great job! ${currentWord.toLowerCase()}`, 0.9);
         } else {
           nextWordBtn.classList.add('hidden');
-          setTimeout(() => {
-            if (!isTaskFinished && currentMode !== 'letter-id') {
-              currentIndex++;
-              loadCurrentWord();
-            }
-          }, 1600);
+          speakText(`Great job! ${currentWord.toLowerCase()}`, 0.9, () => {
+            pendingPromptTimer = setTimeout(() => {
+              if (!isTaskFinished && currentMode !== 'letter-id') {
+                currentIndex++;
+                loadCurrentWord();
+              }
+            }, 350);
+          });
         }
       } else {
         currentWordHadError = true;
