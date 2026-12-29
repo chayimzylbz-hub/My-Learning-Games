@@ -517,6 +517,24 @@
     @media (max-width: 600px) {
       .letter-choice-tile { width: 74px; height: 84px; font-size: 2.2rem; }
     }
+
+    /* Student-facing level selector bar */
+    .student-level-bar {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border-radius: 16px;
+      border: 1.5px solid #e2e8f0;
+    }
+    .student-level-bar .pill-btn {
+      padding: 6px 11px;
+      font-size: 0.8rem;
+      border-radius: 10px;
+    }
   </style>
 </head>
 <body>
@@ -591,6 +609,22 @@
         <button class="pill-btn active" type="button" data-vowel="U">u</button>
       </div>
 
+      <div id="digraph-filter-row" class="mode-row">
+        <span class="mode-label">Digraphs</span>
+        <button class="pill-btn active" type="button" data-digraph="TH">th</button>
+        <button class="pill-btn active" type="button" data-digraph="SH">sh</button>
+        <button class="pill-btn active" type="button" data-digraph="CH">ch</button>
+      </div>
+
+      <div id="vowel-team-row" class="mode-row">
+        <span class="mode-label">Vowel Teams</span>
+        <button id="toggle-vt-ouow-btn" class="pill-btn" type="button">ou/ow: OFF</button>
+        <button id="toggle-vt-auaw-btn" class="pill-btn" type="button">au/aw: OFF</button>
+        <button id="toggle-vt-oioy-btn" class="pill-btn" type="button">oi/oy: OFF</button>
+        <button id="toggle-vt-only-btn" class="pill-btn" type="button">VT Only: OFF</button>
+        <button id="toggle-vt-fill-btn" class="pill-btn" type="button">Fill Team: OFF</button>
+      </div>
+
       <div class="mode-row">
         <span class="mode-label">Suffixes</span>
         <input id="custom-suffix-input" type="text" placeholder="Add suffix (e.g. er, ful, ly)..." class="icon-btn" style="font-weight: 600; cursor: text; min-width: 190px;" />
@@ -606,6 +640,20 @@
 
     <!-- Main Game Board -->
     <div class="board">
+      <div id="student-level-bar" class="student-level-bar" aria-label="Choose a level">
+        <button class="pill-btn active" type="button" data-slevel="cvc-1">CVC L1</button>
+        <button class="pill-btn" type="button" data-slevel="cvc-2">CVC L2</button>
+        <button class="pill-btn" type="button" data-slevel="cvc-3">CVC L3</button>
+        <button class="pill-btn" type="button" data-slevel="digraph">Digraphs</button>
+        <button class="pill-btn" type="button" data-slevel="ccvc">CCVC</button>
+        <button class="pill-btn" type="button" data-slevel="cvcc">CVCC</button>
+        <button class="pill-btn" type="button" data-slevel="ccvcc">CCVCC</button>
+        <button class="pill-btn" type="button" data-slevel="cccvc">CCCVC</button>
+        <button class="pill-btn" type="button" data-slevel="cccvcc">CCCVCC+</button>
+        <button class="pill-btn" type="button" data-slevel="letter-id">Find the Letter</button>
+        <button id="student-suffix-btn" class="pill-btn" type="button">Suffix: OFF</button>
+      </div>
+
       <div class="progress-row">
         <span id="mode-display">CVC • Level 1</span>
         <span id="progress-display">Word 1 of 1</span>
@@ -622,6 +670,8 @@
 
       <div class="controls-row">
         <button id="hear-word-btn" class="primary-btn secondary" type="button">🔊 Hear Word</button>
+        <button id="skip-word-btn" class="pill-btn" type="button" style="padding:12px 18px; font-size:0.98rem;">⏭ Skip</button>
+        <button id="check-word-btn" class="primary-btn hidden" type="button">✅ I'm Done!</button>
         <button id="next-word-btn" class="primary-btn hidden" type="button">Next Word ➜</button>
         <button id="play-again-btn" class="primary-btn hidden" type="button">↺ Play Again</button>
       </div>
@@ -700,6 +750,9 @@
           <option value="ccvcc">CCVCC</option>
           <option value="cccvc">CCCVC</option>
           <option value="cccvcc">CCCVCC+</option>
+          <option value="vt-ouow">Vowel Team: ou/ow (out)</option>
+          <option value="vt-auaw">Vowel Team: au/aw</option>
+          <option value="vt-oioy">Vowel Team: oi/oy</option>
         </select>
         <span id="my-words-count-badge" class="badge" style="padding:3px 10px; font-size:0.78rem;">0 words</span>
       </div>
@@ -804,10 +857,16 @@
             useLowercase: student.useLowercase !== false,
             useMnemonics: Boolean(student.useMnemonics),
             useDigraphs: Boolean(student.useDigraphs),
+            activeDigraphs: Array.isArray(student.activeDigraphs) ? student.activeDigraphs : ['TH', 'SH', 'CH'],
+            activeVowelTeams: student.activeVowelTeams || { ouow: false, auaw: false, oioy: false },
+            vowelTeamOnly: Boolean(student.vowelTeamOnly),
+            vowelTeamFillMode: Boolean(student.vowelTeamFillMode),
+            selectedStudentLevels: Array.isArray(student.selectedStudentLevels) ? student.selectedStudentLevels : ['cvc-1'],
             useSuffixMode: Boolean(student.useSuffixMode),
             customTaskQueues: student.customTaskQueues || {},
             letterChoicesCount: Number(student.letterChoicesCount) || 3,
             letterShuffle: Boolean(student.letterShuffle),
+            shuffleByLevel: student.shuffleByLevel || {},
             customLetterQueue: Array.isArray(student.customLetterQueue) ? student.customLetterQueue : [],
             scoreResetAt: forceScore ? Date.now() : (student.scoreResetAt || 0),
             updatedAt: serverTimestamp()
@@ -876,6 +935,7 @@
     const DELETED_WORDS_STORAGE_KEY = 'cvc_builder_deleted_words_v1';
     const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
     const DIGRAPHS = ['TH', 'SH', 'CH'];
+    const VOWEL_TEAMS = ['OU', 'OW', 'AU', 'AW', 'OI', 'OY'];
     const DEFAULT_SUFFIXES = ['S', 'ES', 'ED', 'ING'];
     const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -907,6 +967,22 @@
 
     function pickRandom(arr) {
       return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function chooseValidSuffixForWord(word, suffixList) {
+      const w = String(word || '').toUpperCase();
+      if (!Array.isArray(suffixList) || !suffixList.length) return 'S';
+
+      const endsWithSibilant = /(S|X|Z|CH|SH)$/.test(w);
+      const valid = suffixList.filter(raw => {
+        const s = String(raw || '').toUpperCase();
+        if (s === 'ES') return endsWithSibilant;
+        if (s === 'S') return !endsWithSibilant;
+        return true;
+      });
+
+      const pool = valid.length ? valid : suffixList;
+      return pickRandom(pool);
     }
 
     // Your uploaded A–Z embedded mnemonic images
@@ -948,7 +1024,10 @@
       'cvcc': ['HAND', 'LAND', 'SAND', 'BAND', 'CAMP', 'LAMP', 'JUMP', 'BUMP', 'DUMP', 'DESK', 'MASK', 'FAST', 'LAST', 'NEST', 'BEST', 'REST', 'GIFT', 'LIFT', 'MILK', 'BELT'],
       'ccvcc': ['PLANT', 'STAMP', 'CLAMP', 'CRISP', 'DRINK', 'BLINK', 'FRONT', 'FROST', 'CRUST', 'TRUST', 'STUNT', 'SPEND', 'BLEND', 'TREND', 'SWIFT', 'TWIST'],
       'cccvc': ['STRAP', 'STRIP', 'SCRUB', 'SPLASH', 'SPRING', 'STRONG', 'STRING', 'STREET'],
-      'cccvcc': ['SPRINT', 'STRAND', 'SCRIPT', 'STRICT', 'SPLINT', 'SCRAPT', 'THRUST', 'SCRATCH']
+      'cccvcc': ['SPRINT', 'STRAND', 'SCRIPT', 'STRICT', 'SPLINT', 'SCRAPT', 'THRUST', 'SCRATCH'],
+      'vt-ouow': ['OUT', 'LOUD', 'CLOUD', 'ROUND', 'FOUND', 'SOUND', 'MOUTH', 'SOUTH', 'COUCH', 'HOUSE', 'MOUSE', 'COW', 'NOW', 'HOW', 'BOW', 'WOW', 'DOWN', 'TOWN', 'BROWN', 'CROWN', 'CLOWN'],
+      'vt-auaw': ['HAUL', 'MAUL', 'PAUL', 'SAUCE', 'PAUSE', 'FAULT', 'VAULT', 'SAW', 'PAW', 'JAW', 'LAW', 'RAW', 'CLAW', 'DRAW', 'STRAW', 'HAWK', 'YAWN', 'LAWN', 'DAWN'],
+      'vt-oioy': ['OIL', 'BOIL', 'COIL', 'SOIL', 'TOIL', 'COIN', 'JOIN', 'POINT', 'NOISE', 'VOICE', 'BOY', 'TOY', 'JOY', 'SOY', 'ENJOY', 'ROYAL', 'LOYAL']
     };
 
     // Instant offline Emoji/SVG illustrations for built-in words
@@ -983,12 +1062,19 @@
     let useLowercase = true;
     let useMnemonics = false;
     let useDigraphs = false;
+    let activeDigraphs = new Set(['TH', 'SH', 'CH']);
+    let activeVowelTeams = { ouow: false, auaw: false, oioy: false };
+    let vowelTeamOnly = false;
+    let vowelTeamFillMode = false;
+    let selectedStudentLevels = new Set(['cvc-1']);
+    let currentWordSuffix = '';
     let useSuffixMode = false;
     let SUFFIX_LIST = [...DEFAULT_SUFFIXES];
 
     // Find the Letter state
     let letterChoicesCount = 3;
     let letterShuffle = false;
+    let shuffleByLevel = {};
     let customLetterQueue = [];
     let currentLetterQueue = [];
     let currentTargetLetter = 'A';
@@ -1025,6 +1111,14 @@
     const toggleSuffixBtn = document.getElementById('toggle-suffix-btn');
     const cvcLevelRow = document.getElementById('cvc-level-row');
     const vowelFilterRow = document.getElementById('vowel-filter-row');
+    const digraphFilterRow = document.getElementById('digraph-filter-row');
+    const toggleVtOuowBtn = document.getElementById('toggle-vt-ouow-btn');
+    const toggleVtAuawBtn = document.getElementById('toggle-vt-auaw-btn');
+    const toggleVtOioyBtn = document.getElementById('toggle-vt-oioy-btn');
+    const toggleVtOnlyBtn = document.getElementById('toggle-vt-only-btn');
+    const toggleVtFillBtn = document.getElementById('toggle-vt-fill-btn');
+    const studentLevelBar = document.getElementById('student-level-bar');
+    const studentSuffixBtn = document.getElementById('student-suffix-btn');
     const letterIdRow = document.getElementById('letter-id-row');
     const toggleLetterShuffleBtn = document.getElementById('toggle-letter-shuffle-btn');
     const openLetterTaskBtn = document.getElementById('open-letter-task-btn');
@@ -1046,6 +1140,8 @@
     const slotsRow = document.getElementById('slots-row');
     const trayArea = document.getElementById('tray-area');
     const hearWordBtn = document.getElementById('hear-word-btn');
+    const skipWordBtn = document.getElementById('skip-word-btn');
+    const checkWordBtn = document.getElementById('check-word-btn');
     const nextWordBtn = document.getElementById('next-word-btn');
     const playAgainBtn = document.getElementById('play-again-btn');
 
@@ -1171,10 +1267,16 @@
         useLowercase: true,
         useMnemonics: false,
         useDigraphs: false,
+        activeDigraphs: ['TH', 'SH', 'CH'],
+        activeVowelTeams: { ouow: false, auaw: false, oioy: false },
+        vowelTeamOnly: false,
+        vowelTeamFillMode: false,
+        selectedStudentLevels: ['cvc-1'],
         useSuffixMode: false,
         customTaskQueues: {},
         letterChoicesCount: 3,
         letterShuffle: false,
+        shuffleByLevel: {},
         customLetterQueue: []
       };
     }
@@ -1217,9 +1319,15 @@
       stu.useLowercase = useLowercase;
       stu.useMnemonics = useMnemonics;
       stu.useDigraphs = useDigraphs;
+      stu.activeDigraphs = Array.from(activeDigraphs);
+      stu.activeVowelTeams = { ...activeVowelTeams };
+      stu.vowelTeamOnly = vowelTeamOnly;
+      stu.vowelTeamFillMode = vowelTeamFillMode;
+      stu.selectedStudentLevels = Array.from(selectedStudentLevels);
       stu.useSuffixMode = useSuffixMode;
       stu.letterChoicesCount = letterChoicesCount;
       stu.letterShuffle = letterShuffle;
+      stu.shuffleByLevel = { ...shuffleByLevel };
       stu.customLetterQueue = [...customLetterQueue];
       saveStudentsToStorage();
       if (typeof window.savePlayerToCloud === 'function') {
@@ -1263,6 +1371,11 @@
           if (typeof cp.useLowercase === 'boolean') { existing.useLowercase = cp.useLowercase; changed = true; }
           if (typeof cp.useMnemonics === 'boolean') { existing.useMnemonics = cp.useMnemonics; changed = true; }
           if (typeof cp.useDigraphs === 'boolean') { existing.useDigraphs = cp.useDigraphs; changed = true; }
+          if (Array.isArray(cp.activeDigraphs)) { existing.activeDigraphs = cp.activeDigraphs; changed = true; }
+          if (cp.activeVowelTeams && typeof cp.activeVowelTeams === 'object') { existing.activeVowelTeams = cp.activeVowelTeams; changed = true; }
+          if (typeof cp.vowelTeamOnly === 'boolean') { existing.vowelTeamOnly = cp.vowelTeamOnly; changed = true; }
+          if (typeof cp.vowelTeamFillMode === 'boolean') { existing.vowelTeamFillMode = cp.vowelTeamFillMode; changed = true; }
+          if (Array.isArray(cp.selectedStudentLevels)) { existing.selectedStudentLevels = cp.selectedStudentLevels; changed = true; }
           if (typeof cp.useSuffixMode === 'boolean') { existing.useSuffixMode = cp.useSuffixMode; changed = true; }
           if (cp.customTaskQueues && typeof cp.customTaskQueues === 'object') {
             existing.customTaskQueues = cp.customTaskQueues;
@@ -1270,6 +1383,7 @@
           }
           if (cp.letterChoicesCount) { existing.letterChoicesCount = Number(cp.letterChoicesCount); changed = true; }
           if (typeof cp.letterShuffle === 'boolean') { existing.letterShuffle = cp.letterShuffle; changed = true; }
+          if (cp.shuffleByLevel && typeof cp.shuffleByLevel === 'object') { existing.shuffleByLevel = cp.shuffleByLevel; changed = true; }
           if (Array.isArray(cp.customLetterQueue)) { existing.customLetterQueue = cp.customLetterQueue; changed = true; }
           if (existing === activeStu) activeUpdated = true;
         } else {
@@ -1283,10 +1397,16 @@
             useLowercase: cp.useLowercase !== false,
             useMnemonics: Boolean(cp.useMnemonics),
             useDigraphs: Boolean(cp.useDigraphs),
+            activeDigraphs: Array.isArray(cp.activeDigraphs) ? cp.activeDigraphs : ['TH', 'SH', 'CH'],
+            activeVowelTeams: cp.activeVowelTeams || { ouow: false, auaw: false, oioy: false },
+            vowelTeamOnly: Boolean(cp.vowelTeamOnly),
+            vowelTeamFillMode: Boolean(cp.vowelTeamFillMode),
+            selectedStudentLevels: Array.isArray(cp.selectedStudentLevels) ? cp.selectedStudentLevels : ['cvc-1'],
             useSuffixMode: Boolean(cp.useSuffixMode),
             customTaskQueues: cp.customTaskQueues || {},
             letterChoicesCount: Number(cp.letterChoicesCount) || 3,
             letterShuffle: Boolean(cp.letterShuffle),
+            shuffleByLevel: cp.shuffleByLevel || {},
             customLetterQueue: Array.isArray(cp.customLetterQueue) ? cp.customLetterQueue : []
           });
           changed = true;
@@ -1362,6 +1482,11 @@
       return currentMode;
     }
 
+    function isCurrentLevelShuffled() {
+      const key = getCurrentTaskKey();
+      return Boolean(shuffleByLevel[key]);
+    }
+
     function shouldColorVowels() {
       return currentMode === 'cvc';
     }
@@ -1384,13 +1509,40 @@
       }
     }
 
+    function getEnabledVowelTeamWords() {
+      let vtWords = [];
+      if (activeVowelTeams.ouow) vtWords = [...vtWords, ...getCompleteWordBankForKey('vt-ouow')];
+      if (activeVowelTeams.auaw) vtWords = [...vtWords, ...getCompleteWordBankForKey('vt-auaw')];
+      if (activeVowelTeams.oioy) vtWords = [...vtWords, ...getCompleteWordBankForKey('vt-oioy')];
+      if (vtWords.length === 0 && vowelTeamOnly) {
+        vtWords = [
+          ...getCompleteWordBankForKey('vt-ouow'),
+          ...getCompleteWordBankForKey('vt-auaw'),
+          ...getCompleteWordBankForKey('vt-oioy')
+        ];
+      }
+      return Array.from(new Set(vtWords));
+    }
+
     function getWordBankForCurrent() {
+      if (vowelTeamOnly) {
+        return getEnabledVowelTeamWords();
+      }
       const key = getCurrentTaskKey();
       const base = (currentMode === 'cvc' && useDigraphs)
         ? [...WORD_BANKS['digraph']]
         : (WORD_BANKS[key] ? [...WORD_BANKS[key]] : [...WORD_BANKS['cvc-1']]);
       const imported = customImportedWords[key] || [];
       let all = Array.from(new Set([...base, ...imported]));
+      if (currentMode === 'cvc' && useDigraphs) {
+        const dFiltered = all.filter(w => {
+          for (const d of activeDigraphs) {
+            if (w.toUpperCase().includes(d)) return true;
+          }
+          return false;
+        });
+        if (dFiltered.length > 0) all = dFiltered;
+      }
       if (currentMode === 'cvc') {
         const filtered = all.filter(w => {
           for (const ch of w) {
@@ -1400,28 +1552,54 @@
         });
         if (filtered.length > 0) all = filtered;
       }
+      const vtWords = getEnabledVowelTeamWords();
+      if (vtWords.length > 0) all = Array.from(new Set([...all, ...vtWords]));
       return all;
     }
 
     function rebuildQueue() {
       const stu = getActiveStudent();
       if (currentMode === 'letter-id') {
-        const base = (Array.isArray(customLetterQueue) && customLetterQueue.length > 0)
-          ? [...customLetterQueue]
-          : [...ALPHABET];
-        if (letterShuffle) shuffleArray(base);
+        const hasCustomLetters = Array.isArray(customLetterQueue) && customLetterQueue.length > 0;
+        const base = hasCustomLetters ? [...customLetterQueue] : [...ALPHABET];
+        if (!hasCustomLetters || isCurrentLevelShuffled()) shuffleArray(base);
         currentLetterQueue = base;
         currentQueue = base;
         currentIndex = 0;
         isTaskFinished = false;
         return;
       }
+      if (vowelTeamOnly) {
+        currentQueue = getEnabledVowelTeamWords();
+        shuffleArray(currentQueue);
+        currentIndex = 0;
+        isTaskFinished = false;
+        return;
+      }
+      const multiLevels = Array.from(selectedStudentLevels).filter(k => k !== 'letter-id');
+      if (multiLevels.length > 1) {
+        const combined = new Set();
+        multiLevels.forEach(lvl => {
+          const bankKey = lvl === 'digraph' ? 'digraph' : lvl;
+          getCompleteWordBankForKey(bankKey).forEach(w => combined.add(w));
+        });
+        getEnabledVowelTeamWords().forEach(w => combined.add(w));
+        currentQueue = Array.from(combined);
+        shuffleArray(currentQueue);
+        currentIndex = 0;
+        isTaskFinished = false;
+        return;
+      }
       const key = getCurrentTaskKey();
       const saved = stu.customTaskQueues && stu.customTaskQueues[key];
-      if (Array.isArray(saved) && saved.length > 0 && !(saved.length === 1 && saved[0].toUpperCase() === 'CAT' && key === 'cvc-1')) {
+      const hasCustomOrder = Array.isArray(saved) && saved.length > 0 && !(saved.length === 1 && saved[0].toUpperCase() === 'CAT' && key === 'cvc-1');
+      if (hasCustomOrder) {
         currentQueue = [...saved];
+        const vtWords = getEnabledVowelTeamWords();
+        if (vtWords.length > 0) currentQueue = Array.from(new Set([...currentQueue, ...vtWords]));
       } else {
         currentQueue = getWordBankForCurrent();
+        shuffleArray(currentQueue);
       }
       currentIndex = 0;
       isTaskFinished = false;
@@ -1429,6 +1607,22 @@
 
     function splitIntoUnits(word) {
       const w = word.toUpperCase();
+      if (vowelTeamFillMode) {
+        const units = [];
+        for (let i = 0; i < w.length; i++) {
+          const pair = w.slice(i, i + 2);
+          if (VOWEL_TEAMS.includes(pair)) {
+            units.push(pair);
+            i++;
+          } else if (currentMode === 'cvc' && useDigraphs && DIGRAPHS.includes(pair)) {
+            units.push(pair);
+            i++;
+          } else {
+            units.push(w[i]);
+          }
+        }
+        return units;
+      }
       if (currentMode === 'cvc' && useDigraphs) {
         const units = [];
         for (let i = 0; i < w.length; i++) {
@@ -1534,8 +1728,9 @@
         });
       }
       if (toggleLetterShuffleBtn) {
-        toggleLetterShuffleBtn.textContent = letterShuffle ? 'Shuffle: ON' : 'Shuffle: OFF';
-        toggleLetterShuffleBtn.classList.toggle('active', letterShuffle);
+        const shuf = isCurrentLevelShuffled();
+        toggleLetterShuffleBtn.textContent = shuf ? '🔀 Shuffle: ON' : '🔀 Shuffle: OFF';
+        toggleLetterShuffleBtn.classList.toggle('active', shuf);
       }
       cvcLevelRow.querySelectorAll('[data-level]').forEach(btn => {
         btn.classList.toggle('active', Number(btn.dataset.level) === cvcLevel);
@@ -1543,6 +1738,40 @@
       vowelFilterRow.querySelectorAll('[data-vowel]').forEach(btn => {
         btn.classList.toggle('active', activeVowels.has(btn.dataset.vowel));
       });
+      if (digraphFilterRow) {
+        digraphFilterRow.querySelectorAll('[data-digraph]').forEach(btn => {
+          btn.classList.toggle('active', activeDigraphs.has(btn.dataset.digraph));
+        });
+      }
+      if (toggleVtOuowBtn) {
+        toggleVtOuowBtn.textContent = activeVowelTeams.ouow ? 'ou/ow: ON' : 'ou/ow: OFF';
+        toggleVtOuowBtn.classList.toggle('active', Boolean(activeVowelTeams.ouow));
+      }
+      if (toggleVtAuawBtn) {
+        toggleVtAuawBtn.textContent = activeVowelTeams.auaw ? 'au/aw: ON' : 'au/aw: OFF';
+        toggleVtAuawBtn.classList.toggle('active', Boolean(activeVowelTeams.auaw));
+      }
+      if (toggleVtOioyBtn) {
+        toggleVtOioyBtn.textContent = activeVowelTeams.oioy ? 'oi/oy: ON' : 'oi/oy: OFF';
+        toggleVtOioyBtn.classList.toggle('active', Boolean(activeVowelTeams.oioy));
+      }
+      if (toggleVtOnlyBtn) {
+        toggleVtOnlyBtn.textContent = vowelTeamOnly ? 'VT Only: ON' : 'VT Only: OFF';
+        toggleVtOnlyBtn.classList.toggle('active', vowelTeamOnly);
+      }
+      if (toggleVtFillBtn) {
+        toggleVtFillBtn.textContent = vowelTeamFillMode ? 'Fill Team: ON' : 'Fill Team: OFF';
+        toggleVtFillBtn.classList.toggle('active', vowelTeamFillMode);
+      }
+      if (studentLevelBar) {
+        studentLevelBar.querySelectorAll('[data-slevel]').forEach(btn => {
+          btn.classList.toggle('active', selectedStudentLevels.has(btn.dataset.slevel));
+        });
+      }
+      if (studentSuffixBtn) {
+        studentSuffixBtn.textContent = useSuffixMode ? 'Suffix: ON' : 'Suffix: OFF';
+        studentSuffixBtn.classList.toggle('active', useSuffixMode);
+      }
       toggleCaseBtn.textContent = useLowercase ? 'Aa: lower' : 'Aa: UPPER';
       toggleCaseBtn.classList.toggle('active', !useLowercase);
       toggleMnemonicsBtn.textContent = useMnemonics ? 'Mnemonics: ON' : 'Mnemonics: OFF';
@@ -1552,16 +1781,15 @@
         toggleDigraphBtn.classList.toggle('active', useDigraphs);
       }
       toggleSuffixBtn.textContent = useSuffixMode ? 'Suffix: ON' : 'Suffix: OFF';
-      toggleSuffixBtn.classList.toggle('active', useSuffixMode);
-
+      const shufTag = isCurrentLevelShuffled() ? ' • Shuffled' : '';
       const labelMap = {
-        cvc: `CVC • Level ${cvcLevel}${useDigraphs ? ' • Digraphs' : ''}`,
-        ccvc: 'CCVC',
-        cvcc: 'CVCC',
-        ccvcc: 'CCVCC',
-        cccvc: 'CCCVC',
-        cccvcc: 'CCCVCC+',
-        'letter-id': `Find the Letter • ${letterChoicesCount} Choices${letterShuffle ? ' • Shuffled' : ''}`
+        cvc: `CVC • Level ${cvcLevel}${useDigraphs ? ' • Digraphs' : ''}${shufTag}`,
+        ccvc: `CCVC${shufTag}`,
+        cvcc: `CVCC${shufTag}`,
+        ccvcc: `CCVCC${shufTag}`,
+        cccvc: `CCCVC${shufTag}`,
+        cccvcc: `CCCVCC+${shufTag}`,
+        'letter-id': `Find the Letter • ${letterChoicesCount} Choices${shufTag}`
       };
       modeDisplay.textContent = labelMap[currentMode] || currentMode.toUpperCase();
       hearWordBtn.textContent = currentMode === 'letter-id' ? '🔊 Hear Letter' : '🔊 Hear Word';
@@ -1574,9 +1802,17 @@
       useLowercase = stu.useLowercase !== false;
       useMnemonics = Boolean(stu.useMnemonics);
       useDigraphs = stu.mode === 'digraph' ? true : Boolean(stu.useDigraphs);
+      activeDigraphs = new Set(Array.isArray(stu.activeDigraphs) && stu.activeDigraphs.length ? stu.activeDigraphs : ['TH', 'SH', 'CH']);
+      activeVowelTeams = stu.activeVowelTeams && typeof stu.activeVowelTeams === 'object'
+        ? { ouow: Boolean(stu.activeVowelTeams.ouow), auaw: Boolean(stu.activeVowelTeams.auaw), oioy: Boolean(stu.activeVowelTeams.oioy) }
+        : { ouow: false, auaw: false, oioy: false };
+      vowelTeamOnly = Boolean(stu.vowelTeamOnly);
+      vowelTeamFillMode = Boolean(stu.vowelTeamFillMode);
+      selectedStudentLevels = new Set(Array.isArray(stu.selectedStudentLevels) && stu.selectedStudentLevels.length ? stu.selectedStudentLevels : [currentMode === 'cvc' ? (useDigraphs ? 'digraph' : `cvc-${cvcLevel}`) : currentMode]);
       useSuffixMode = Boolean(stu.useSuffixMode);
       letterChoicesCount = Math.min(5, Math.max(2, Number(stu.letterChoicesCount) || 3));
       letterShuffle = Boolean(stu.letterShuffle);
+      shuffleByLevel = stu.shuffleByLevel && typeof stu.shuffleByLevel === 'object' ? { ...stu.shuffleByLevel } : {};
       customLetterQueue = Array.isArray(stu.customLetterQueue) ? [...stu.customLetterQueue] : [];
       updatePointsBadge();
       updateModeUI();
@@ -1589,6 +1825,7 @@
     }
 
     function loadLetterIdRound() {
+      checkWordBtn.classList.add('hidden');
       nextWordBtn.classList.add('hidden');
       playAgainBtn.classList.add('hidden');
       feedbackEl.className = 'feedback';
@@ -1634,7 +1871,7 @@
       if (chosen === currentTargetLetter) {
         letterAnswered = true;
         tile.classList.add('choice-correct');
-        const ptsEarned = currentWordHadError ? 1 : 2;
+        const ptsEarned = 1;
         const stu = getActiveStudent();
         stu.points = (Number(stu.points) || 0) + ptsEarned;
         saveStudentsToStorage();
@@ -1645,7 +1882,7 @@
 
         const msg = pickRandom(CORRECT_FEEDBACK);
         feedbackEl.className = 'feedback ok';
-        feedbackEl.textContent = `${msg} +${ptsEarned} ${ptsEarned === 1 ? 'pt' : 'pts'}`;
+        feedbackEl.textContent = `${msg} +${ptsEarned} pt`;
         speakText(`${msg} That is ${currentTargetLetter.toLowerCase()}!`, 0.9);
 
         if (currentIndex + 1 >= currentLetterQueue.length) {
@@ -1654,7 +1891,13 @@
           nextWordBtn.classList.add('hidden');
           playAgainBtn.classList.remove('hidden');
         } else {
-          nextWordBtn.classList.remove('hidden');
+          nextWordBtn.classList.add('hidden');
+          setTimeout(() => {
+            if (!isTaskFinished && currentMode === 'letter-id' && letterAnswered) {
+              currentIndex++;
+              loadCurrentWord();
+            }
+          }, 1600);
         }
       } else {
         currentWordHadError = true;
@@ -1672,10 +1915,11 @@
         return;
       }
       slotsRow.style.display = 'flex';
+      checkWordBtn.classList.remove('hidden');
       nextWordBtn.classList.add('hidden');
       playAgainBtn.classList.add('hidden');
       feedbackEl.className = 'feedback';
-      feedbackEl.textContent = 'Build the word you hear!';
+      feedbackEl.textContent = 'Build the word you hear, then tap I\'m Done!';
       currentWordHadError = false;
       isTaskFinished = false;
 
@@ -1691,7 +1935,13 @@
 
       const tileUnits = [...currentUnits];
       const lockedIndices = new Set();
-      if (currentMode === 'cvc' && currentUnits.length === 3) {
+      const hasVowelTeamUnit = vowelTeamFillMode && currentUnits.some(u => VOWEL_TEAMS.includes(u));
+      if (hasVowelTeamUnit) {
+        // Pre-spell all letters except the vowel team unit(s)
+        currentUnits.forEach((u, idx) => {
+          if (!VOWEL_TEAMS.includes(u)) lockedIndices.add(idx);
+        });
+      } else if (currentMode === 'cvc' && currentUnits.length === 3) {
         if (cvcLevel === 1) {
           // Level 1: rime (vowel + ending consonant) is already inserted
           lockedIndices.add(1);
@@ -1717,25 +1967,32 @@
           lockedTile.style.cursor = 'default';
           lockedTile.style.opacity = '0.92';
           slot.appendChild(lockedTile);
-        } else {
+        } else if (!hasVowelTeamUnit) {
           trayUnits.push(unit);
         }
         slotsRow.appendChild(slot);
       });
 
+      if (hasVowelTeamUnit) {
+        // Present all 6 vowel team tiles for the student to choose from
+        VOWEL_TEAMS.forEach(vt => trayUnits.push(vt));
+      }
+
       if (useSuffixMode) {
-        const suffix = SUFFIX_LIST[Math.floor(Math.random() * SUFFIX_LIST.length)];
+        currentWordSuffix = chooseValidSuffixForWord(currentWord, SUFFIX_LIST);
         const sSlot = document.createElement('div');
         sSlot.className = 'slot wide';
         sSlot.dataset.index = currentUnits.length;
-        sSlot.dataset.expected = suffix;
+        sSlot.dataset.expected = currentWordSuffix;
         sSlot.dataset.isSuffix = 'true';
         slotsRow.appendChild(sSlot);
-        trayUnits.push({ unit: suffix, isSuffix: true });
+        trayUnits.push({ unit: currentWordSuffix, isSuffix: true });
+      } else {
+        currentWordSuffix = '';
       }
 
       // Level 1: add 1 random consonant distractor so there are 2 letters to choose from
-      if (currentMode === 'cvc' && cvcLevel === 1 && currentUnits.length === 3) {
+      if (!hasVowelTeamUnit && currentMode === 'cvc' && cvcLevel === 1 && currentUnits.length === 3) {
         const consonants = 'BCDFGHJKLMNPQRSTVWXYZ'.split('').filter(c => c !== currentUnits[0]);
         const distractor = consonants[Math.floor(Math.random() * consonants.length)];
         trayUnits.push(distractor);
@@ -1749,6 +2006,10 @@
           trayArea.appendChild(createTile(item.unit, item.isSuffix));
         }
       });
+
+      // Automatically speak the word (including suffix when suffix mode is ON)
+      const spokenPrompt = currentWordSuffix ? `${currentWord}${currentWordSuffix}` : currentWord;
+      setTimeout(() => speakWord(spokenPrompt), 220);
     }
 
     function createTile(unit, isSuffix = false) {
@@ -1757,7 +2018,7 @@
       if (unit.length > 1) tile.classList.add('wide');
       if (isSuffix) {
         tile.classList.add('suffix-tile');
-      } else if (DIGRAPHS.includes(unit)) {
+      } else if (DIGRAPHS.includes(unit) || VOWEL_TEAMS.includes(unit)) {
         tile.classList.add('digraph-tile');
       } else if (shouldColorVowels() && VOWELS.has(unit)) {
         tile.classList.add('vowel-tile');
@@ -1844,7 +2105,6 @@
 
       dragTile = null;
       dragOrigin = null;
-      checkCompletion();
     }
 
     function getClosestSlot(x, y) {
@@ -1870,7 +2130,12 @@
 
     function checkCompletion() {
       const slots = Array.from(slotsRow.querySelectorAll('.slot'));
-      if (slots.some(s => s.children.length === 0)) return;
+      if (slots.some(s => s.children.length === 0)) {
+        feedbackEl.className = 'feedback gentle';
+        feedbackEl.textContent = 'Fill all the boxes first, then tap I\'m Done!';
+        speakText('Fill all the boxes first', 0.88);
+        return;
+      }
 
       let allCorrect = true;
       const built = slots.map(s => s.children[0].dataset.unit).join('');
@@ -1883,7 +2148,8 @@
 
       if (allCorrect) {
         slots.forEach(s => s.classList.add('correct'));
-        const ptsEarned = currentWordHadError ? 1 : 2;
+        checkWordBtn.classList.add('hidden');
+        const ptsEarned = 1;
         const stu = getActiveStudent();
         stu.points = (Number(stu.points) || 0) + ptsEarned;
         saveStudentsToStorage();
@@ -1893,7 +2159,7 @@
         }
 
         feedbackEl.className = 'feedback ok';
-        feedbackEl.textContent = `Great job! +${ptsEarned} ${ptsEarned === 1 ? 'pt' : 'pts'}`;
+        feedbackEl.textContent = `Great job! +${ptsEarned} pt`;
         speakText(`Great job! ${currentWord.toLowerCase()}`, 0.9);
 
         if (currentIndex + 1 >= currentQueue.length) {
@@ -1902,7 +2168,13 @@
           nextWordBtn.classList.add('hidden');
           playAgainBtn.classList.remove('hidden');
         } else {
-          nextWordBtn.classList.remove('hidden');
+          nextWordBtn.classList.add('hidden');
+          setTimeout(() => {
+            if (!isTaskFinished && currentMode !== 'letter-id') {
+              currentIndex++;
+              loadCurrentWord();
+            }
+          }, 1600);
         }
       } else {
         currentWordHadError = true;
@@ -1934,29 +2206,55 @@
       if (currentMode === 'letter-id') {
         speakLetterPrompt(currentTargetLetter);
       } else {
-        speakWord(currentWord);
+        speakWord(currentWordSuffix ? `${currentWord}${currentWordSuffix}` : currentWord);
       }
     });
 
-    nextWordBtn.addEventListener('click', () => {
-      const activeLen = currentMode === 'letter-id' ? currentLetterQueue.length : currentQueue.length;
-      if (currentIndex + 1 < activeLen) {
-        currentIndex++;
+    if (skipWordBtn) {
+      skipWordBtn.addEventListener('click', () => {
+        const activeLen = currentMode === 'letter-id' ? currentLetterQueue.length : currentQueue.length;
+        if (currentIndex + 1 < activeLen) {
+          currentIndex++;
+          loadCurrentWord();
+        } else {
+          isTaskFinished = true;
+          feedbackEl.className = 'feedback ok';
+          feedbackEl.textContent = '🎉 All done! You reached the end of the list.';
+          checkWordBtn.classList.add('hidden');
+          nextWordBtn.classList.add('hidden');
+          playAgainBtn.classList.remove('hidden');
+        }
+      });
+    }
+
+    if (checkWordBtn) {
+      checkWordBtn.addEventListener('click', checkCompletion);
+    }
+
+    if (nextWordBtn) {
+      nextWordBtn.addEventListener('click', () => {
+        const activeLen = currentMode === 'letter-id' ? currentLetterQueue.length : currentQueue.length;
+        if (currentIndex + 1 < activeLen) {
+          currentIndex++;
+          loadCurrentWord();
+        } else {
+          isTaskFinished = true;
+          feedbackEl.className = 'feedback ok';
+          feedbackEl.textContent = '🎉 All done! You finished the task!';
+          checkWordBtn.classList.add('hidden');
+          nextWordBtn.classList.add('hidden');
+          playAgainBtn.classList.remove('hidden');
+        }
+      });
+    }
+
+    if (playAgainBtn) {
+      playAgainBtn.addEventListener('click', () => {
+        currentIndex = 0;
+        rebuildQueue();
         loadCurrentWord();
-      } else {
-        isTaskFinished = true;
-        feedbackEl.className = 'feedback ok';
-        feedbackEl.textContent = '🎉 All done! You finished the task!';
-        nextWordBtn.classList.add('hidden');
-        playAgainBtn.classList.remove('hidden');
-      }
-    });
-
-    playAgainBtn.addEventListener('click', () => {
-      if (currentMode === 'letter-id' && letterShuffle) rebuildQueue();
-      currentIndex = 0;
-      loadCurrentWord();
-    });
+      });
+    }
 
     // Teacher PIN Modal
     function openPinModal() {
@@ -2078,6 +2376,15 @@
       loadCurrentWord();
     });
 
+    if (studentSuffixBtn) {
+      studentSuffixBtn.addEventListener('click', () => {
+        useSuffixMode = !useSuffixMode;
+        syncActiveStudentState();
+        updateModeUI();
+        loadCurrentWord();
+      });
+    }
+
     modeSelector.querySelectorAll('[data-mode]').forEach(btn => {
       btn.addEventListener('click', () => {
         currentMode = btn.dataset.mode;
@@ -2130,8 +2437,53 @@
       if (e.key === 'Enter') addSuffixBtn.click();
     });
 
-    // Select & Order Words Modal
+    if (wordImageFileInput) {
+      wordImageFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !pendingImageWord) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          saveWordImageSource(pendingImageWord, reader.result);
+          pendingImageWord = null;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Paste an image (Ctrl+V / Cmd+V) onto the selected word in Manage My Words, or the active word in Teacher Mode
+    document.addEventListener('paste', (e) => {
+      if (!e.clipboardData) return;
+      const tag = document.activeElement ? document.activeElement.tagName : '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      const targetWord = (myWordsModal.classList.contains('open') && pendingImageWord)
+        ? pendingImageWord
+        : (isTeacherMode ? currentWord : null);
+
+      if (targetWord) {
+        handleIncomingImageData(targetWord, e.clipboardData);
+      }
+    });
+
+    // Drag & drop an image from Google Images directly onto the main word picture card in Teacher Mode
+    wordPicCard.addEventListener('dragover', (e) => {
+      if (!isTeacherMode) return;
+      e.preventDefault();
+      wordPicCard.style.borderColor = 'var(--primary)';
+    });
+    wordPicCard.addEventListener('dragleave', () => {
+      wordPicCard.style.borderColor = '';
+    });
+    wordPicCard.addEventListener('drop', (e) => {
+      if (!isTeacherMode) return;
+      e.preventDefault();
+      wordPicCard.style.borderColor = '';
+      handleIncomingImageData(currentWord, e.dataTransfer);
+    });
+
+    // Helper functions for Word Inventory, Task Order & Letter Order modals
     let draftQueue = [];
+    let draftLetterQueue = [];
 
     function getCompleteWordBankForKey(key) {
       const base = key.includes('digraph')
@@ -2222,7 +2574,6 @@
         });
         chip.appendChild(rm);
 
-        // Allow selecting a chip for Ctrl+V / Cmd+V paste or dragging an image straight from Google Images
         chip.tabIndex = 0;
         chip.addEventListener('click', (e) => {
           if (e.target.tagName !== 'BUTTON') {
@@ -2263,7 +2614,6 @@
     function handleIncomingImageData(targetWord, dataTransfer) {
       if (!targetWord || !dataTransfer) return;
 
-      // 1. Dropped or pasted image file
       const files = dataTransfer.files;
       if (files && files.length > 0 && files[0].type.startsWith('image/')) {
         const reader = new FileReader();
@@ -2272,7 +2622,6 @@
         return;
       }
 
-      // 2. Pasted clipboard image item
       if (dataTransfer.items) {
         for (const item of dataTransfer.items) {
           if (item.type && item.type.startsWith('image/')) {
@@ -2287,7 +2636,6 @@
         }
       }
 
-      // 3. Dragged or pasted from Google Images (HTML <img> src or direct URL)
       const html = dataTransfer.getData('text/html');
       if (html) {
         const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
@@ -2309,9 +2657,9 @@
       taskModalTitle.textContent = `📋 Select & Order Words (${key.toUpperCase()})`;
       let avail = [];
       if (showAll) {
-        const allKeys = ['cvc-1', 'cvc-2', 'cvc-3', 'digraph', 'ccvc', 'cvcc', 'ccvcc', 'cccvc', 'cccvcc'];
+        const allKeys = ['cvc-1', 'cvc-2', 'cvc-3', 'digraph', 'ccvc', 'cvcc', 'ccvcc', 'cccvc', 'cccvcc', 'vt-ouow', 'vt-auaw', 'vt-oioy'];
         const set = new Set();
-        allKeys.forEach(k => (WORD_BANKS[k] || []).forEach(w => set.add(w)));
+        allKeys.forEach(k => getCompleteWordBankForKey(k).forEach(w => set.add(w)));
         Object.values(customImportedWords).forEach(list => (list || []).forEach(w => set.add(w)));
         avail = Array.from(set);
       } else {
@@ -2351,30 +2699,30 @@
         up.type = 'button'; up.textContent = '↑'; up.className = 'icon-btn'; up.style.padding = '2px 7px';
         up.addEventListener('click', () => {
           if (idx > 0) {
-            [draftQueue[idx - 1], draftQueue[idx]] = [draftQueue[idx], draftQueue[idx - 1]];
-            renderTaskModal();
+            [draftLetterQueue[idx - 1], draftLetterQueue[idx]] = [draftLetterQueue[idx], draftLetterQueue[idx - 1]];
+            renderLetterTaskModal();
           }
         });
 
         const down = document.createElement('button');
         down.type = 'button'; down.textContent = '↓'; down.className = 'icon-btn'; down.style.padding = '2px 7px';
         down.addEventListener('click', () => {
-          if (idx < draftQueue.length - 1) {
-            [draftQueue[idx + 1], draftQueue[idx]] = [draftQueue[idx], draftQueue[idx + 1]];
-            renderTaskModal();
+          if (idx < draftLetterQueue.length - 1) {
+            [draftLetterQueue[idx + 1], draftLetterQueue[idx]] = [draftLetterQueue[idx], draftLetterQueue[idx + 1]];
+            renderLetterTaskModal();
           }
         });
 
         const del = document.createElement('button');
         del.type = 'button'; del.textContent = '×'; del.className = 'icon-btn'; del.style.padding = '2px 7px'; del.style.color = '#dc2626';
         del.addEventListener('click', () => {
-          draftQueue.splice(idx, 1);
-          renderTaskModal();
+          draftLetterQueue.splice(idx, 1);
+          renderLetterTaskModal();
         });
 
         btns.append(up, down, del);
         item.append(label, btns);
-        taskSelectedList.appendChild(item);
+        letterSelectedList.appendChild(item);
       });
     }
 
@@ -2406,49 +2754,6 @@
         }
       });
     }
-    if (wordImageFileInput) {
-      wordImageFileInput.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file || !pendingImageWord) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          saveWordImageSource(pendingImageWord, reader.result);
-          pendingImageWord = null;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-
-    // Paste an image (Ctrl+V / Cmd+V) onto the selected word in Manage My Words, or the active word in Teacher Mode
-    document.addEventListener('paste', (e) => {
-      if (!e.clipboardData) return;
-      const tag = document.activeElement ? document.activeElement.tagName : '';
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-
-      const targetWord = (myWordsModal.classList.contains('open') && pendingImageWord)
-        ? pendingImageWord
-        : (isTeacherMode ? currentWord : null);
-
-      if (targetWord) {
-        handleIncomingImageData(targetWord, e.clipboardData);
-      }
-    });
-
-    // Drag & drop an image from Google Images directly onto the main word picture card in Teacher Mode
-    wordPicCard.addEventListener('dragover', (e) => {
-      if (!isTeacherMode) return;
-      e.preventDefault();
-      wordPicCard.style.borderColor = 'var(--primary)';
-    });
-    wordPicCard.addEventListener('dragleave', () => {
-      wordPicCard.style.borderColor = '';
-    });
-    wordPicCard.addEventListener('drop', (e) => {
-      if (!isTeacherMode) return;
-      e.preventDefault();
-      wordPicCard.style.borderColor = '';
-      handleIncomingImageData(currentWord, e.dataTransfer);
-    });
 
     // Select & Order Words Modal listeners
     if (taskLevelFilter) {
@@ -2482,83 +2787,108 @@
       loadCurrentWord();
     });
 
-    // Find the Letter Controls & Custom Letter Task Modal
-    let draftLetterQueue = [];
-
-    function renderLetterTaskModal() {
-      if (letterQueueCountBadge) {
-        letterQueueCountBadge.textContent = draftLetterQueue.length > 0
-          ? `${draftLetterQueue.length} queued`
-          : 'Default A–Z';
-      }
-      letterAvailableList.innerHTML = '';
-      ALPHABET.forEach(letter => {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'word-chip';
-        chip.style.minWidth = '38px';
-        chip.textContent = formatDisplay(letter);
-        chip.addEventListener('click', () => {
-          draftLetterQueue.push(letter);
-          renderLetterTaskModal();
-        });
-        letterAvailableList.appendChild(chip);
-      });
-
-      letterSelectedList.innerHTML = '';
-      draftLetterQueue.forEach((letter, idx) => {
-        const item = document.createElement('div');
-        item.className = 'task-item';
-        const label = document.createElement('span');
-        label.textContent = `${idx + 1}. ${formatDisplay(letter)}`;
-        const btns = document.createElement('div');
-        btns.style.display = 'flex';
-        btns.style.gap = '4px';
-
-        const up = document.createElement('button');
-        up.type = 'button'; up.textContent = '↑'; up.className = 'icon-btn'; up.style.padding = '2px 7px';
-        up.addEventListener('click', () => {
-          if (idx > 0) {
-            [draftLetterQueue[idx - 1], draftLetterQueue[idx]] = [draftLetterQueue[idx], draftLetterQueue[idx - 1]];
-            renderLetterTaskModal();
+    // Teacher Digraph filter (th / sh / ch)
+    if (digraphFilterRow) {
+      digraphFilterRow.querySelectorAll('[data-digraph]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const d = btn.dataset.digraph;
+          if (activeDigraphs.has(d)) {
+            if (activeDigraphs.size > 1) activeDigraphs.delete(d);
+          } else {
+            activeDigraphs.add(d);
           }
+          syncActiveStudentState();
+          updateModeUI();
+          rebuildQueue();
+          loadCurrentWord();
         });
-
-        const down = document.createElement('button');
-        down.type = 'button'; down.textContent = '↓'; down.className = 'icon-btn'; down.style.padding = '2px 7px';
-        down.addEventListener('click', () => {
-          if (idx < draftLetterQueue.length - 1) {
-            [draftLetterQueue[idx + 1], draftLetterQueue[idx]] = [draftLetterQueue[idx], draftLetterQueue[idx + 1]];
-            renderLetterTaskModal();
-          }
-        });
-
-        const del = document.createElement('button');
-        del.type = 'button'; del.textContent = '×'; del.className = 'icon-btn'; del.style.padding = '2px 7px'; del.style.color = '#dc2626';
-        del.addEventListener('click', () => {
-          draftLetterQueue.splice(idx, 1);
-          renderLetterTaskModal();
-        });
-
-        btns.append(up, down, del);
-        item.append(label, btns);
-        letterSelectedList.appendChild(item);
       });
     }
 
-    if (letterIdRow) {
-      letterIdRow.querySelectorAll('[data-choices]').forEach(btn => {
+    // Teacher Vowel Team toggles (ou/ow, au/aw, oi/oy)
+    if (toggleVtOuowBtn) {
+      toggleVtOuowBtn.addEventListener('click', () => {
+        activeVowelTeams.ouow = !activeVowelTeams.ouow;
+        syncActiveStudentState();
+        updateModeUI();
+        rebuildQueue();
+        loadCurrentWord();
+      });
+    }
+    if (toggleVtAuawBtn) {
+      toggleVtAuawBtn.addEventListener('click', () => {
+        activeVowelTeams.auaw = !activeVowelTeams.auaw;
+        syncActiveStudentState();
+        updateModeUI();
+        rebuildQueue();
+        loadCurrentWord();
+      });
+    }
+    if (toggleVtOioyBtn) {
+      toggleVtOioyBtn.addEventListener('click', () => {
+        activeVowelTeams.oioy = !activeVowelTeams.oioy;
+        syncActiveStudentState();
+        updateModeUI();
+        rebuildQueue();
+        loadCurrentWord();
+      });
+    }
+    if (toggleVtOnlyBtn) {
+      toggleVtOnlyBtn.addEventListener('click', () => {
+        vowelTeamOnly = !vowelTeamOnly;
+        syncActiveStudentState();
+        updateModeUI();
+        rebuildQueue();
+        loadCurrentWord();
+      });
+    }
+    if (toggleVtFillBtn) {
+      toggleVtFillBtn.addEventListener('click', () => {
+        vowelTeamFillMode = !vowelTeamFillMode;
+        syncActiveStudentState();
+        updateModeUI();
+        loadCurrentWord();
+      });
+    }
+
+    // Student-facing multi-level selector bar
+    if (studentLevelBar) {
+      studentLevelBar.querySelectorAll('[data-slevel]').forEach(btn => {
         btn.addEventListener('click', () => {
-          letterChoicesCount = Number(btn.dataset.choices) || 3;
+          const sel = btn.dataset.slevel;
+          if (sel === 'letter-id') {
+            selectedStudentLevels = new Set(['letter-id']);
+            currentMode = 'letter-id';
+          } else {
+            selectedStudentLevels.delete('letter-id');
+            if (selectedStudentLevels.has(sel)) {
+              if (selectedStudentLevels.size > 1) selectedStudentLevels.delete(sel);
+            } else {
+              selectedStudentLevels.add(sel);
+            }
+            const first = Array.from(selectedStudentLevels)[0];
+            if (first === 'cvc-1' || first === 'cvc-2' || first === 'cvc-3') {
+              currentMode = 'cvc';
+              cvcLevel = Number(first.split('-')[1]);
+              useDigraphs = false;
+            } else if (first === 'digraph') {
+              currentMode = 'cvc';
+              useDigraphs = true;
+            } else {
+              currentMode = first;
+            }
+          }
           syncActiveStudentState();
           updateModeUI();
+          rebuildQueue();
           loadCurrentWord();
         });
       });
     }
     if (toggleLetterShuffleBtn) {
       toggleLetterShuffleBtn.addEventListener('click', () => {
-        letterShuffle = !letterShuffle;
+        const key = getCurrentTaskKey();
+        shuffleByLevel[key] = !Boolean(shuffleByLevel[key]);
         syncActiveStudentState();
         updateModeUI();
         rebuildQueue();
