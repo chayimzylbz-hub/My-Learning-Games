@@ -131,6 +131,12 @@
                 <div id="player-list" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto"></div>
             </div>
 
+            <!-- Deck Selector for Upcoming Run -->
+            <div class="bg-sky-50 rounded-2xl p-2.5 mb-2.5 text-left border border-sky-200">
+                <label for="start-deck-select" class="text-[11px] font-bold uppercase tracking-wider text-sky-700 block mb-1">📚 Deck for Upcoming Run</label>
+                <select id="start-deck-select" class="w-full px-3 py-1.5 rounded-xl border-2 border-sky-200 bg-white font-bold text-xs text-slate-800 focus:outline-none focus:border-sky-500"></select>
+            </div>
+
             <!-- Gate Mode Toggle -->
             <div class="bg-amber-50 rounded-2xl p-2.5 mb-2.5 text-left border border-amber-200">
                 <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-1.5">🎯 Gate Mode (Prompt is always Hebrew)</div>
@@ -216,9 +222,50 @@
 
                 <!-- Tab 2: Cards -->
                 <div id="tab-cards" class="hidden flex flex-col gap-3">
-                    <div class="bg-indigo-50 p-2.5 rounded-2xl border border-indigo-200">
-                        <label class="text-[11px] font-bold uppercase text-indigo-600 block mb-1">Editing deck for student:</label>
-                        <select id="manage-student-select" class="w-full px-3 py-1.5 rounded-xl border-2 border-indigo-200 bg-white font-bold text-sm text-slate-800"></select>
+                    <div class="bg-indigo-50 p-2.5 rounded-2xl border border-indigo-200 flex flex-col gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold uppercase text-indigo-600 block mb-1">Editing deck for student:</label>
+                            <select id="manage-student-select" class="w-full px-3 py-1.5 rounded-xl border-2 border-indigo-200 bg-white font-bold text-sm text-slate-800"></select>
+                        </div>
+                        <div class="pt-1.5 border-t border-indigo-200/70 flex flex-col gap-2">
+                            <div>
+                                <label class="text-[11px] font-bold uppercase text-indigo-600 block mb-1">📚 Active Deck (used during run):</label>
+                                <div class="flex gap-1.5">
+                                    <select id="manage-deck-select" class="flex-1 min-w-0 px-3 py-1.5 rounded-xl border-2 border-indigo-200 bg-white font-bold text-xs text-slate-800"></select>
+                                    <button id="delete-deck-btn" type="button" class="px-2.5 py-1 bg-rose-100 text-rose-700 hover:bg-rose-200 rounded-xl text-[11px] font-bold shrink-0">🗑️ Delete Deck</button>
+                                </div>
+                            </div>
+                            <div class="bg-white/80 rounded-xl p-2 border border-indigo-200/80 flex flex-col gap-1.5">
+                                <label class="text-[10px] font-bold uppercase text-slate-500">Rename current deck:</label>
+                                <div class="flex gap-1.5">
+                                    <input id="rename-deck-input" type="text" maxlength="24" placeholder="Current deck name..." class="flex-1 min-w-0 px-2.5 py-1 rounded-xl border border-indigo-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-500" />
+                                    <button id="rename-deck-btn" type="button" class="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-white font-bold text-xs rounded-xl shrink-0">Save Name</button>
+                                </div>
+                            </div>
+                            <div class="bg-white/80 rounded-xl p-2 border border-indigo-200/80 flex flex-col gap-1.5">
+                                <label class="text-[10px] font-bold uppercase text-slate-500">Create a brand-new deck:</label>
+                                <div class="flex gap-1.5">
+                                    <input id="new-deck-input" type="text" maxlength="24" placeholder="New deck name (e.g., Unit 2)..." class="flex-1 min-w-0 px-2.5 py-1 rounded-xl border border-indigo-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-500" />
+                                    <button id="add-deck-btn" type="button" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shrink-0">+ Create</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Copy Cards from Another Student -->
+                    <div class="bg-sky-50 p-3 rounded-2xl border border-sky-200 flex flex-col gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-sky-900">📋 Copy Cards from Another Student</span>
+                            <span id="copy-source-count" class="text-[11px] font-bold text-sky-700">0 selected</span>
+                        </div>
+                        <select id="copy-source-student-select" class="w-full px-3 py-1.5 rounded-xl border-2 border-sky-200 bg-white font-bold text-xs text-slate-800"></select>
+                        <select id="copy-source-deck-select" class="hidden w-full px-3 py-1.5 rounded-xl border-2 border-sky-200 bg-white font-bold text-xs text-slate-800"></select>
+                        <div id="copy-source-controls" class="hidden flex items-center gap-1.5">
+                            <button id="copy-select-all-btn" type="button" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-white border border-sky-300 text-sky-800 hover:bg-sky-100">Select All</button>
+                            <button id="copy-deselect-all-btn" type="button" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-white border border-sky-300 text-slate-600 hover:bg-slate-100">Clear</button>
+                        </div>
+                        <div id="copy-source-cards-list" class="flex flex-col gap-1 max-h-40 overflow-y-auto pr-1"></div>
+                        <button id="copy-selected-cards-btn" type="button" class="hidden w-full py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl">Copy Selected Cards (Independent Copy)</button>
                     </div>
 
                     <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 flex flex-col gap-2">
@@ -431,14 +478,64 @@
             const now = Date.now();
             return list.filter(c => c && c.he && (now - (Number(c.deletedAt) || now)) < SEVEN_DAYS_MS);
         }
+
+        // --- Multi-Deck Helpers ---
+        function ensurePlayerDecks(p) {
+            if (!p) return;
+            if (!Array.isArray(p.decks) || p.decks.length === 0) {
+                const initialCards = Array.isArray(p.cards) ? p.cards : [];
+                const defaultId = 'deck_default_' + Math.random().toString(36).slice(2, 6);
+                p.decks = [{ id: defaultId, name: 'Default Deck', cards: initialCards }];
+                p.activeDeckId = defaultId;
+            }
+            if (!p.activeDeckId || !p.decks.some(d => d.id === p.activeDeckId)) {
+                p.activeDeckId = p.decks[0].id;
+            }
+            const activeDeck = p.decks.find(d => d.id === p.activeDeckId) || p.decks[0];
+            if (!Array.isArray(activeDeck.cards)) activeDeck.cards = [];
+            p.cards = activeDeck.cards;
+        }
+        function getActiveDeck(p) {
+            ensurePlayerDecks(p);
+            return p.decks.find(d => d.id === p.activeDeckId) || p.decks[0];
+        }
+        function syncActiveDeckFromCards(p) {
+            if (!p) return;
+            ensurePlayerDecks(p);
+            const activeDeck = p.decks.find(d => d.id === p.activeDeckId) || p.decks[0];
+            activeDeck.cards = Array.isArray(p.cards) ? p.cards : [];
+        }
         function getActiveCardsForPlayer(p) {
+            ensurePlayerDecks(p);
             const all = Array.isArray(p?.cards) ? p.cards : [];
             return all.filter(c => c.active !== false);
+        }
+        function getRunCardsForPlayer(p) {
+            ensurePlayerDecks(p);
+            if (p.runDeckId === '__ALL__') {
+                const combined = [];
+                p.decks.forEach(d => {
+                    (d.cards || []).forEach(c => combined.push(c));
+                });
+                const activeCombined = combined.filter(c => c.active !== false);
+                return activeCombined.length >= 3 ? activeCombined : combined;
+            }
+            const activeDeck = p.decks.find(d => d.id === p.runDeckId) || getActiveDeck(p);
+            const deckCards = Array.isArray(activeDeck.cards) ? activeDeck.cards : [];
+            const activeOnly = deckCards.filter(c => c.active !== false);
+            return activeOnly.length >= 3 ? activeOnly : deckCards;
+        }
+        function getTotalCardsAcrossDecks(p) {
+            ensurePlayerDecks(p);
+            return p.decks.reduce((sum, d) => sum + (Array.isArray(d.cards) ? d.cards.length : 0), 0);
+        }
+        function getTotalActiveAcrossDecks(p) {
+            ensurePlayerDecks(p);
+            return p.decks.reduce((sum, d) => sum + (Array.isArray(d.cards) ? d.cards.filter(c => c.active !== false).length : 0), 0);
         }
 
         // --- No baked-in starter vocabulary: all terms are added in the browser ---
         const DEFAULT_VOCAB = [];
-
         const cloneDefaultDeck = () => [];
         const shuffleArray = (arr) => {
             const copy = arr.slice();
@@ -489,6 +586,7 @@
         const addPlayerBtn = document.getElementById('add-player-btn');
         const managePlayersBtn = document.getElementById('manage-players-btn');
         const playerList = document.getElementById('player-list');
+        const startDeckSelect = document.getElementById('start-deck-select');
         const startWarning = document.getElementById('start-warning');
         const feedbackBanner = document.getElementById('feedback-banner');
         const feedbackText = document.getElementById('feedback-text');
@@ -524,6 +622,20 @@
         const trashCount = document.getElementById('trash-count');
         const manageTrashList = document.getElementById('manage-trash-list');
         const manageStudentSelect = document.getElementById('manage-student-select');
+        const manageDeckSelect = document.getElementById('manage-deck-select');
+        const renameDeckInput = document.getElementById('rename-deck-input');
+        const newDeckInput = document.getElementById('new-deck-input');
+        const addDeckBtn = document.getElementById('add-deck-btn');
+        const renameDeckBtn = document.getElementById('rename-deck-btn');
+        const deleteDeckBtn = document.getElementById('delete-deck-btn');
+        const copySourceStudentSelect = document.getElementById('copy-source-student-select');
+        const copySourceDeckSelect = document.getElementById('copy-source-deck-select');
+        const copySourceControls = document.getElementById('copy-source-controls');
+        const copySourceCardsList = document.getElementById('copy-source-cards-list');
+        const copySourceCount = document.getElementById('copy-source-count');
+        const copySelectAllBtn = document.getElementById('copy-select-all-btn');
+        const copyDeselectAllBtn = document.getElementById('copy-deselect-all-btn');
+        const copySelectedCardsBtn = document.getElementById('copy-selected-cards-btn');
         const manageCardsList = document.getElementById('manage-cards-list');
         const manageCardCount = document.getElementById('manage-card-count');
         const manageActiveCount = document.getElementById('manage-active-count');
@@ -568,7 +680,9 @@
         const STORAGE_SFX_KEY = 'hebrewVocabRunner_sfxEnabled_v2';
         const STORAGE_CLOUD_QUEUE_KEY = 'hebrewVocabRunner_cloudQueue_v1';
 
-        let players = [{ name: 'Player 1', highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck(), deletedCards: [] }];
+        const initialPlayer = { name: 'Player 1', highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck(), deletedCards: [] };
+        ensurePlayerDecks(initialPlayer);
+        let players = [initialPlayer];
         let trashPlayers = [];
         let currentPlayerName = 'Player 1';
         let teacherPin = '1234';
@@ -591,8 +705,8 @@
         let currentTargetWord = null, currentTargetLane = 1;
         let activeGates = [], activeObstacles = [], activeKeys = [];
 
-        function sanitizePlayerForCloud(playerObj) {
-            const cards = Array.isArray(playerObj.cards) ? playerObj.cards.map((c, idx) => {
+        function sanitizeCardsList(arr) {
+            return Array.isArray(arr) ? arr.map((c, idx) => {
                 let img = String(c.img || '').trim();
                 if (img.startsWith('data:') && img.length > 180000) img = '';
                 return {
@@ -603,6 +717,18 @@
                     active: c.active !== false
                 };
             }).filter(c => c.he) : [];
+        }
+
+        function sanitizePlayerForCloud(playerObj) {
+            ensurePlayerDecks(playerObj);
+            syncActiveDeckFromCards(playerObj);
+            const decks = playerObj.decks.map(d => ({
+                id: String(d.id || ('deck_' + Math.random().toString(36).slice(2, 6))),
+                name: String(d.name || 'Default Deck').trim(),
+                cards: sanitizeCardsList(d.cards)
+            }));
+            const activeDeckId = decks.some(d => d.id === playerObj.activeDeckId) ? playerObj.activeDeckId : decks[0].id;
+            const activeDeck = decks.find(d => d.id === activeDeckId) || decks[0];
             const deletedCards = pruneExpiredDeletedCards(playerObj.deletedCards).map((c, idx) => {
                 let img = String(c.img || '').trim();
                 if (img.startsWith('data:') && img.length > 180000) img = '';
@@ -624,7 +750,9 @@
                 bestStreak: Number(playerObj.bestStreak) || 0,
                 totalCorrect: Number(playerObj.totalCorrect) || 0,
                 updatedAt: Date.now(),
-                cards,
+                activeDeckId,
+                decks,
+                cards: activeDeck.cards,
                 deletedCards
             };
         }
@@ -773,21 +901,23 @@
                     snapshot.forEach(d => {
                         const data = d.data();
                         if (data && data.name) {
-                            cloudPlayers.push({
+                            const pObj = {
                                 name: String(data.name).trim(),
                                 highScore: Number(data.highScore) || 0,
                                 bestDistance: Number(data.bestDistance) || 0,
                                 points: Number(data.points) || 0,
                                 keys: Number(data.keys) || 0,
-                                cards: Array.isArray(data.cards) ? data.cards.map((c, idx) => ({
-                                    id: c.id || ('c_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
-                                    he: String(c.he || '').trim(),
-                                    en: String(c.en || '').trim(),
-                                    img: String(c.img || '').trim(),
-                                    active: c.active !== false
-                                })).filter(c => c.he) : cloneDefaultDeck(),
+                                activeDeckId: data.activeDeckId || null,
+                                decks: Array.isArray(data.decks) ? data.decks.map(dk => ({
+                                    id: String(dk.id || ('deck_' + Math.random().toString(36).slice(2, 6))),
+                                    name: String(dk.name || 'Default Deck').trim(),
+                                    cards: sanitizeCardsList(dk.cards)
+                                })) : null,
+                                cards: sanitizeCardsList(data.cards),
                                 deletedCards: pruneExpiredDeletedCards(Array.isArray(data.deletedCards) ? data.deletedCards : [])
-                            });
+                            };
+                            ensurePlayerDecks(pObj);
+                            cloudPlayers.push(pObj);
                         }
                     });
                     const trashIds = new Set(trashPlayers.map(tp => playerDocId(tp.name)));
@@ -814,14 +944,18 @@
                     snapshot.forEach(d => {
                         const data = d.data();
                         if (data && data.name) {
-                            cloudTrash.push({
+                            const tpObj = {
                                 name: String(data.name).trim(),
                                 highScore: Number(data.highScore) || 0,
                                 bestDistance: Number(data.bestDistance) || 0,
                                 points: Number(data.points) || 0,
                                 keys: Number(data.keys) || 0,
+                                activeDeckId: data.activeDeckId || null,
+                                decks: Array.isArray(data.decks) ? data.decks : null,
                                 cards: Array.isArray(data.cards) ? data.cards : cloneDefaultDeck()
-                            });
+                            };
+                            ensurePlayerDecks(tpObj);
+                            cloudTrash.push(tpObj);
                         }
                     });
                     trashPlayers = cloudTrash;
@@ -829,7 +963,9 @@
                     const beforeLen = players.length;
                     players = players.filter(p => !trashIds.has(playerDocId(p.name)));
                     if (players.length === 0 && beforeLen > 0) {
-                        players = [{ name: 'Player 1', highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck(), deletedCards: [] }];
+                        const fallback = { name: 'Player 1', highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck(), deletedCards: [] };
+                        ensurePlayerDecks(fallback);
+                        players = [fallback];
                     }
                     if (!players.some(p => p.name === currentPlayerName)) currentPlayerName = players[0].name;
                     try {
@@ -858,35 +994,45 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        players = parsed.map(p => ({
-                            name: String(p.name || 'Player').trim(),
-                            highScore: Number(p.highScore) || 0,
-                            bestDistance: Number(p.bestDistance) || 0,
-                            points: Number(p.points) || 0,
-                            keys: Number(p.keys) || 0,
-                            cards: Array.isArray(p.cards) ? p.cards.map((c, idx) => ({
-                                id: c.id || ('c_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
-                                he: String(c.he || '').trim(),
-                                en: String(c.en || '').trim(),
-                                img: String(c.img || '').trim(),
-                                active: c.active !== false
-                            })).filter(c => c.he) : cloneDefaultDeck(),
-                            deletedCards: pruneExpiredDeletedCards(Array.isArray(p.deletedCards) ? p.deletedCards : [])
-                        }));
+                        players = parsed.map(p => {
+                            const pObj = {
+                                name: String(p.name || 'Player').trim(),
+                                highScore: Number(p.highScore) || 0,
+                                bestDistance: Number(p.bestDistance) || 0,
+                                points: Number(p.points) || 0,
+                                keys: Number(p.keys) || 0,
+                                activeDeckId: p.activeDeckId || null,
+                                decks: Array.isArray(p.decks) ? p.decks.map(dk => ({
+                                    id: String(dk.id || ('deck_' + Math.random().toString(36).slice(2, 6))),
+                                    name: String(dk.name || 'Default Deck').trim(),
+                                    cards: sanitizeCardsList(dk.cards)
+                                })) : null,
+                                cards: sanitizeCardsList(p.cards),
+                                deletedCards: pruneExpiredDeletedCards(Array.isArray(p.deletedCards) ? p.deletedCards : [])
+                            };
+                            ensurePlayerDecks(pObj);
+                            return pObj;
+                        });
                     }
                 }
                 const rawTrash = localStorage.getItem(STORAGE_TRASH_KEY);
                 if (rawTrash) {
                     const parsedTrash = JSON.parse(rawTrash);
                     if (Array.isArray(parsedTrash)) {
-                        trashPlayers = parsedTrash.map(p => ({
-                            name: String(p.name || 'Player').trim(),
-                            highScore: Number(p.highScore) || 0,
-                            bestDistance: Number(p.bestDistance) || 0,
-                            points: Number(p.points) || 0,
-                            keys: Number(p.keys) || 0,
-                            cards: Array.isArray(p.cards) ? p.cards : cloneDefaultDeck()
-                        }));
+                        trashPlayers = parsedTrash.map(p => {
+                            const tpObj = {
+                                name: String(p.name || 'Player').trim(),
+                                highScore: Number(p.highScore) || 0,
+                                bestDistance: Number(p.bestDistance) || 0,
+                                points: Number(p.points) || 0,
+                                keys: Number(p.keys) || 0,
+                                activeDeckId: p.activeDeckId || null,
+                                decks: Array.isArray(p.decks) ? p.decks : null,
+                                cards: Array.isArray(p.cards) ? p.cards : cloneDefaultDeck()
+                            };
+                            ensurePlayerDecks(tpObj);
+                            return tpObj;
+                        });
                     }
                 }
                 const savedCur = localStorage.getItem(STORAGE_CURRENT_KEY);
@@ -910,6 +1056,7 @@
         }
 
         function savePlayers() {
+            players.forEach(p => syncActiveDeckFromCards(p));
             try {
                 localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
                 localStorage.setItem(STORAGE_TRASH_KEY, JSON.stringify(trashPlayers));
@@ -925,6 +1072,7 @@
         function getCurrentPlayer() {
             let p = players.find(x => x.name === currentPlayerName);
             if (!p) { p = players[0]; currentPlayerName = p.name; }
+            ensurePlayerDecks(p);
             return p;
         }
 
@@ -981,8 +1129,10 @@
         function renderPlayerList() {
             playerList.innerHTML = '';
             players.forEach(p => {
+                ensurePlayerDecks(p);
                 const active = p.name === currentPlayerName;
-                const activeCardsCount = getActiveCardsForPlayer(p).length;
+                const totalAll = getTotalCardsAcrossDecks(p);
+                const activeAll = getTotalActiveAcrossDecks(p);
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = active
@@ -991,7 +1141,7 @@
                 btn.innerHTML = `
                     <div class="flex justify-between items-center w-full">
                         <span class="truncate text-sm">${p.name}</span>
-                        <span class="text-[10px] opacity-85 shrink-0">${activeCardsCount}/${p.cards.length} active</span>
+                        <span class="text-[10px] opacity-85 shrink-0">${activeAll}/${totalAll} active (${p.decks.length} deck${p.decks.length === 1 ? '' : 's'})</span>
                     </div>
                     <div class="flex items-center gap-3 text-[11px] ${active ? 'text-indigo-100' : 'text-slate-600'}">
                         <span>🏅 Points: ${p.points || 0}</span>
@@ -1007,6 +1157,37 @@
                 });
                 playerList.appendChild(btn);
             });
+            renderStartDeckSelect();
+        }
+
+        function renderStartDeckSelect() {
+            if (!startDeckSelect) return;
+            const p = getCurrentPlayer();
+            ensurePlayerDecks(p);
+            const totalAll = getTotalCardsAcrossDecks(p);
+            const activeAll = getTotalActiveAcrossDecks(p);
+            startDeckSelect.innerHTML = '';
+
+            const allOpt = document.createElement('option');
+            allOpt.value = '__ALL__';
+            allOpt.textContent = `🌟 All Decks Combined (${activeAll}/${totalAll} active)`;
+            startDeckSelect.appendChild(allOpt);
+
+            p.decks.forEach(d => {
+                const cards = Array.isArray(d.cards) ? d.cards : [];
+                const activeCount = cards.filter(c => c.active !== false).length;
+                const opt = document.createElement('option');
+                opt.value = d.id;
+                opt.textContent = `${d.name} (${activeCount}/${cards.length} active)`;
+                startDeckSelect.appendChild(opt);
+            });
+
+            if (p.runDeckId === '__ALL__' || p.decks.some(d => d.id === p.runDeckId)) {
+                startDeckSelect.value = p.runDeckId;
+            } else {
+                p.runDeckId = p.activeDeckId;
+                startDeckSelect.value = p.activeDeckId;
+            }
         }
 
         function renderLeaderboard() {
@@ -1077,8 +1258,168 @@
                 }
             }
         }
+
+        // --- Independent Copy Cards from Another Student ---
+        function renderCopySourcePanel() {
+            if (!copySourceStudentSelect || !copySourceCardsList) return;
+            const targetPlayer = getManagedPlayer();
+            const others = players.filter(pl => pl.name !== targetPlayer.name);
+            const prevVal = copySourceStudentSelect.value;
+            copySourceStudentSelect.innerHTML = '';
+
+            if (others.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = 'No other students available yet';
+                copySourceStudentSelect.appendChild(opt);
+                copySourceCardsList.innerHTML = '';
+                copySourceControls?.classList.add('hidden');
+                copySelectedCardsBtn?.classList.add('hidden');
+                return;
+            }
+
+            const placeholderOpt = document.createElement('option');
+            placeholderOpt.value = '';
+            placeholderOpt.textContent = '— Select a student to view cards —';
+            copySourceStudentSelect.appendChild(placeholderOpt);
+
+            const allOpt = document.createElement('option');
+            allOpt.value = '__ALL__';
+            allOpt.textContent = 'All other students';
+            copySourceStudentSelect.appendChild(allOpt);
+
+            others.forEach(pl => {
+                ensurePlayerDecks(pl);
+                const totalCards = pl.decks.reduce((sum, d) => sum + (Array.isArray(d.cards) ? d.cards.length : 0), 0);
+                const opt = document.createElement('option');
+                opt.value = pl.name;
+                opt.textContent = `${pl.name} (${totalCards} cards)`;
+                copySourceStudentSelect.appendChild(opt);
+            });
+            copySourceStudentSelect.value = (prevVal === '__ALL__' || others.some(pl => pl.name === prevVal)) ? prevVal : '';
+            renderCopySourceDeckSelect();
+        }
+
+        function renderCopySourceDeckSelect() {
+            if (!copySourceDeckSelect) return;
+            const targetPlayer = getManagedPlayer();
+            const srcVal = copySourceStudentSelect.value;
+            if (!srcVal) {
+                copySourceDeckSelect.classList.add('hidden');
+                copySourceDeckSelect.innerHTML = '';
+                renderCopySourceCards();
+                return;
+            }
+            const sources = srcVal === '__ALL__'
+                ? players.filter(pl => pl.name !== targetPlayer.name)
+                : players.filter(pl => pl.name === srcVal && pl.name !== targetPlayer.name);
+
+            const prevDeckVal = copySourceDeckSelect.value;
+            copySourceDeckSelect.innerHTML = '';
+
+            const deckPlaceholderOpt = document.createElement('option');
+            deckPlaceholderOpt.value = '';
+            deckPlaceholderOpt.textContent = '— Choose a deck to view cards —';
+            copySourceDeckSelect.appendChild(deckPlaceholderOpt);
+
+            const allDecksOpt = document.createElement('option');
+            allDecksOpt.value = '__ALL__';
+            allDecksOpt.textContent = 'All decks';
+            copySourceDeckSelect.appendChild(allDecksOpt);
+
+            sources.forEach(pl => {
+                ensurePlayerDecks(pl);
+                pl.decks.forEach(d => {
+                    const opt = document.createElement('option');
+                    opt.value = `${pl.name}:::${d.id}`;
+                    opt.textContent = srcVal === '__ALL__'
+                        ? `${pl.name} — ${d.name} (${Array.isArray(d.cards) ? d.cards.length : 0} cards)`
+                        : `${d.name} (${Array.isArray(d.cards) ? d.cards.length : 0} cards)`;
+                    copySourceDeckSelect.appendChild(opt);
+                });
+            });
+
+            copySourceDeckSelect.value = Array.from(copySourceDeckSelect.options).some(o => o.value === prevDeckVal) ? prevDeckVal : '';
+            copySourceDeckSelect.classList.remove('hidden');
+            renderCopySourceCards();
+        }
+
+        function updateCopySelectedCount() {
+            const checked = copySourceCardsList.querySelectorAll('.copy-card-cb:checked').length;
+            if (copySourceCount) copySourceCount.textContent = `${checked} selected`;
+            copySelectedCardsBtn?.classList.toggle('hidden', checked === 0);
+        }
+
+        function renderCopySourceCards() {
+            if (!copySourceCardsList) return;
+            const targetPlayer = getManagedPlayer();
+            const srcVal = copySourceStudentSelect.value;
+            if (!srcVal) {
+                copySourceCardsList.innerHTML = '<div class="text-[11px] font-bold text-sky-700/80 text-center py-2">Choose a student above to view their decks and cards.</div>';
+                copySourceControls?.classList.add('hidden');
+                copySelectedCardsBtn?.classList.add('hidden');
+                return;
+            }
+            const deckFilter = copySourceDeckSelect ? copySourceDeckSelect.value : '';
+            if (!deckFilter) {
+                copySourceCardsList.innerHTML = '<div class="text-[11px] font-bold text-sky-700/80 text-center py-2">Now choose a deck above to view its cards.</div>';
+                copySourceControls?.classList.add('hidden');
+                copySelectedCardsBtn?.classList.add('hidden');
+                return;
+            }
+            const sources = srcVal === '__ALL__'
+                ? players.filter(pl => pl.name !== targetPlayer.name)
+                : players.filter(pl => pl.name === srcVal && pl.name !== targetPlayer.name);
+            copySourceCardsList.innerHTML = '';
+            const entries = [];
+            sources.forEach(pl => {
+                ensurePlayerDecks(pl);
+                pl.decks.forEach(d => {
+                    if (deckFilter !== '__ALL__' && `${pl.name}:::${d.id}` !== deckFilter) return;
+                    (d.cards || []).forEach(c => entries.push({ card: c, owner: pl.name, deckName: d.name }));
+                });
+            });
+            copySourceControls?.classList.toggle('hidden', entries.length === 0);
+            if (entries.length === 0) {
+                copySourceCardsList.innerHTML = '<div class="text-[11px] font-bold text-slate-500 text-center py-2">No cards to copy from this selection.</div>';
+                copySelectedCardsBtn?.classList.add('hidden');
+                return;
+            }
+            entries.forEach(({ card, owner, deckName }, idx) => {
+                const row = document.createElement('label');
+                row.className = 'flex items-center gap-2 bg-white border border-sky-200 rounded-xl p-1.5 cursor-pointer hover:bg-sky-100/50';
+                row.innerHTML = `
+                    <input type="checkbox" class="copy-card-cb w-4 h-4 accent-sky-600 shrink-0" data-idx="${idx}" />
+                    <div class="w-8 h-8 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-sm">
+                        ${card.img ? `<img src="${card.img}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${card.he}</div>
+                        <div class="text-[10px] text-slate-500 truncate">${card.en || '(No translation)'} · ${owner} (${deckName})</div>
+                    </div>`;
+                row.querySelector('.copy-card-cb').addEventListener('change', updateCopySelectedCount);
+                copySourceCardsList.appendChild(row);
+            });
+            copySourceCardsList._entries = entries;
+            updateCopySelectedCount();
+        }
+
         function renderManageCards() {
             const p = getManagedPlayer();
+            ensurePlayerDecks(p);
+            if (manageDeckSelect) {
+                manageDeckSelect.innerHTML = '';
+                p.decks.forEach(d => {
+                    const opt = document.createElement('option');
+                    opt.value = d.id;
+                    opt.textContent = `${d.name} (${Array.isArray(d.cards) ? d.cards.length : 0} cards)`;
+                    manageDeckSelect.appendChild(opt);
+                });
+                manageDeckSelect.value = p.activeDeckId;
+            }
+            if (renameDeckInput) {
+                renameDeckInput.value = getActiveDeck(p).name;
+            }
             p.deletedCards = pruneExpiredDeletedCards(p.deletedCards);
             const activeCount = getActiveCardsForPlayer(p).length;
             manageCardCount.textContent = p.cards.length;
@@ -1120,6 +1461,7 @@
                 });
                 row.querySelector('.del-card-btn').addEventListener('click', () => {
                     p.cards = p.cards.filter(x => x.id !== c.id);
+                    syncActiveDeckFromCards(p);
                     if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
                     p.deletedCards.unshift({ ...c, deletedAt: Date.now() });
                     savePlayers(); renderManageCards(); renderPlayerList();
@@ -1150,6 +1492,7 @@
                         const restored = p.deletedCards.splice(idx, 1)[0];
                         delete restored.deletedAt;
                         p.cards.unshift(restored);
+                        syncActiveDeckFromCards(p);
                         savePlayers(); renderManageCards(); renderPlayerList();
                     });
                     trow.querySelector('.perm-del-card-btn').addEventListener('click', () => {
@@ -1159,6 +1502,8 @@
                     manageCardTrashList.appendChild(trow);
                 });
             }
+
+            renderCopySourcePanel();
         }
 
         // --- Audio Synthesizer (10 Tracks) ---
@@ -1366,11 +1711,9 @@
             const minObsBuffer = 24;
 
             const isPositionClear = (candidateZ, lane) => {
-                // Keep a generous distance from all gates
                 if (activeGates.some(g => Math.abs(g.mesh.position.z - candidateZ) < minGateBuffer)) {
                     return false;
                 }
-                // Keep a generous distance from all obstacles (especially in the same lane)
                 for (const obs of activeObstacles) {
                     const obsZ = obs.mesh.position.z;
                     const halfL = obs.type === 'train' ? (obs.length / 2 + (obs.hasRamp ? 6 : 2)) : 6;
@@ -1403,7 +1746,6 @@
                 if (foundClearSpot) break;
             }
 
-            // Fallback: pick a Z well past the nearest gate/obstacle cluster
             if (!foundClearSpot) {
                 let furthestZ = -maxZ;
                 activeObstacles.forEach(obs => {
@@ -1579,8 +1921,7 @@
 
         function spawnNextWave() {
             const p = getCurrentPlayer();
-            const activeDeck = getActiveCardsForPlayer(p);
-            const deck = activeDeck.length >= 3 ? activeDeck : p.cards;
+            const deck = getRunCardsForPlayer(p);
             if (!deck || deck.length < 3) {
                 endGame();
                 return;
@@ -1849,8 +2190,7 @@
 
         function startGame() {
             const p = getCurrentPlayer();
-            const activeDeck = getActiveCardsForPlayer(p);
-            const deck = activeDeck.length >= 3 ? activeDeck : p.cards;
+            const deck = getRunCardsForPlayer(p);
             if (!deck || deck.length < 3) {
                 startWarning.textContent = 'Add at least 3 vocabulary cards in Manage → Cards before starting!';
                 startWarning.classList.remove('hidden');
@@ -2022,6 +2362,14 @@
         });
 
         // --- Start Screen: Add Player, Gate Mode & Music Tab ---
+        if (startDeckSelect) {
+            startDeckSelect.addEventListener('change', () => {
+                const p = getCurrentPlayer();
+                p.runDeckId = startDeckSelect.value;
+                savePlayers();
+                renderPlayerList();
+            });
+        }
         if (addPlayerBtn && newPlayerInput) {
             const handleAddPlayer = () => {
                 const name = newPlayerInput.value.trim();
@@ -2032,6 +2380,7 @@
                     return;
                 }
                 const newP = { name, highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck(), deletedCards: [] };
+                ensurePlayerDecks(newP);
                 players.push(newP);
                 currentPlayerName = newP.name;
                 newPlayerInput.value = '';
@@ -2072,6 +2421,7 @@
                     return;
                 }
                 const newP = { name, highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck(), deletedCards: [] };
+                ensurePlayerDecks(newP);
                 players.push(newP);
                 currentPlayerName = newP.name;
                 manageNewPlayerInput.value = '';
@@ -2090,13 +2440,16 @@
             if (!managePlayersList) return;
             managePlayersList.innerHTML = '';
             players.forEach(p => {
+                ensurePlayerDecks(p);
+                const totalAll = getTotalCardsAcrossDecks(p);
+                const activeAll = getTotalActiveAcrossDecks(p);
                 const row = document.createElement('div');
                 row.className = 'flex flex-col gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5';
                 row.innerHTML = `
                     <div class="flex items-center justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                            <div class="font-bold text-sm text-slate-900 truncate">${p.name}</div>
-                            <div class="text-[11px] font-bold text-slate-500">🏆 ${p.highScore || 0} · 🃏 ${p.cards.length} cards</div>
+                            <input type="text" maxlength="16" class="edit-name-input w-full px-2 py-0.5 rounded-lg border border-slate-300 bg-white font-bold text-sm text-slate-900 focus:outline-none focus:border-indigo-500" value="${p.name}" title="Edit student name" />
+                            <div class="text-[11px] font-bold text-slate-500 mt-0.5">🏆 ${p.highScore || 0} · 🃏 ${activeAll}/${totalAll} active (${p.decks.length} deck${p.decks.length === 1 ? '' : 's'})</div>
                         </div>
                         <button class="del-player-btn px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-lg text-[11px] font-bold shrink-0">Delete</button>
                     </div>
@@ -2110,11 +2463,35 @@
                         <button class="save-stats-btn ml-auto px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-white rounded-lg text-[11px] font-bold shrink-0">Save</button>
                     </div>`;
                 row.querySelector('.save-stats-btn').addEventListener('click', () => {
+                    const oldName = p.name;
+                    const newName = (row.querySelector('.edit-name-input').value || '').trim();
                     const newPts = Math.max(0, parseInt(row.querySelector('.edit-points-input').value, 10) || 0);
                     const newKeys = Math.max(0, parseInt(row.querySelector('.edit-keys-input').value, 10) || 0);
+                    if (!newName) {
+                        showFeedback('Student name cannot be empty!', 'border-rose-400');
+                        return;
+                    }
+                    if (newName.toLowerCase() !== oldName.toLowerCase() && players.some(x => x !== p && x.name.toLowerCase() === newName.toLowerCase())) {
+                        showFeedback('Another student already has that name!', 'border-rose-400');
+                        return;
+                    }
+                    if (newName !== oldName) {
+                        p.name = newName;
+                        if (currentPlayerName === oldName) currentPlayerName = newName;
+                    }
                     p.points = newPts;
                     p.keys = newKeys;
                     savePlayers();
+                    if (newName !== oldName) {
+                        const oldId = playerDocId(oldName);
+                        const newId = playerDocId(newName);
+                        savePlayerToCloud(p).then(() => {
+                            if (oldId !== newId) deletePlayerFromCloud(oldName);
+                        });
+                    }
+                    renderManagePlayers();
+                    populateStudentSelect();
+                    renderManageCards();
                     renderPlayerList();
                     updateHUD();
                     showFeedback(`✅ Updated ${p.name}: ${newPts} pts, ${newKeys} keys`, 'border-emerald-400');
@@ -2216,24 +2593,154 @@
         });
 
         manageStudentSelect?.addEventListener('change', () => { resetCardForm(); renderManageCards(); });
+        manageDeckSelect?.addEventListener('change', () => {
+            const p = getManagedPlayer();
+            ensurePlayerDecks(p);
+            const chosen = p.decks.find(d => d.id === manageDeckSelect.value);
+            if (chosen) {
+                p.activeDeckId = chosen.id;
+                p.cards = chosen.cards;
+                resetCardForm();
+                savePlayers();
+                renderManageCards();
+                renderPlayerList();
+            }
+        });
+        addDeckBtn?.addEventListener('click', () => {
+            const name = (newDeckInput?.value || '').trim();
+            if (!name) {
+                if (newDeckInput) {
+                    newDeckInput.focus();
+                    newDeckInput.placeholder = 'Type deck name here...';
+                    newDeckInput.classList.add('ring-2', 'ring-amber-400');
+                    setTimeout(() => newDeckInput.classList.remove('ring-2', 'ring-amber-400'), 1400);
+                }
+                showFeedback('Type a name for the new deck first!', 'border-amber-400');
+                return;
+            }
+            const p = getManagedPlayer();
+            ensurePlayerDecks(p);
+            const newId = 'deck_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            p.decks.push({ id: newId, name, cards: [] });
+            p.activeDeckId = newId;
+            p.cards = p.decks[p.decks.length - 1].cards;
+            newDeckInput.value = '';
+            resetCardForm();
+            savePlayers();
+            renderManageCards();
+            renderPlayerList();
+            showFeedback(`📚 Created deck "${name}" for ${p.name}`, 'border-indigo-400');
+        });
+        renameDeckBtn?.addEventListener('click', () => {
+            const p = getManagedPlayer();
+            const activeDeck = getActiveDeck(p);
+            const newName = (renameDeckInput?.value || '').trim();
+            if (!newName) {
+                if (renameDeckInput) {
+                    renameDeckInput.focus();
+                    renameDeckInput.classList.add('ring-2', 'ring-amber-400');
+                    setTimeout(() => renameDeckInput.classList.remove('ring-2', 'ring-amber-400'), 1400);
+                }
+                showFeedback('Type a new name for the current deck first!', 'border-amber-400');
+                return;
+            }
+            activeDeck.name = newName;
+            savePlayers();
+            renderManageCards();
+            renderPlayerList();
+            showFeedback(`✏️ Renamed deck to "${newName}"`, 'border-indigo-400');
+        });
+        renameDeckInput?.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                renameDeckBtn?.click();
+            }
+        });
+        newDeckInput?.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addDeckBtn?.click();
+            }
+        });
+        deleteDeckBtn?.addEventListener('click', () => {
+            const p = getManagedPlayer();
+            ensurePlayerDecks(p);
+            if (p.decks.length <= 1) {
+                showFeedback('Each student must keep at least 1 deck!', 'border-rose-400');
+                return;
+            }
+            const activeDeck = getActiveDeck(p);
+            const removedCards = Array.isArray(activeDeck.cards) ? activeDeck.cards : [];
+            if (removedCards.length > 0) {
+                if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
+                removedCards.forEach(c => p.deletedCards.unshift({ ...c, deletedAt: Date.now() }));
+            }
+            p.decks = p.decks.filter(d => d.id !== activeDeck.id);
+            p.activeDeckId = p.decks[0].id;
+            p.cards = p.decks[0].cards;
+            resetCardForm();
+            savePlayers();
+            renderManageCards();
+            renderPlayerList();
+            showFeedback(`🗑️ Deleted deck "${activeDeck.name}"${removedCards.length ? ' (cards moved to Recycling Bin)' : ''}`, 'border-amber-400');
+        });
+        copySourceStudentSelect?.addEventListener('change', renderCopySourceDeckSelect);
+        copySourceDeckSelect?.addEventListener('change', renderCopySourceCards);
+        copySelectAllBtn?.addEventListener('click', () => {
+            copySourceCardsList?.querySelectorAll('.copy-card-cb').forEach(cb => { cb.checked = true; });
+            updateCopySelectedCount();
+        });
+        copyDeselectAllBtn?.addEventListener('click', () => {
+            copySourceCardsList?.querySelectorAll('.copy-card-cb').forEach(cb => { cb.checked = false; });
+            updateCopySelectedCount();
+        });
+        copySelectedCardsBtn?.addEventListener('click', () => {
+            const entries = copySourceCardsList?._entries || [];
+            const checked = Array.from(copySourceCardsList?.querySelectorAll('.copy-card-cb:checked') || []);
+            if (checked.length === 0) return;
+            const targetPlayer = getManagedPlayer();
+            const activeDeck = getActiveDeck(targetPlayer);
+            const copies = checked.map((cb, i) => {
+                const idx = parseInt(cb.getAttribute('data-idx'), 10);
+                const src = entries[idx]?.card;
+                if (!src) return null;
+                return {
+                    id: 'c_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 6),
+                    he: String(src.he || ''),
+                    en: String(src.en || ''),
+                    img: String(src.img || ''),
+                    active: true
+                };
+            }).filter(Boolean);
+            activeDeck.cards = [...copies, ...(Array.isArray(activeDeck.cards) ? activeDeck.cards : [])];
+            targetPlayer.cards = activeDeck.cards;
+            savePlayers();
+            renderManageCards();
+            renderPlayerList();
+            showFeedback(`✅ Copied ${copies.length} independent card(s) into "${activeDeck.name}"!`, 'border-sky-400');
+        });
+
         selectAllCardsBtn?.addEventListener('click', () => {
             const p = getManagedPlayer();
             p.cards.forEach(c => c.active = true);
+            syncActiveDeckFromCards(p);
             savePlayers(); renderManageCards(); renderPlayerList();
         });
         deselectAllCardsBtn?.addEventListener('click', () => {
             const p = getManagedPlayer();
             p.cards.forEach(c => c.active = false);
+            syncActiveDeckFromCards(p);
             savePlayers(); renderManageCards(); renderPlayerList();
         });
         document.getElementById('reset-deck-btn')?.addEventListener('click', () => {
             const p = getManagedPlayer();
-            p.cards.forEach(c => {
-                if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
-                p.deletedCards.unshift({ ...c, deletedAt: Date.now() });
-            });
-            p.cards = [];
+            const activeDeck = getActiveDeck(p);
+            if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
+            p.cards.forEach(c => p.deletedCards.unshift({ ...c, deletedAt: Date.now() }));
+            activeDeck.cards = [];
+            p.cards = activeDeck.cards;
             savePlayers(); renderManageCards(); renderPlayerList();
+            showFeedback(`♻️ Cleared "${activeDeck.name}" (cards moved to Recycling Bin)`, 'border-amber-400');
         });
 
         cardCancelEditBtn?.addEventListener('click', resetCardForm);
@@ -2265,6 +2772,7 @@
             } else {
                 p.cards.unshift({ id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), he, en, img, active: true });
             }
+            syncActiveDeckFromCards(p);
             resetCardForm();
             savePlayers();
             renderManageCards();
@@ -2276,7 +2784,6 @@
             const lines = String(raw || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
             const results = [];
 
-            // Auto-detect 3-line format (Hebrew / English / Image URL) when lines have no tab/pipe/comma delimiters
             const looksLike3Line = format === 'auto'
                 && lines.length >= 3
                 && lines.length % 3 === 0
@@ -2297,9 +2804,7 @@
                 const parts = line.includes('\t') ? line.split('\t') : (line.includes('|') ? line.split('|') : line.split(','));
                 const cols = parts.map(s => s.trim()).filter((s, i) => i === 0 ? s.length > 0 : true);
                 if (!cols[0]) continue;
-                // Skip accidental header rows like "Hebrew, English, Image"
                 if (/^(hebrew|word|term|עברית)$/i.test(cols[0]) && /^(english|translation|meaning)$/i.test(cols[1] || '')) continue;
-                // If a single line is just a lone URL, attach it to the previous card instead of creating a new blank card
                 if (cols.length === 1 && /^https?:\/\//i.test(cols[0]) && results.length > 0 && !results[results.length - 1].img) {
                     results[results.length - 1].img = cols[0];
                     continue;
@@ -2360,14 +2865,26 @@
             batchPreviewPanel.classList.add('hidden');
         });
         batchImportBtn?.addEventListener('click', () => {
-            if (stagedBatchCards.length === 0) return;
+            if (stagedBatchCards.length === 0) {
+                stagedBatchCards = parseBatchText(batchInput?.value || '', batchFormatSelect?.value || 'auto');
+            }
+            if (stagedBatchCards.length === 0) {
+                showFeedback('No cards found to import. Check the format dropdown!', 'border-rose-400');
+                return;
+            }
             const p = getManagedPlayer();
+            const activeDeck = getActiveDeck(p);
             const withIds = stagedBatchCards.map((c, idx) => ({
                 id: 'c_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6),
                 he: c.he, en: c.en, img: c.img, active: true
             }));
-            if (batchModeSelect?.value === 'replace') p.cards = withIds;
-            else p.cards = [...withIds, ...p.cards];
+            if (batchModeSelect?.value === 'replace') {
+                activeDeck.cards = withIds;
+            } else {
+                activeDeck.cards = [...withIds, ...(Array.isArray(activeDeck.cards) ? activeDeck.cards : [])];
+            }
+            p.cards = activeDeck.cards;
+            const importedCount = withIds.length;
             stagedBatchCards = [];
             batchInput.value = '';
             batchPreviewPanel.classList.add('hidden');
@@ -2375,6 +2892,7 @@
             savePlayers();
             renderManageCards();
             renderPlayerList();
+            showFeedback(`✅ Imported ${importedCount} card(s) into "${activeDeck.name}"!`, 'border-emerald-400');
         });
 
         // --- Change Teacher PIN ---
