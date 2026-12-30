@@ -1186,6 +1186,11 @@
         if (onDone) onDone();
         return;
       }
+      const VOICED_TH_WORDS = new Set([
+        'THIS', 'THAT', 'THEM', 'THEN', 'THAN', 'THE', 'THEY', 'THEIR',
+        'THERE', 'THESE', 'THOSE', 'THUS', 'WITH', 'BATHE', 'SMOOTH', 'BREATHE'
+      ]);
+      const builtWordUpper = units.join('').toUpperCase();
       let idx = 0;
       const step = () => {
         if (sessionId !== speechSessionId || !soundEnabled) return;
@@ -1193,7 +1198,10 @@
           if (onDone) onDone();
           return;
         }
-        const unit = String(units[idx] || '').toLowerCase();
+        let unit = String(units[idx] || '').toLowerCase();
+        if (unit === 'th' && VOICED_TH_WORDS.has(builtWordUpper)) {
+          unit = 'th_voiced';
+        }
         idx++;
 
         if (activeAudio) {
