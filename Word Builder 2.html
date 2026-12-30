@@ -218,13 +218,6 @@
 
     .word-pic-card img { width: 100%; height: 100%; object-fit: cover; }
     .word-pic-emoji { font-size: 4rem; line-height: 1; }
-    .word-pic-loading {
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--primary);
-      text-align: center;
-      padding: 8px;
-    }
 
     .feedback {
       min-height: 28px;
@@ -510,6 +503,7 @@
         <button id="toggle-mnemonics-btn" class="pill-btn" type="button">Mnemonics: OFF</button>
         <button id="open-task-btn" class="pill-btn active" type="button">📋 Select &amp; Order Words</button>
       </div>
+      <input id="word-audio-file-input" type="file" accept="audio/*" style="display:none;" />
 
       <div id="mode-selector" class="mode-row">
         <span class="mode-label">Mode</span>
@@ -577,6 +571,21 @@
       <div class="mode-row">
         <span class="mode-label">My Words</span>
         <button id="open-my-words-btn" class="pill-btn active" type="button">📚 Manage My Words (Add / Batch Import / View by Level)</button>
+        <button id="open-bin-btn" class="pill-btn" type="button">🗑️ Recycle Bin (0)</button>
+      </div>
+
+      <div id="visible-levels-row" class="mode-row">
+        <span class="mode-label">Visible Levels</span>
+        <button class="pill-btn active" type="button" data-vlevel="cvc-1">CVC L1</button>
+        <button class="pill-btn active" type="button" data-vlevel="cvc-2">CVC L2</button>
+        <button class="pill-btn active" type="button" data-vlevel="cvc-3">CVC L3</button>
+        <button class="pill-btn active" type="button" data-vlevel="digraph">Digraphs</button>
+        <button class="pill-btn active" type="button" data-vlevel="ccvc">CCVC</button>
+        <button class="pill-btn active" type="button" data-vlevel="cvcc">CVCC</button>
+        <button class="pill-btn active" type="button" data-vlevel="ccvcc">CCVCC</button>
+        <button class="pill-btn active" type="button" data-vlevel="cccvc">CCCVC</button>
+        <button class="pill-btn active" type="button" data-vlevel="cccvcc">CCCVCC+</button>
+        <button class="pill-btn active" type="button" data-vlevel="letter-id">Find the Letter</button>
       </div>
     </div>
 
@@ -593,6 +602,7 @@
         <button class="pill-btn" type="button" data-slevel="cccvcc">CCCVCC+</button>
         <button class="pill-btn" type="button" data-slevel="letter-id">Find the Letter</button>
         <button id="student-suffix-btn" class="pill-btn" type="button">Suffix: OFF</button>
+        <button id="student-mnemonics-btn" class="pill-btn" type="button" style="display:none;">Mnemonics: OFF</button>
       </div>
 
       <div class="progress-row">
@@ -746,6 +756,26 @@
     </div>
   </div>
 
+  <!-- 7-Day Recycle Bin Modal -->
+  <div id="bin-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">🗑️ Recycle Bin (7-Day Hold)</h2>
+        <button id="close-bin-btn" class="icon-btn" type="button">✖</button>
+      </div>
+      <div style="font-size:0.84rem; color:var(--muted);">
+        Deleted words, letters, student names, and recordings stay here for <strong>7 days</strong> before being automatically removed.
+      </div>
+      <div class="task-col" style="max-height:48vh; min-height:180px;">
+        <div id="bin-items-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <button id="empty-bin-btn" class="pill-btn danger" type="button">Empty Bin Now</button>
+        <button id="done-bin-btn" class="primary-btn" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Firebase Firestore Integration -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
@@ -778,6 +808,48 @@
       const app = initializeApp(firebaseConfig);
       const db = getFirestore(app);
       const playersRef = collection(db, 'players');
+      const customAudioRef = collection(db, 'custom_audio');
+
+      window.saveCustomAudioToCloud = async function (key, dataUrl) {
+        if (!key || !dataUrl) return;
+        try {
+          setSyncBadge('sync-wait', '⏳ Syncing...');
+          await setDoc(doc(db, 'custom_audio', encodeURIComponent(key)), {
+            key,
+            dataUrl,
+            updatedAt: serverTimestamp()
+          });
+          setSyncBadge('sync-ok', '☁ Synced');
+        } catch (err) {
+          console.warn('Cloud audio save failed:', err);
+          setSyncBadge('sync-off', '⚠ Offline');
+        }
+      };
+
+      window.deleteCustomAudioFromCloud = async function (key) {
+        if (!key) return;
+        try {
+          setSyncBadge('sync-wait', '⏳ Syncing...');
+          await deleteDoc(doc(db, 'custom_audio', encodeURIComponent(key)));
+          setSyncBadge('sync-ok', '☁ Synced');
+        } catch (err) {
+          console.warn('Cloud audio delete failed:', err);
+          setSyncBadge('sync-off', '⚠ Offline');
+        }
+      };
+
+      onSnapshot(customAudioRef, (audioSnap) => {
+        const map = {};
+        audioSnap.forEach(d => {
+          const data = d.data();
+          if (data && data.key && data.dataUrl) map[data.key] = data.dataUrl;
+        });
+        if (typeof window.mergeCloudCustomAudio === 'function') {
+          window.mergeCloudCustomAudio(map);
+        }
+      }, (err) => {
+        console.warn('Custom audio listener error:', err);
+      });
 
       window.savePlayerToCloud = async function (student, forceScore = false) {
         if (!student || !student.name) return;
@@ -798,6 +870,7 @@
             vowelTeamOnly: Boolean(student.vowelTeamOnly),
             vowelTeamFillMode: Boolean(student.vowelTeamFillMode),
             selectedStudentLevels: Array.isArray(student.selectedStudentLevels) ? student.selectedStudentLevels : ['cvc-1'],
+            visibleStudentLevels: Array.isArray(student.visibleStudentLevels) && student.visibleStudentLevels.length ? student.visibleStudentLevels : ['cvc-1', 'cvc-2', 'cvc-3', 'digraph', 'ccvc', 'cvcc', 'ccvcc', 'cccvc', 'cccvcc', 'letter-id'],
             useSuffixMode: Boolean(student.useSuffixMode),
             customTaskQueues: student.customTaskQueues || {},
             letterChoicesCount: Number(student.letterChoicesCount) || 3,
@@ -864,14 +937,139 @@
 
   <!-- Main Game Script -->
   <script>
+    // DOM Element References
+    const studentSelect = document.getElementById('student-select');
+    const pointsBadge = document.getElementById('points-badge');
+    const soundToggleBtn = document.getElementById('sound-toggle-btn');
+    const teacherToggleBtn = document.getElementById('teacher-toggle-btn');
+    const teacherPanel = document.getElementById('teacher-panel');
+    const newStudentInput = document.getElementById('new-student-input');
+    const addStudentBtn = document.getElementById('add-student-btn');
+    const removeStudentBtn = document.getElementById('remove-student-btn');
+    const resetScoreBtn = document.getElementById('reset-score-btn');
+    const toggleCaseBtn = document.getElementById('toggle-case-btn');
+    const toggleMnemonicsBtn = document.getElementById('toggle-mnemonics-btn');
+    const openTaskBtn = document.getElementById('open-task-btn');
+    const wordAudioFileInput = document.getElementById('word-audio-file-input');
+    const modeSelector = document.getElementById('mode-selector');
+    const toggleSuffixBtn = document.getElementById('toggle-suffix-btn');
+    const letterIdRow = document.getElementById('letter-id-row');
+    const toggleLetterShuffleBtn = document.getElementById('toggle-letter-shuffle-btn');
+    const openLetterTaskBtn = document.getElementById('open-letter-task-btn');
+    const cvcLevelRow = document.getElementById('cvc-level-row');
+    const toggleDigraphBtn = document.getElementById('toggle-digraph-btn');
+    const vowelFilterRow = document.getElementById('vowel-filter-row');
+    const digraphFilterRow = document.getElementById('digraph-filter-row');
+    const toggleVtOuowBtn = document.getElementById('toggle-vt-ouow-btn');
+    const toggleVtAuawBtn = document.getElementById('toggle-vt-auaw-btn');
+    const toggleVtOioyBtn = document.getElementById('toggle-vt-oioy-btn');
+    const toggleVtOnlyBtn = document.getElementById('toggle-vt-only-btn');
+    const toggleVtFillBtn = document.getElementById('toggle-vt-fill-btn');
+    const customSuffixInput = document.getElementById('custom-suffix-input');
+    const addSuffixBtn = document.getElementById('add-suffix-btn');
+    const suffixChipsContainer = document.getElementById('suffix-chips-container');
+    const openMyWordsBtn = document.getElementById('open-my-words-btn');
+    const visibleLevelsRow = document.getElementById('visible-levels-row');
+    const studentLevelBar = document.getElementById('student-level-bar');
+    const studentSuffixBtn = document.getElementById('student-suffix-btn');
+    const studentMnemonicsBtn = document.getElementById('student-mnemonics-btn');
+    const modeDisplay = document.getElementById('mode-display');
+    const progressDisplay = document.getElementById('progress-display');
+    const wordPicCard = document.getElementById('word-pic-card');
+    const feedbackEl = document.getElementById('feedback');
+    const slotsRow = document.getElementById('slots-row');
+    const trayArea = document.getElementById('tray-area');
+    const hearWordBtn = document.getElementById('hear-word-btn');
+    const skipWordBtn = document.getElementById('skip-word-btn');
+    const checkWordBtn = document.getElementById('check-word-btn');
+    const nextWordBtn = document.getElementById('next-word-btn');
+    const playAgainBtn = document.getElementById('play-again-btn');
+
+    const pinModal = document.getElementById('pin-modal');
+    const closePinBtn = document.getElementById('close-pin-btn');
+    const cancelPinBtn = document.getElementById('cancel-pin-btn');
+    const submitPinBtn = document.getElementById('submit-pin-btn');
+    const pinInput = document.getElementById('pin-input');
+    const pinError = document.getElementById('pin-error');
+
+    const taskModal = document.getElementById('task-modal');
+    const taskModalTitle = document.getElementById('task-modal-title');
+    const closeTaskBtn = document.getElementById('close-task-btn');
+    const taskLevelFilter = document.getElementById('task-level-filter');
+    const inventoryCountBadge = document.getElementById('inventory-count-badge');
+    const queueCountBadge = document.getElementById('queue-count-badge');
+    const taskAvailableList = document.getElementById('task-available-list');
+    const taskSelectedList = document.getElementById('task-selected-list');
+    const clearTaskBtn = document.getElementById('clear-task-btn');
+    const startTaskBtn = document.getElementById('start-task-btn');
+
+    const letterTaskModal = document.getElementById('letter-task-modal');
+    const closeLetterTaskBtn = document.getElementById('close-letter-task-btn');
+    const letterQueueCountBadge = document.getElementById('letter-queue-count-badge');
+    const letterAvailableList = document.getElementById('letter-available-list');
+    const letterSelectedList = document.getElementById('letter-selected-list');
+    const clearLetterTaskBtn = document.getElementById('clear-letter-task-btn');
+    const startLetterTaskBtn = document.getElementById('start-letter-task-btn');
+
+    const myWordsModal = document.getElementById('my-words-modal');
+    const closeMyWordsBtn = document.getElementById('close-my-words-btn');
+    const doneMyWordsBtn = document.getElementById('done-my-words-btn');
+    const myWordsLevelSelect = document.getElementById('my-words-level-select');
+    const myWordsCountBadge = document.getElementById('my-words-count-badge');
+    const myWordsImportInput = document.getElementById('my-words-import-input');
+    const myWordsAddBtn = document.getElementById('my-words-add-btn');
+    const myWordsList = document.getElementById('my-words-list');
+    const wordImageFileInput = document.getElementById('word-image-file-input');
+    const downloadMasterListBtn = document.getElementById('download-master-list-btn');
+    const openBinBtn = document.getElementById('open-bin-btn');
+    const binModal = document.getElementById('bin-modal');
+    const closeBinBtn = document.getElementById('close-bin-btn');
+    const doneBinBtn = document.getElementById('done-bin-btn');
+    const emptyBinBtn = document.getElementById('empty-bin-btn');
+    const binItemsList = document.getElementById('bin-items-list');
+
+    // Speech & Audio Helpers
+    let preferredVoice = null;
+    let activeAudio = null;
+    let pendingPromptTimer = null;
+    let pendingSpeakTimer = null;
+    let speechSessionId = 0;
+
+    function pickPreferredVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      return voices.find(v => /en[-_]US/i.test(v.lang) && /Samantha|Alex|Google|Natural|Aria|Jenny/i.test(v.name))
+        || voices.find(v => /en[-_]US/i.test(v.lang))
+        || voices.find(v => /^en/i.test(v.lang))
+        || null;
+    }
+
+    function speakText(text, rate = 0.88, onEnd = null) {
+      if (!soundEnabled || !('speechSynthesis' in window)) {
+        if (onEnd) onEnd();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = rate;
+      if (!preferredVoice) preferredVoice = pickPreferredVoice();
+      if (preferredVoice) utter.voice = preferredVoice;
+      if (onEnd) utter.onend = onEnd;
+      window.speechSynthesis.speak(utter);
+    }
+
     const TEACHER_PIN = '1234';
     const STORAGE_KEY = 'cvc_builder_students_v2';
     const SUFFIX_STORAGE_KEY = 'cvc_builder_custom_suffixes_v1';
     const IMAGE_CACHE_KEY = 'cvc_builder_word_images_v1';
     const CUSTOM_WORDS_STORAGE_KEY = 'cvc_builder_custom_words_v1';
     const DELETED_WORDS_STORAGE_KEY = 'cvc_builder_deleted_words_v1';
+    const RECYCLE_BIN_STORAGE_KEY = 'cvc_builder_recycle_bin_v1';
+    const BIN_RETENTION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
     const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
-    const DIGRAPHS = ['TH', 'SH', 'CH', 'QU'];
+    const DIGRAPHS = ['TH', 'SH', 'CH', 'QU', 'CK', 'WH'];
+    const ALL_STUDENT_LEVELS = ['cvc-1', 'cvc-2', 'cvc-3', 'digraph', 'ccvc', 'cvcc', 'ccvcc', 'cccvc', 'cccvcc', 'letter-id'];
+    const BLEND_AND_BEYOND_MODES = new Set(['ccvc', 'cvcc', 'ccvcc', 'cccvc', 'cccvcc']);
     const VOWEL_TEAMS = ['OU', 'OW', 'AU', 'AW', 'OI', 'OY'];
     const DEFAULT_SUFFIXES = ['S', 'ES', 'ED', 'ING'];
     const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -917,25 +1115,38 @@
       J: 'https://i.postimg.cc/9fsRLGQK/IMG-4412.jpg',
       K: 'https://i.postimg.cc/fb1t8xb4/IMG-4413.jpg',
       L: 'https://i.postimg.cc/zf4bxnfr/IMG-4414.jpg',
-      M: 'https://i.postimg.cc/8CxJZhCg/IMG-4415.jpg'
+      M: 'https://i.postimg.cc/8CxJZhCg/IMG-4415.jpg',
+      N: 'https://i.postimg.cc/s2bQTp2y/IMG-4416.jpg',
+      O: 'https://i.postimg.cc/N0Z9d10s/IMG-4417.jpg',
+      P: 'https://i.postimg.cc/k52RNjqY/IMG-4400.jpg',
+      Q: 'https://i.postimg.cc/TPBLtrP3/IMG-4418.jpg',
+      R: 'https://i.postimg.cc/VN2rKjN6/IMG-4419.jpg',
+      S: 'https://i.postimg.cc/jjBwMzj2/IMG-4420.jpg',
+      T: 'https://i.postimg.cc/yND3hfsP/IMG-4398.jpg',
+      U: 'https://i.postimg.cc/rmWd3Kdc/IMG-4421.jpg',
+      V: 'https://i.postimg.cc/tTP1wY1q/IMG-4422.jpg',
+      W: 'https://i.postimg.cc/C1DZXzZL/IMG-4423.jpg',
+      X: 'https://i.postimg.cc/MTRcNvcp/IMG-4424.jpg',
+      Y: 'https://i.postimg.cc/V6MSpdS6/IMG-4425.jpg',
+      Z: 'https://i.postimg.cc/k52RNjqw/IMG-4399.jpg'
     };
 
     const WORD_BANKS = {
-      'cvc-1': ['CAT', 'BAT', 'HAT', 'MAT', 'SAT', 'MAP', 'TAP', 'MAN', 'PAN', 'FAN', 'DOG', 'LOG', 'HOG', 'POT', 'HOT', 'PIG', 'DIG', 'BIG', 'SIT', 'HIT', 'SUN', 'RUN', 'FUN', 'BUG', 'MUG', 'BED', 'RED', 'NET', 'PET', 'TEN'],
-      'cvc-2': ['CAP', 'NAP', 'LAP', 'BAG', 'TAG', 'RAG', 'VAN', 'CAN', 'JAM', 'HAM', 'MOP', 'TOP', 'HOP', 'POP', 'FOX', 'BOX', 'ZIP', 'LIP', 'DIP', 'FIN', 'CUP', 'RUG', 'HUG', 'NUT', 'BUS', 'PEN', 'HEN', 'LEG', 'WET', 'JET'],
-      'cvc-3': ['CAB', 'DAD', 'SAD', 'MAD', 'PAD', 'WAG', 'RAT', 'BAT', 'DOT', 'COT', 'JOB', 'ROB', 'RIB', 'KIT', 'KID', 'SIX', 'FIX', 'MIX', 'TUB', 'RUB', 'CUB', 'SUB', 'GUM', 'HUM', 'WEB', 'DEN', 'MEN', 'PEG', 'KEG', 'VET'],
+      'cvc-1': ['CAT', 'HAT', 'MAT', 'SAT', 'MAP', 'TAP', 'MAN', 'PAN', 'FAN', 'DOG', 'LOG', 'POT', 'HOT', 'DIG', 'BIG', 'TIP', 'SIT', 'HIT', 'SUN', 'RUN', 'FUN', 'BUG', 'MUG', 'BED', 'RED', 'NET', 'PET', 'TEN', 'CAP', 'NAP', 'LAP', 'BAG', 'TAG', 'RAG', 'VAN', 'CAN', 'JAM', 'MOP', 'TOP', 'HOP', 'POP', 'FOX', 'BOX', 'ZIP', 'DIP', 'FIN', 'CUP', 'RUG', 'HUG', 'NUT', 'BUS', 'PEN', 'HEN', 'LEG', 'WET', 'JET', 'CAB', 'DAD', 'SAD', 'MAD', 'RAT', 'BAT', 'DOT', 'JOB', 'ROB', 'BIT', 'KIT', 'KID', 'SIX', 'FIX', 'MIX', 'TUB', 'RUB', 'CUB', 'GUM', 'WEB', 'MEN'],
+      'cvc-2': ['CAT', 'HAT', 'MAT', 'SAT', 'MAP', 'TAP', 'MAN', 'PAN', 'FAN', 'DOG', 'LOG', 'POT', 'HOT', 'DIG', 'BIG', 'TIP', 'SIT', 'HIT', 'SUN', 'RUN', 'FUN', 'BUG', 'MUG', 'BED', 'RED', 'NET', 'PET', 'TEN', 'CAP', 'NAP', 'LAP', 'BAG', 'TAG', 'RAG', 'VAN', 'CAN', 'JAM', 'MOP', 'TOP', 'HOP', 'POP', 'FOX', 'BOX', 'ZIP', 'DIP', 'FIN', 'CUP', 'RUG', 'HUG', 'NUT', 'BUS', 'PEN', 'HEN', 'LEG', 'WET', 'JET', 'CAB', 'DAD', 'SAD', 'MAD', 'RAT', 'BAT', 'DOT', 'JOB', 'ROB', 'BIT', 'KIT', 'KID', 'SIX', 'FIX', 'MIX', 'TUB', 'RUB', 'CUB', 'GUM', 'WEB', 'MEN'],
+      'cvc-3': ['CAT', 'HAT', 'MAT', 'SAT', 'MAP', 'TAP', 'MAN', 'PAN', 'FAN', 'DOG', 'LOG', 'POT', 'HOT', 'DIG', 'BIG', 'TIP', 'SIT', 'HIT', 'SUN', 'RUN', 'FUN', 'BUG', 'MUG', 'BED', 'RED', 'NET', 'PET', 'TEN', 'CAP', 'NAP', 'LAP', 'BAG', 'TAG', 'RAG', 'VAN', 'CAN', 'JAM', 'MOP', 'TOP', 'HOP', 'POP', 'FOX', 'BOX', 'ZIP', 'DIP', 'FIN', 'CUP', 'RUG', 'HUG', 'NUT', 'BUS', 'PEN', 'HEN', 'LEG', 'WET', 'JET', 'CAB', 'DAD', 'SAD', 'MAD', 'RAT', 'BAT', 'DOT', 'JOB', 'ROB', 'BIT', 'KIT', 'KID', 'SIX', 'FIX', 'MIX', 'TUB', 'RUB', 'CUB', 'GUM', 'WEB', 'MEN'],
       'digraph': ['SHIP', 'SHOP', 'FISH', 'DISH', 'WISH', 'CASH', 'RASH', 'CHAT', 'CHOP', 'CHIN', 'CHIP', 'RICH', 'MUCH', 'SUCH', 'THIN', 'THAT', 'THIS', 'THEM', 'WITH', 'PATH', 'MATH', 'BATH', 'MOTH', 'QUIT', 'QUIZ', 'QUICK', 'QUACK', 'QUEEN', 'QUILT', 'QUEST'],
       'qu': ['QUIT', 'QUIZ', 'QUICK', 'QUACK', 'QUEEN', 'QUILT', 'QUEST', 'SQUAD', 'SQUAT', 'SQUINT', 'SQUISH', 'SQUID'],
-      'ccvc': ['FROG', 'FLAG', 'CLAP', 'SLIP', 'STEP', 'STOP', 'SNAP', 'SPIN', 'SPOT', 'SWIM', 'DRUM', 'DROP', 'GRAB', 'PLAN', 'PLUG', 'PLUM', 'CRAB', 'CRIB', 'FLAT', 'FLIP'],
-      'cvcc': ['HAND', 'LAND', 'SAND', 'BAND', 'CAMP', 'LAMP', 'JUMP', 'BUMP', 'DUMP', 'DESK', 'MASK', 'FAST', 'LAST', 'NEST', 'BEST', 'REST', 'GIFT', 'LIFT', 'MILK', 'BELT'],
-      'ccvcc': ['PLANT', 'STAMP', 'CLAMP', 'CRISP', 'DRINK', 'BLINK', 'FRONT', 'FROST', 'CRUST', 'TRUST', 'STUNT', 'SPEND', 'BLEND', 'TREND', 'SWIFT', 'TWIST'],
-      'cccvc': ['STRAP', 'STRIP', 'SCRUB', 'SPLASH', 'SPRING', 'STRONG', 'STRING', 'STREET'],
-      'cccvcc': ['SPRINT', 'STRAND', 'SCRIPT', 'STRICT', 'SPLINT', 'SCRAPT', 'THRUST', 'SCRATCH'],
+      'ccvc': ['FROG', 'FLAG', 'CLAP', 'SLIP', 'STEP', 'STOP', 'SNAP', 'SPIN', 'SPOT', 'SWIM', 'DRUM', 'DROP', 'GRAB', 'PLAN', 'PLUG', 'PLUM', 'CRIB', 'FLAT', 'FLIP', 'DRAG', 'TRICK', 'TRACK', 'TRAP', 'DRIP', 'SQUISH', 'SLED', 'TRIP', 'TWIN', 'SLAP', 'SKIP', 'BRUSH', 'CRASH', 'FLASH', 'FRESH', 'TRASH'],
+      'cvcc': ['HAND', 'LAND', 'SAND', 'BAND', 'CAMP', 'LAMP', 'JUMP', 'BUMP', 'DUMP', 'DESK', 'MASK', 'FAST', 'LAST', 'NEST', 'BEST', 'REST', 'GIFT', 'LIFT', 'MILK', 'BELT', 'MELT', 'TENT', 'SENT', 'WENT', 'BENT', 'SOFT', 'COST', 'LOST', 'FIST', 'TEST', 'QUILT', 'QUEST', 'BENCH', 'PUNCH', 'PINCH', 'CHEST', 'THUMP'],
+      'ccvcc': ['PLANT', 'STAMP', 'CLAMP', 'CRISP', 'DRINK', 'BLINK', 'FROST', 'CRUST', 'TRUST', 'STUNT', 'SPEND', 'BLEND', 'SWIFT', 'TWIST', 'SQUINT'],
+      'cccvc': ['STRAP', 'STRIP', 'SCRUB', 'SPLASH', 'SPRING', 'STRONG', 'STRING', 'STREET', 'THRILL'],
+      'cccvcc': ['SPRINT', 'STRAND', 'SCRIPT', 'STRICT', 'SPLINT', 'SCRATCH', 'THRUST'],
       'vt-ouow': [
         'OUT','LOUD','CLOUD','PROUD','ROUND','FOUND','SOUND','BOUND','POUND','MOUND','GROUND',
         'SHOUT','SPROUT','SOUTH','MOUTH','COUCH','POUCH','OUCH','GROUCH','FOUL','COUNT','MOUNT',
         'HOUSE','MOUSE','BLOUSE','BOUNCE','POUNCE','OUNCE',
-        'COW','NOW','HOW','WOW','POW','VOW','PLOW','CHOW'
+        'COW','NOW','HOW','WOW','POW','VOW','PLOW'
       ],
       'vt-auaw': [
         'HAUL','MAUL','FAULT','VAULT','LAUNCH','HAUNT','SAUCE','PAUSE','CAUSE','FRAUD','TAUT',
@@ -943,7 +1154,7 @@
       ],
       'vt-oioy': [
         'OIL','BOIL','FOIL','SOIL','TOIL','SPOIL','COIN','JOIN','POINT','MOIST','NOISE','VOICE','CHOICE',
-        'BOY','TOY','JOY','SOY','COY','TROY'
+        'BOY','TOY','JOY','SOY'
       ]
     };
 
@@ -999,9 +1210,17 @@
     let vowelTeamOnly = false;
     let vowelTeamFillMode = false;
     let selectedStudentLevels = new Set(['cvc-1']);
+    let visibleStudentLevels = new Set(ALL_STUDENT_LEVELS);
     let currentWordSuffix = '';
     let useSuffixMode = false;
     let SUFFIX_LIST = [...DEFAULT_SUFFIXES];
+
+    let currentQueue = [];
+    let currentIndex = 0;
+    let currentWord = 'CAT';
+    let currentUnits = [];
+    let currentWordHadError = false;
+    let isTaskFinished = false;
 
     let letterChoicesCount = 3;
     let letterShuffle = false;
@@ -1014,163 +1233,128 @@
     let customImportedWords = {};
     let deletedWordsByLevel = {};
     let generatedWordImages = {};
-
-    let currentQueue = [];
-    let currentIndex = 0;
-    let currentWord = '';
-    let currentUnits = [];
-    let currentWordHadError = false;
-    let isTaskFinished = false;
-
-    let preferredVoice = null;
-    let pendingPromptTimer = null;
-    let pendingSpeakTimer = null;
-    let speechSessionId = 0;
-
-    // DOM refs
-    const studentSelect = document.getElementById('student-select');
-    const pointsBadge = document.getElementById('points-badge');
-    const soundToggleBtn = document.getElementById('sound-toggle-btn');
-    const teacherToggleBtn = document.getElementById('teacher-toggle-btn');
-    const teacherPanel = document.getElementById('teacher-panel');
-    const newStudentInput = document.getElementById('new-student-input');
-    const addStudentBtn = document.getElementById('add-student-btn');
-    const removeStudentBtn = document.getElementById('remove-student-btn');
-    const resetScoreBtn = document.getElementById('reset-score-btn');
-    const toggleCaseBtn = document.getElementById('toggle-case-btn');
-    const toggleMnemonicsBtn = document.getElementById('toggle-mnemonics-btn');
-    const openTaskBtn = document.getElementById('open-task-btn');
-    const modeSelector = document.getElementById('mode-selector');
-    const toggleDigraphBtn = document.getElementById('toggle-digraph-btn');
-    const toggleSuffixBtn = document.getElementById('toggle-suffix-btn');
-    const cvcLevelRow = document.getElementById('cvc-level-row');
-    const vowelFilterRow = document.getElementById('vowel-filter-row');
-    const digraphFilterRow = document.getElementById('digraph-filter-row');
-    const toggleVtOuowBtn = document.getElementById('toggle-vt-ouow-btn');
-    const toggleVtAuawBtn = document.getElementById('toggle-vt-auaw-btn');
-    const toggleVtOioyBtn = document.getElementById('toggle-vt-oioy-btn');
-    const toggleVtOnlyBtn = document.getElementById('toggle-vt-only-btn');
-    const toggleVtFillBtn = document.getElementById('toggle-vt-fill-btn');
-    const studentLevelBar = document.getElementById('student-level-bar');
-    const studentSuffixBtn = document.getElementById('student-suffix-btn');
-    const letterIdRow = document.getElementById('letter-id-row');
-    const toggleLetterShuffleBtn = document.getElementById('toggle-letter-shuffle-btn');
-    const openLetterTaskBtn = document.getElementById('open-letter-task-btn');
-    const letterTaskModal = document.getElementById('letter-task-modal');
-    const closeLetterTaskBtn = document.getElementById('close-letter-task-btn');
-    const letterAvailableList = document.getElementById('letter-available-list');
-    const letterSelectedList = document.getElementById('letter-selected-list');
-    const letterQueueCountBadge = document.getElementById('letter-queue-count-badge');
-    const clearLetterTaskBtn = document.getElementById('clear-letter-task-btn');
-    const startLetterTaskBtn = document.getElementById('start-letter-task-btn');
-    const customSuffixInput = document.getElementById('custom-suffix-input');
-    const addSuffixBtn = document.getElementById('add-suffix-btn');
-    const suffixChipsContainer = document.getElementById('suffix-chips-container');
-
-    const modeDisplay = document.getElementById('mode-display');
-    const progressDisplay = document.getElementById('progress-display');
-    const wordPicCard = document.getElementById('word-pic-card');
-    const feedbackEl = document.getElementById('feedback');
-    const slotsRow = document.getElementById('slots-row');
-    const trayArea = document.getElementById('tray-area');
-    const hearWordBtn = document.getElementById('hear-word-btn');
-    const skipWordBtn = document.getElementById('skip-word-btn');
-    const checkWordBtn = document.getElementById('check-word-btn');
-    const nextWordBtn = document.getElementById('next-word-btn');
-    const playAgainBtn = document.getElementById('play-again-btn');
-
-    const pinModal = document.getElementById('pin-modal');
-    const closePinBtn = document.getElementById('close-pin-btn');
-    const cancelPinBtn = document.getElementById('cancel-pin-btn');
-    const submitPinBtn = document.getElementById('submit-pin-btn');
-    const pinInput = document.getElementById('pin-input');
-    const pinError = document.getElementById('pin-error');
-
-    const taskModal = document.getElementById('task-modal');
-    const taskModalTitle = document.getElementById('task-modal-title');
-    const closeTaskBtn = document.getElementById('close-task-btn');
-    const taskLevelFilter = document.getElementById('task-level-filter');
-    const inventoryCountBadge = document.getElementById('inventory-count-badge');
-    const queueCountBadge = document.getElementById('queue-count-badge');
-    const taskAvailableList = document.getElementById('task-available-list');
-    const taskSelectedList = document.getElementById('task-selected-list');
-    const clearTaskBtn = document.getElementById('clear-task-btn');
-    const startTaskBtn = document.getElementById('start-task-btn');
-
-    const openMyWordsBtn = document.getElementById('open-my-words-btn');
-    const myWordsModal = document.getElementById('my-words-modal');
-    const closeMyWordsBtn = document.getElementById('close-my-words-btn');
-    const doneMyWordsBtn = document.getElementById('done-my-words-btn');
-    const downloadMasterListBtn = document.getElementById('download-master-list-btn');
-    const myWordsLevelSelect = document.getElementById('my-words-level-select');
-    const myWordsCountBadge = document.getElementById('my-words-count-badge');
-    const myWordsImportInput = document.getElementById('my-words-import-input');
-    const myWordsAddBtn = document.getElementById('my-words-add-btn');
-    const myWordsList = document.getElementById('my-words-list');
-    const wordImageFileInput = document.getElementById('word-image-file-input');
+    let recycleBin = [];
     let pendingImageWord = null;
+    let customCloudAudio = {};
+    let activeMediaRecorder = null;
+    let activeRecordingKey = null;
+    let pendingAudioKey = null;
 
-    function pickPreferredVoice() {
-      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-      if (!voices.length) return null;
-      const preferredNames = ['Samantha', 'Google US English', 'Aria', 'Zira', 'Karen', 'Moira', 'Tessa', 'Victoria'];
-      for (const n of preferredNames) {
-        const found = voices.find(v => v.name.includes(n) && v.lang.startsWith('en'));
-        if (found) return found;
+    window.mergeCloudCustomAudio = function (cloudMap) {
+      if (!cloudMap || typeof cloudMap !== 'object') return;
+      customCloudAudio = { ...cloudMap };
+      if (myWordsModal && myWordsModal.classList.contains('open')) renderMyWordsModal();
+      if (letterTaskModal && letterTaskModal.classList.contains('open')) renderLetterTaskModal();
+    };
+
+    async function toggleRecordAudio(audioKey, triggerBtn) {
+      if (activeMediaRecorder && activeRecordingKey === audioKey) {
+        activeMediaRecorder.stop();
+        return;
       }
-      return voices.find(v => v.lang.startsWith('en-US')) || voices.find(v => v.lang.startsWith('en')) || voices[0];
-    }
-
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.onvoiceschanged = () => {
-        preferredVoice = pickPreferredVoice();
-      };
-    }
-
-    function speakText(text, rate = 0.85, onEnd = null) {
-      let finished = false;
-      const done = () => {
-        if (finished) return;
-        finished = true;
-        if (typeof onEnd === 'function') onEnd();
-      };
-      if (!soundEnabled || !('speechSynthesis' in window)) {
-        if (typeof onEnd === 'function') setTimeout(done, 1400);
+      if (activeMediaRecorder) {
+        activeMediaRecorder.stop();
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        feedbackEl.className = 'feedback gentle';
+        feedbackEl.textContent = 'Microphone recording is not supported on this browser.';
         return;
       }
       try {
-        clearTimeout(pendingSpeakTimer);
-        const session = ++speechSessionId;
-        window.speechSynthesis.cancel();
-        pendingSpeakTimer = setTimeout(() => {
-          if (session !== speechSessionId) return;
-          if (!preferredVoice) preferredVoice = pickPreferredVoice();
-          const utter = new SpeechSynthesisUtterance(text);
-          if (preferredVoice) utter.voice = preferredVoice;
-          utter.lang = 'en-US';
-          utter.rate = rate;
-          utter.pitch = 1.05;
-          utter.onend = () => {
-            if (session === speechSessionId) done();
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const chunks = [];
+        const recorder = new MediaRecorder(stream);
+        activeMediaRecorder = recorder;
+        activeRecordingKey = audioKey;
+        const originalText = triggerBtn.textContent;
+        triggerBtn.textContent = '⏹️';
+        triggerBtn.title = 'Stop recording & save to cloud';
+
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+        recorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const dataUrl = reader.result;
+            customCloudAudio[audioKey] = dataUrl;
+            if (typeof window.saveCustomAudioToCloud === 'function') {
+              window.saveCustomAudioToCloud(audioKey, dataUrl);
+            }
+            if (myWordsModal && myWordsModal.classList.contains('open')) renderMyWordsModal();
+            if (letterTaskModal && letterTaskModal.classList.contains('open')) renderLetterTaskModal();
           };
-          utter.onerror = () => {
-            if (session === speechSessionId) done();
-          };
-          window.speechSynthesis.speak(utter);
-        }, 120);
-        // Safety fallback in case a mobile browser never fires utter.onend
-        if (typeof onEnd === 'function') {
-          setTimeout(() => {
-            if (session === speechSessionId) done();
-          }, 4500);
-        }
-      } catch (e) {
-        done();
+          reader.readAsDataURL(blob);
+          activeMediaRecorder = null;
+          activeRecordingKey = null;
+          triggerBtn.textContent = originalText;
+        };
+        recorder.start();
+      } catch (err) {
+        console.warn('Mic access denied:', err);
+        feedbackEl.className = 'feedback gentle';
+        feedbackEl.textContent = 'Please allow microphone access to record.';
       }
     }
 
+    function getCurrentAudioKey() {
+      if (currentMode === 'letter-id') {
+        return `letter:${String(currentTargetLetter || 'a').trim().toLowerCase()}`;
+      }
+      return `word:${String(currentWord || 'cat').trim().toLowerCase()}`;
+    }
+
+    if (wordAudioFileInput) {
+      wordAudioFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !pendingAudioKey) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = reader.result;
+          customCloudAudio[pendingAudioKey] = dataUrl;
+          if (typeof window.saveCustomAudioToCloud === 'function') {
+            window.saveCustomAudioToCloud(pendingAudioKey, dataUrl);
+          }
+          feedbackEl.className = 'feedback ok';
+          feedbackEl.textContent = `Saved cloud audio for ${pendingAudioKey.replace(/^(word|letter):/, '')}!`;
+          pendingAudioKey = null;
+          if (myWordsModal && myWordsModal.classList.contains('open')) renderMyWordsModal();
+          if (letterTaskModal && letterTaskModal.classList.contains('open')) renderLetterTaskModal();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
     function speakWord(word) {
-      speakText(String(word || '').toLowerCase(), 0.85);
+      const clean = String(word || '').trim().toLowerCase();
+      if (!soundEnabled || !clean) return;
+      if (activeAudio) {
+        activeAudio.pause();
+        activeAudio = null;
+      }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      const cloudKey = `word:${clean}`;
+      if (customCloudAudio[cloudKey]) {
+        const audio = new Audio(customCloudAudio[cloudKey]);
+        activeAudio = audio;
+        audio.play().catch(() => {
+          if (activeAudio === audio) {
+            activeAudio = null;
+            speakText(clean, 0.85);
+          }
+        });
+        return;
+      }
+      const audio = new Audio(`audio/${encodeURIComponent(clean)}.mp3`);
+      activeAudio = audio;
+      audio.play().catch(() => {
+        if (activeAudio === audio) {
+          activeAudio = null;
+          speakText(clean, 0.85);
+        }
+      });
     }
 
     // Storage helpers
@@ -1233,6 +1417,7 @@
         vowelTeamOnly: false,
         vowelTeamFillMode: false,
         selectedStudentLevels: ['cvc-1'],
+        visibleStudentLevels: [...ALL_STUDENT_LEVELS],
         useSuffixMode: false,
         customTaskQueues: {},
         letterChoicesCount: 3,
@@ -1282,6 +1467,7 @@
       stu.vowelTeamOnly = vowelTeamOnly;
       stu.vowelTeamFillMode = vowelTeamFillMode;
       stu.selectedStudentLevels = Array.from(selectedStudentLevels);
+      stu.visibleStudentLevels = Array.from(visibleStudentLevels);
       stu.useSuffixMode = useSuffixMode;
       stu.letterChoicesCount = letterChoicesCount;
       stu.letterShuffle = letterShuffle;
@@ -1327,6 +1513,7 @@
           if (typeof cp.vowelTeamOnly === 'boolean') { existing.vowelTeamOnly = cp.vowelTeamOnly; changed = true; }
           if (typeof cp.vowelTeamFillMode === 'boolean') { existing.vowelTeamFillMode = cp.vowelTeamFillMode; changed = true; }
           if (Array.isArray(cp.selectedStudentLevels)) { existing.selectedStudentLevels = cp.selectedStudentLevels; changed = true; }
+          if (Array.isArray(cp.visibleStudentLevels) && cp.visibleStudentLevels.length) { existing.visibleStudentLevels = cp.visibleStudentLevels; changed = true; }
           if (typeof cp.useSuffixMode === 'boolean') { existing.useSuffixMode = cp.useSuffixMode; changed = true; }
           if (cp.customTaskQueues && typeof cp.customTaskQueues === 'object') { existing.customTaskQueues = cp.customTaskQueues; changed = true; }
           if (cp.letterChoicesCount) { existing.letterChoicesCount = Number(cp.letterChoicesCount); changed = true; }
@@ -1349,6 +1536,7 @@
             vowelTeamOnly: Boolean(cp.vowelTeamOnly),
             vowelTeamFillMode: Boolean(cp.vowelTeamFillMode),
             selectedStudentLevels: Array.isArray(cp.selectedStudentLevels) ? cp.selectedStudentLevels : ['cvc-1'],
+            visibleStudentLevels: Array.isArray(cp.visibleStudentLevels) && cp.visibleStudentLevels.length ? cp.visibleStudentLevels : [...ALL_STUDENT_LEVELS],
             useSuffixMode: Boolean(cp.useSuffixMode),
             customTaskQueues: cp.customTaskQueues || {},
             letterChoicesCount: Number(cp.letterChoicesCount) || 3,
@@ -1380,6 +1568,149 @@
         opt.textContent = `👤 ${stu.name}`;
         if (idx === activeStudentIndex) opt.selected = true;
         studentSelect.appendChild(opt);
+      });
+    }
+
+    // 7-Day Recycle Bin Helpers
+    function pruneRecycleBin() {
+      const now = Date.now();
+      const before = recycleBin.length;
+      recycleBin = recycleBin.filter(item => item && (now - Number(item.deletedAt || 0)) < BIN_RETENTION_MS);
+      if (recycleBin.length !== before) saveRecycleBinToStorage();
+    }
+
+    function loadRecycleBinFromStorage() {
+      try {
+        const raw = localStorage.getItem(RECYCLE_BIN_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          recycleBin = Array.isArray(parsed) ? parsed : [];
+        }
+      } catch (e) { recycleBin = []; }
+      pruneRecycleBin();
+      updateBinButtonCount();
+    }
+
+    function saveRecycleBinToStorage() {
+      try { localStorage.setItem(RECYCLE_BIN_STORAGE_KEY, JSON.stringify(recycleBin)); } catch (e) {}
+      updateBinButtonCount();
+    }
+
+    function updateBinButtonCount() {
+      if (openBinBtn) openBinBtn.textContent = `🗑️ Recycle Bin (${recycleBin.length})`;
+    }
+
+    function moveToRecycleBin(type, label, payload) {
+      pruneRecycleBin();
+      recycleBin.unshift({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        type, // 'word' | 'letter' | 'student' | 'recording'
+        label,
+        payload,
+        deletedAt: Date.now()
+      });
+      saveRecycleBinToStorage();
+    }
+
+    function restoreFromRecycleBin(id) {
+      const idx = recycleBin.findIndex(item => item.id === id);
+      if (idx === -1) return;
+      const item = recycleBin[idx];
+      recycleBin.splice(idx, 1);
+      saveRecycleBinToStorage();
+
+      if (item.type === 'word' && item.payload) {
+        const { key, word, wasCustom } = item.payload;
+        if (Array.isArray(deletedWordsByLevel[key])) {
+          deletedWordsByLevel[key] = deletedWordsByLevel[key].filter(w => w !== word);
+          saveDeletedWordsToStorage();
+        }
+        if (wasCustom) {
+          if (!Array.isArray(customImportedWords[key])) customImportedWords[key] = [];
+          if (!customImportedWords[key].includes(word)) {
+            customImportedWords[key].push(word);
+            saveCustomWordsToStorage();
+          }
+        }
+        if (myWordsModal && myWordsModal.classList.contains('open')) renderMyWordsModal();
+        if (key === getCurrentTaskKey()) { rebuildQueue(); loadCurrentWord(); }
+      } else if (item.type === 'letter' && item.payload) {
+        const { letter, index } = item.payload;
+        if (!Array.isArray(customLetterQueue)) customLetterQueue = [];
+        const insertAt = typeof index === 'number' ? Math.min(index, customLetterQueue.length) : customLetterQueue.length;
+        customLetterQueue.splice(insertAt, 0, letter);
+        syncActiveStudentState();
+        rebuildQueue();
+        loadCurrentWord();
+      } else if (item.type === 'student' && item.payload) {
+        students.push(item.payload);
+        activeStudentIndex = students.length - 1;
+        saveStudentsToStorage();
+        renderStudentDropdown();
+        applyStudentToUI(getActiveStudent());
+        if (typeof window.savePlayerToCloud === 'function') window.savePlayerToCloud(item.payload, false);
+      } else if (item.type === 'recording' && item.payload) {
+        const { audioKey, dataUrl } = item.payload;
+        if (audioKey && dataUrl) {
+          customCloudAudio[audioKey] = dataUrl;
+          if (typeof window.saveCustomAudioToCloud === 'function') {
+            window.saveCustomAudioToCloud(audioKey, dataUrl);
+          }
+          if (myWordsModal && myWordsModal.classList.contains('open')) renderMyWordsModal();
+          if (letterTaskModal && letterTaskModal.classList.contains('open')) renderLetterTaskModal();
+        }
+      }
+      renderRecycleBinModal();
+    }
+
+    function renderRecycleBinModal() {
+      if (!binItemsList) return;
+      pruneRecycleBin();
+      binItemsList.innerHTML = '';
+      if (!recycleBin.length) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'text-align:center; padding:24px; color:var(--muted); font-weight:600;';
+        empty.textContent = 'The Recycle Bin is empty.';
+        binItemsList.appendChild(empty);
+        return;
+      }
+      const now = Date.now();
+      const iconMap = { word: '📝', letter: '🔤', student: '👤', recording: '🎙️' };
+      recycleBin.forEach(item => {
+        const msLeft = Math.max(0, BIN_RETENTION_MS - (now - Number(item.deletedAt || 0)));
+        const daysLeft = Math.max(1, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
+        const row = document.createElement('div');
+        row.className = 'task-item';
+
+        const info = document.createElement('div');
+        info.style.cssText = 'display:flex; flex-direction:column; gap:2px;';
+        info.innerHTML = `<span>${iconMap[item.type] || '🗑️'} ${item.label}</span><span style="font-size:0.74rem; color:var(--muted); font-weight:600;">${item.type.toUpperCase()} • ${daysLeft} day${daysLeft === 1 ? '' : 's'} left</span>`;
+
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex; gap:6px;';
+
+        const restoreBtn = document.createElement('button');
+        restoreBtn.type = 'button';
+        restoreBtn.className = 'pill-btn active';
+        restoreBtn.style.cssText = 'padding:4px 10px; font-size:0.78rem;';
+        restoreBtn.textContent = '↩ Restore';
+        restoreBtn.addEventListener('click', () => restoreFromRecycleBin(item.id));
+
+        const delForeverBtn = document.createElement('button');
+        delForeverBtn.type = 'button';
+        delForeverBtn.className = 'pill-btn danger';
+        delForeverBtn.style.cssText = 'padding:4px 8px; font-size:0.78rem;';
+        delForeverBtn.textContent = '✖';
+        delForeverBtn.title = 'Delete permanently';
+        delForeverBtn.addEventListener('click', () => {
+          recycleBin = recycleBin.filter(b => b.id !== item.id);
+          saveRecycleBinToStorage();
+          renderRecycleBinModal();
+        });
+
+        actions.append(restoreBtn, delForeverBtn);
+        row.append(info, actions);
+        binItemsList.appendChild(row);
       });
     }
 
@@ -1484,6 +1815,10 @@
         });
         if (filtered.length > 0) all = filtered;
       }
+      if (BLEND_AND_BEYOND_MODES.has(currentMode)) {
+        const digraphPool = getCompleteWordBankForKey('digraph').filter(w => /(TH|SH|CH|QU|CK)/.test(w.toUpperCase()));
+        all = Array.from(new Set([...all, ...digraphPool]));
+      }
       const vtWords = getEnabledVowelTeamWords();
       if (vtWords.length > 0) all = Array.from(new Set([...all, ...vtWords]));
       return all;
@@ -1514,6 +1849,9 @@
         multiLevels.forEach(lvl => {
           const bankKey = lvl === 'digraph' ? 'digraph' : lvl;
           getCompleteWordBankForKey(bankKey).forEach(w => combined.add(w));
+          if (BLEND_AND_BEYOND_MODES.has(lvl)) {
+            getCompleteWordBankForKey('digraph').filter(w => /(TH|SH|CH|QU|CK)/.test(w.toUpperCase())).forEach(w => combined.add(w));
+          }
         });
         getEnabledVowelTeamWords().forEach(w => combined.add(w));
         currentQueue = Array.from(combined);
@@ -1545,7 +1883,7 @@
         if (vowelTeamFillMode && VOWEL_TEAMS.includes(pair)) {
           units.push(pair);
           i++;
-        } else if ((pair === 'QU') || (currentMode === 'cvc' && useDigraphs && DIGRAPHS.includes(pair))) {
+        } else if (DIGRAPHS.includes(pair)) {
           units.push(pair);
           i++;
         } else {
@@ -1640,12 +1978,27 @@
       }
       if (studentLevelBar) {
         studentLevelBar.querySelectorAll('[data-slevel]').forEach(btn => {
-          btn.classList.toggle('active', selectedStudentLevels.has(btn.dataset.slevel));
+          const lvl = btn.dataset.slevel;
+          const isVisible = visibleStudentLevels.has(lvl);
+          btn.style.display = isVisible ? '' : 'none';
+          btn.classList.toggle('active', isVisible && selectedStudentLevels.has(lvl));
+        });
+      }
+      if (visibleLevelsRow) {
+        visibleLevelsRow.querySelectorAll('[data-vlevel]').forEach(btn => {
+          btn.classList.toggle('active', visibleStudentLevels.has(btn.dataset.vlevel));
         });
       }
       if (studentSuffixBtn) {
         studentSuffixBtn.textContent = useSuffixMode ? 'Suffix: ON' : 'Suffix: OFF';
         studentSuffixBtn.classList.toggle('active', useSuffixMode);
+      }
+      if (studentMnemonicsBtn) {
+        const stuName = (getActiveStudent().name || '').trim().toLowerCase();
+        const isMendel = stuName === 'mendel sternbach';
+        studentMnemonicsBtn.style.display = isMendel ? '' : 'none';
+        studentMnemonicsBtn.textContent = useMnemonics ? 'Mnemonics: ON' : 'Mnemonics: OFF';
+        studentMnemonicsBtn.classList.toggle('active', useMnemonics);
       }
       toggleCaseBtn.textContent = useLowercase ? 'Aa: lower' : 'Aa: UPPER';
       toggleCaseBtn.classList.toggle('active', !useLowercase);
@@ -1680,7 +2033,20 @@
         : { ouow: false, auaw: false, oioy: false };
       vowelTeamOnly = Boolean(stu.vowelTeamOnly);
       vowelTeamFillMode = Boolean(stu.vowelTeamFillMode);
+      visibleStudentLevels = new Set(Array.isArray(stu.visibleStudentLevels) && stu.visibleStudentLevels.length ? stu.visibleStudentLevels : ALL_STUDENT_LEVELS);
       selectedStudentLevels = new Set(Array.isArray(stu.selectedStudentLevels) && stu.selectedStudentLevels.length ? stu.selectedStudentLevels : [currentMode === 'cvc' ? (useDigraphs ? 'digraph' : `cvc-${cvcLevel}`) : currentMode]);
+      for (const lvl of Array.from(selectedStudentLevels)) {
+        if (!visibleStudentLevels.has(lvl)) selectedStudentLevels.delete(lvl);
+      }
+      if (selectedStudentLevels.size === 0) {
+        const firstVisible = Array.from(visibleStudentLevels)[0] || 'cvc-1';
+        selectedStudentLevels.add(firstVisible);
+        if (firstVisible === 'cvc-1' || firstVisible === 'cvc-2' || firstVisible === 'cvc-3') {
+          currentMode = 'cvc'; cvcLevel = Number(firstVisible.split('-')[1]); useDigraphs = false;
+        } else if (firstVisible === 'digraph') {
+          currentMode = 'cvc'; useDigraphs = true;
+        } else currentMode = firstVisible;
+      }
       useSuffixMode = Boolean(stu.useSuffixMode);
       letterChoicesCount = Math.min(5, Math.max(2, Number(stu.letterChoicesCount) || 3));
       letterShuffle = Boolean(stu.letterShuffle);
@@ -1693,7 +2059,33 @@
     }
 
     function speakLetterPrompt(letter) {
-      speakText(`Which one is the ${String(letter || '').toLowerCase()}?`, 0.85);
+      const clean = String(letter || '').trim().toLowerCase();
+      if (!soundEnabled || !clean) return;
+      if (activeAudio) {
+        activeAudio.pause();
+        activeAudio = null;
+      }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      const cloudKey = `letter:${clean}`;
+      if (customCloudAudio[cloudKey]) {
+        const audio = new Audio(customCloudAudio[cloudKey]);
+        activeAudio = audio;
+        audio.play().catch(() => {
+          if (activeAudio === audio) {
+            activeAudio = null;
+            speakText(`Which one is the ${clean}?`, 0.85);
+          }
+        });
+        return;
+      }
+      const audio = new Audio(`audio/letters/prompt_${encodeURIComponent(clean)}.mp3`);
+      activeAudio = audio;
+      audio.play().catch(() => {
+        if (activeAudio === audio) {
+          activeAudio = null;
+          speakText(`Which one is the ${clean}?`, 0.85);
+        }
+      });
     }
 
     function loadLetterIdRound() {
@@ -2174,6 +2566,9 @@
     removeStudentBtn.addEventListener('click', () => {
       if (students.length <= 1) return;
       const removed = students[activeStudentIndex];
+      if (removed) {
+        moveToRecycleBin('student', removed.name, JSON.parse(JSON.stringify(removed)));
+      }
       students.splice(activeStudentIndex, 1);
       activeStudentIndex = Math.max(0, activeStudentIndex - 1);
       saveStudentsToStorage();
@@ -2207,44 +2602,9 @@
         useSuffixMode = !useSuffixMode; syncActiveStudentState(); updateModeUI(); loadCurrentWord();
       });
     }
-
-    modeSelector.querySelectorAll('[data-mode]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        currentMode = btn.dataset.mode; syncActiveStudentState(); updateModeUI(); rebuildQueue(); loadCurrentWord();
-      });
-    });
-    cvcLevelRow.querySelectorAll('[data-level]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        cvcLevel = Number(btn.dataset.level); syncActiveStudentState(); updateModeUI(); rebuildQueue(); loadCurrentWord();
-      });
-    });
-    vowelFilterRow.querySelectorAll('[data-vowel]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const v = btn.dataset.vowel;
-        if (activeVowels.has(v)) { if (activeVowels.size > 1) activeVowels.delete(v); }
-        else activeVowels.add(v);
-        syncActiveStudentState(); updateModeUI(); rebuildQueue(); loadCurrentWord();
-      });
-    });
-
-    addSuffixBtn.addEventListener('click', () => {
-      const raw = customSuffixInput.value.trim().replace(/[^a-zA-Z]/g, '').toUpperCase();
-      if (!raw) return;
-      if (!SUFFIX_LIST.includes(raw)) {
-        SUFFIX_LIST.push(raw); saveSuffixesToStorage(); renderSuffixChips();
-      }
-      customSuffixInput.value = '';
-      if (useSuffixMode) loadCurrentWord();
-    });
-    customSuffixInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addSuffixBtn.click(); });
-
-    if (wordImageFileInput) {
-      wordImageFileInput.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file || !pendingImageWord) return;
-        const reader = new FileReader();
-        reader.onload = () => { saveWordImageSource(pendingImageWord, reader.result); pendingImageWord = null; };
-        reader.readAsDataURL(file);
+    if (studentMnemonicsBtn) {
+      studentMnemonicsBtn.addEventListener('click', () => {
+        useMnemonics = !useMnemonics; syncActiveStudentState(); updateModeUI(); loadCurrentWord();
       });
     }
 
@@ -2325,12 +2685,89 @@
         picBtn.style.background = 'transparent';
         picBtn.style.cursor = 'pointer';
         picBtn.style.fontSize = '0.95rem';
-        picBtn.addEventListener('click', () => {
+        picBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
           pendingImageWord = w;
           wordImageFileInput.value = '';
           wordImageFileInput.click();
         });
         chip.appendChild(picBtn);
+
+        if (generatedWordImages[w]) {
+          const delPicBtn = document.createElement('button');
+          delPicBtn.type = 'button';
+          delPicBtn.textContent = '🗑️';
+          delPicBtn.title = `Delete custom picture for ${w}`;
+          delPicBtn.style.border = 'none';
+          delPicBtn.style.background = 'transparent';
+          delPicBtn.style.cursor = 'pointer';
+          delPicBtn.style.fontSize = '0.85rem';
+          delPicBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            delete generatedWordImages[w];
+            saveImageCache();
+            if (currentWord === w) renderWordImage(w);
+            renderMyWordsModal();
+          });
+          chip.appendChild(delPicBtn);
+        }
+
+        const audioKey = `word:${w.toLowerCase()}`;
+        const hasRec = Boolean(customCloudAudio[audioKey]);
+        const recBtn = document.createElement('button');
+        recBtn.type = 'button';
+        recBtn.textContent = activeRecordingKey === audioKey ? '⏹️' : (hasRec ? '🎙️' : '🎤');
+        recBtn.title = hasRec ? `Re-record cloud audio for ${w}` : `Record cloud audio for ${w}`;
+        recBtn.style.border = 'none';
+        recBtn.style.background = 'transparent';
+        recBtn.style.cursor = 'pointer';
+        recBtn.style.fontSize = '0.95rem';
+        recBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleRecordAudio(audioKey, recBtn);
+        });
+        chip.appendChild(recBtn);
+
+        const uploadAudioBtn = document.createElement('button');
+        uploadAudioBtn.type = 'button';
+        uploadAudioBtn.textContent = '📁';
+        uploadAudioBtn.title = `Upload audio file for ${w}`;
+        uploadAudioBtn.style.border = 'none';
+        uploadAudioBtn.style.background = 'transparent';
+        uploadAudioBtn.style.cursor = 'pointer';
+        uploadAudioBtn.style.fontSize = '0.9rem';
+        uploadAudioBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          pendingAudioKey = audioKey;
+          if (wordAudioFileInput) {
+            wordAudioFileInput.value = '';
+            wordAudioFileInput.click();
+          }
+        });
+        chip.appendChild(uploadAudioBtn);
+
+        if (hasRec) {
+          const delRecBtn = document.createElement('button');
+          delRecBtn.type = 'button';
+          delRecBtn.textContent = '🔇';
+          delRecBtn.title = `Remove cloud recording for ${w}`;
+          delRecBtn.style.border = 'none';
+          delRecBtn.style.background = 'transparent';
+          delRecBtn.style.cursor = 'pointer';
+          delRecBtn.style.fontSize = '0.85rem';
+          delRecBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (customCloudAudio[audioKey]) {
+              moveToRecycleBin('recording', `Recording: ${w}`, { audioKey, dataUrl: customCloudAudio[audioKey] });
+            }
+            delete customCloudAudio[audioKey];
+            if (typeof window.deleteCustomAudioFromCloud === 'function') {
+              window.deleteCustomAudioFromCloud(audioKey);
+            }
+            renderMyWordsModal();
+          });
+          chip.appendChild(delRecBtn);
+        }
 
         const rm = document.createElement('button');
         rm.type = 'button';
@@ -2343,7 +2780,9 @@
         rm.style.cursor = 'pointer';
         rm.style.fontSize = '1rem';
         rm.addEventListener('click', () => {
-          if (Array.isArray(customImportedWords[key])) {
+          const wasCustom = Array.isArray(customImportedWords[key]) && customImportedWords[key].includes(w);
+          moveToRecycleBin('word', `${w} (${key.toUpperCase()})`, { key, word: w, wasCustom });
+          if (wasCustom) {
             customImportedWords[key] = customImportedWords[key].filter(item => item !== w);
             saveCustomWordsToStorage();
           }
@@ -2478,7 +2917,10 @@
         });
         const del = document.createElement('button');
         del.type = 'button'; del.textContent = '×'; del.className = 'icon-btn'; del.style.padding = '2px 7px'; del.style.color = '#dc2626';
-        del.addEventListener('click', () => { draftQueue.splice(idx, 1); renderTaskModal(); });
+        del.addEventListener('click', () => {
+          draftQueue.splice(idx, 1);
+          renderTaskModal();
+        });
 
         btns.append(up, down, del);
         item.append(label, btns);
@@ -2490,12 +2932,28 @@
       if (letterQueueCountBadge) letterQueueCountBadge.textContent = `${draftLetterQueue.length} queued`;
       letterAvailableList.innerHTML = '';
       ALPHABET.forEach(l => {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'word-chip';
-        chip.textContent = l;
-        chip.addEventListener('click', () => { draftLetterQueue.push(l); renderLetterTaskModal(); });
-        letterAvailableList.appendChild(chip);
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'display:inline-flex; align-items:center; gap:2px; background:#fff; border:1.5px solid #cbd5e1; border-radius:999px; padding:2px 6px;';
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.textContent = l;
+        addBtn.style.cssText = 'border:none; background:transparent; font-weight:700; cursor:pointer; font-size:0.85rem; padding:2px 4px;';
+        addBtn.addEventListener('click', () => { draftLetterQueue.push(l); renderLetterTaskModal(); });
+
+        const audioKey = `letter:${l.toLowerCase()}`;
+        const hasRec = Boolean(customCloudAudio[audioKey]);
+        const recBtn = document.createElement('button');
+        recBtn.type = 'button';
+        recBtn.textContent = activeRecordingKey === audioKey ? '⏹️' : (hasRec ? '🎙️' : '🎤');
+        recBtn.title = hasRec ? `Re-record cloud audio for ${l}` : `Record cloud audio for ${l}`;
+        recBtn.style.cssText = 'border:none; background:transparent; cursor:pointer; font-size:0.8rem; padding:0 2px;';
+        recBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleRecordAudio(audioKey, recBtn);
+        });
+
+        wrap.append(addBtn, recBtn);
+        letterAvailableList.appendChild(wrap);
       });
 
       letterSelectedList.innerHTML = '';
@@ -2526,7 +2984,11 @@
         });
         const del = document.createElement('button');
         del.type = 'button'; del.textContent = '×'; del.className = 'icon-btn'; del.style.padding = '2px 7px'; del.style.color = '#dc2626';
-        del.addEventListener('click', () => { draftLetterQueue.splice(idx, 1); renderLetterTaskModal(); });
+        del.addEventListener('click', () => {
+          moveToRecycleBin('letter', `Letter ${l} (from queue)`, { letter: l, index: idx });
+          draftLetterQueue.splice(idx, 1);
+          renderLetterTaskModal();
+        });
 
         btns.append(up, down, del);
         item.append(label, btns);
@@ -2543,28 +3005,19 @@
     }
     if (closeMyWordsBtn) closeMyWordsBtn.addEventListener('click', () => myWordsModal.classList.remove('open'));
     if (doneMyWordsBtn) doneMyWordsBtn.addEventListener('click', () => myWordsModal.classList.remove('open'));
-    if (downloadMasterListBtn) {
-      downloadMasterListBtn.addEventListener('click', () => {
-        const allKeys = ['cvc-1', 'cvc-2', 'cvc-3', 'cvc-1-digraph', 'cvc-2-digraph', 'cvc-3-digraph', 'qu', 'ccvc', 'cvcc', 'ccvcc', 'cccvc', 'cccvcc', 'vt-ouow', 'vt-auaw', 'vt-oioy'];
-        const masterBanks = {};
-        allKeys.forEach(k => { masterBanks[k] = getCompleteWordBankForKey(k); });
-        const exportPayload = {
-          exportedAt: new Date().toISOString(),
-          suffixes: [...SUFFIX_LIST],
-          customImportedWords,
-          deletedWordsByLevel,
-          customWordImages: generatedWordImages,
-          masterBanks
-        };
-        const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'word_builder_master_list.json';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
+    if (openBinBtn) {
+      openBinBtn.addEventListener('click', () => {
+        renderRecycleBinModal();
+        binModal.classList.add('open');
+      });
+    }
+    if (closeBinBtn) closeBinBtn.addEventListener('click', () => binModal.classList.remove('open'));
+    if (doneBinBtn) doneBinBtn.addEventListener('click', () => binModal.classList.remove('open'));
+    if (emptyBinBtn) {
+      emptyBinBtn.addEventListener('click', () => {
+        recycleBin = [];
+        saveRecycleBinToStorage();
+        renderRecycleBinModal();
       });
     }
     if (myWordsLevelSelect) myWordsLevelSelect.addEventListener('change', renderMyWordsModal);
@@ -2635,13 +3088,14 @@
       vowelTeamOnly = !vowelTeamOnly; syncActiveStudentState(); updateModeUI(); rebuildQueue(); loadCurrentWord();
     });
     if (toggleVtFillBtn) toggleVtFillBtn.addEventListener('click', () => {
-      vowelTeamFillMode = !vowelTeamFillMode; syncActiveStudentState(); updateModeUI(); loadCurrentWord();
+      vowelTeamFillMode = !vowelTeamFillMode; syncActiveStudentState(); updateModeUI(); rebuildQueue(); loadCurrentWord();
     });
 
     if (studentLevelBar) {
       studentLevelBar.querySelectorAll('[data-slevel]').forEach(btn => {
         btn.addEventListener('click', () => {
           const sel = btn.dataset.slevel;
+          if (!visibleStudentLevels.has(sel)) return;
           if (sel === 'letter-id') {
             selectedStudentLevels = new Set(['letter-id']);
             currentMode = 'letter-id';
@@ -2657,6 +3111,38 @@
             } else currentMode = first;
           }
           syncActiveStudentState(); updateModeUI(); rebuildQueue(); loadCurrentWord();
+        });
+      });
+    }
+
+    if (visibleLevelsRow) {
+      visibleLevelsRow.querySelectorAll('[data-vlevel]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const lvl = btn.dataset.vlevel;
+          if (visibleStudentLevels.has(lvl)) {
+            if (visibleStudentLevels.size <= 1) return;
+            visibleStudentLevels.delete(lvl);
+            if (selectedStudentLevels.has(lvl)) {
+              selectedStudentLevels.delete(lvl);
+              if (selectedStudentLevels.size === 0) {
+                const firstVisible = Array.from(visibleStudentLevels)[0];
+                selectedStudentLevels.add(firstVisible);
+                if (firstVisible === 'cvc-1' || firstVisible === 'cvc-2' || firstVisible === 'cvc-3') {
+                  currentMode = 'cvc'; cvcLevel = Number(firstVisible.split('-')[1]); useDigraphs = false;
+                } else if (firstVisible === 'digraph') {
+                  currentMode = 'cvc'; useDigraphs = true;
+                } else {
+                  currentMode = firstVisible;
+                }
+              }
+            }
+          } else {
+            visibleStudentLevels.add(lvl);
+          }
+          syncActiveStudentState();
+          updateModeUI();
+          rebuildQueue();
+          loadCurrentWord();
         });
       });
     }
@@ -2689,6 +3175,7 @@
       loadImageCache();
       loadCustomWordsFromStorage();
       loadDeletedWordsFromStorage();
+      loadRecycleBinFromStorage();
       loadSuffixesFromStorage();
       renderSuffixChips();
       loadStudentsFromStorage();
