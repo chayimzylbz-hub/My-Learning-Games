@@ -296,10 +296,11 @@
                                 <option value="auto">Auto-detect format</option>
                                 <option value="2col">2 Columns: Hebrew | English</option>
                                 <option value="3col">3 Columns: Hebrew | English | Image URL</option>
+                                <option value="2line">2-Line Paste (Hebrew / English)</option>
                                 <option value="3line">3-Line Paste (Hebrew / English / URL)</option>
                             </select>
                             <select id="batch-mode-select" class="px-2 py-1.5 rounded-lg border border-amber-300 bg-white font-bold text-xs text-slate-800">
-                                <option value="append">Append (Add to deck)</option>
+                                <option value="append">Append (Add to bottom)</option>
                                 <option value="replace">Replace All cards</option>
                             </select>
                         </div>
@@ -329,7 +330,8 @@
 
                     <div class="flex flex-wrap items-center justify-between gap-2 px-1">
                         <span class="text-xs font-bold text-slate-600">Cards (<span id="manage-card-count">0</span>) · <span id="manage-active-count" class="text-emerald-700">0 active</span></span>
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <button id="open-reorder-modal-btn" type="button" class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 hover:bg-indigo-200 border border-indigo-300">↕️ Reorder Cards</button>
                             <button id="select-all-cards-btn" type="button" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 hover:bg-emerald-200">Select All</button>
                             <button id="deselect-all-cards-btn" type="button" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300">Deselect All</button>
                             <button id="reset-deck-btn" type="button" class="text-[11px] font-bold text-rose-600 hover:underline ml-1">Clear Deck</button>
@@ -356,6 +358,25 @@
                     <button id="save-pin-btn" type="button" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm rounded-xl">Save New PIN</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Reorder Cards Modal (Drag & Drop + Multi-Select) -->
+    <div id="reorder-modal" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-[60]">
+        <div class="bg-white rounded-3xl shadow-2xl p-4 sm:p-5 w-full max-w-5xl border-4 border-indigo-500 max-h-[94dvh] flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2 shrink-0">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-bold text-slate-900">↕️ Reorder Cards</h2>
+                    <p class="text-[11px] font-bold text-slate-500" id="reorder-subtitle">Drag any card to reorder, or check multiple cards and drag them together.</p>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <span id="reorder-selected-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200">0 selected</span>
+                    <button id="reorder-clear-sel-btn" type="button" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">Clear Selection</button>
+                    <button id="reorder-cancel-btn" type="button" class="px-3 py-1 bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-xs rounded-xl">Cancel</button>
+                    <button id="reorder-save-btn" type="button" class="px-3.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow">✅ Save Order</button>
+                </div>
+            </div>
+            <div id="reorder-cards-grid" class="overflow-y-auto flex-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5 p-2 bg-slate-50 rounded-2xl border border-slate-200"></div>
         </div>
     </div>
 
@@ -534,7 +555,6 @@
             return p.decks.reduce((sum, d) => sum + (Array.isArray(d.cards) ? d.cards.filter(c => c.active !== false).length : 0), 0);
         }
 
-        // --- No baked-in starter vocabulary: all terms are added in the browser ---
         const DEFAULT_VOCAB = [];
         const cloneDefaultDeck = () => [];
         const shuffleArray = (arr) => {
@@ -641,6 +661,17 @@
         const manageActiveCount = document.getElementById('manage-active-count');
         const selectAllCardsBtn = document.getElementById('select-all-cards-btn');
         const deselectAllCardsBtn = document.getElementById('deselect-all-cards-btn');
+        const openReorderModalBtn = document.getElementById('open-reorder-modal-btn');
+        const reorderModal = document.getElementById('reorder-modal');
+        const reorderSubtitle = document.getElementById('reorder-subtitle');
+        const reorderSelectedBadge = document.getElementById('reorder-selected-badge');
+        const reorderClearSelBtn = document.getElementById('reorder-clear-sel-btn');
+        const reorderCancelBtn = document.getElementById('reorder-cancel-btn');
+        const reorderSaveBtn = document.getElementById('reorder-save-btn');
+        const reorderCardsGrid = document.getElementById('reorder-cards-grid');
+        let reorderDraftCards = [];
+        let reorderSelectedIds = new Set();
+        let reorderDraggingIds = [];
         const cardTrashSection = document.getElementById('card-trash-section');
         const cardTrashStudentName = document.getElementById('card-trash-student-name');
         const cardTrashCount = document.getElementById('card-trash-count');
@@ -1425,12 +1456,13 @@
             manageCardCount.textContent = p.cards.length;
             if (manageActiveCount) manageActiveCount.textContent = `${activeCount} active`;
             manageCardsList.innerHTML = '';
-            p.cards.forEach(c => {
+            p.cards.forEach((c, idx) => {
                 const isActive = c.active !== false;
                 const row = document.createElement('div');
                 row.className = `flex items-center gap-2 border rounded-xl p-2 ${isActive ? 'bg-white border-emerald-300' : 'bg-slate-50 border-slate-200 opacity-75'}`;
                 row.innerHTML = `
                     <input type="checkbox" class="toggle-active-cb w-4 h-4 accent-emerald-600 shrink-0 cursor-pointer" ${isActive ? 'checked' : ''} title="Include this card in student's run" />
+                    <span class="text-[11px] font-bold text-slate-400 w-5 text-center shrink-0">${idx + 1}.</span>
                     <div class="w-10 h-10 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-lg">
                         ${c.img ? `<img src="${c.img}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
                     </div>
@@ -1491,7 +1523,7 @@
                     trow.querySelector('.restore-card-btn').addEventListener('click', () => {
                         const restored = p.deletedCards.splice(idx, 1)[0];
                         delete restored.deletedAt;
-                        p.cards.unshift(restored);
+                        p.cards.push(restored);
                         syncActiveDeckFromCards(p);
                         savePlayers(); renderManageCards(); renderPlayerList();
                     });
@@ -1711,19 +1743,13 @@
             const minObsBuffer = 24;
 
             const isPositionClear = (candidateZ, lane) => {
-                if (activeGates.some(g => Math.abs(g.mesh.position.z - candidateZ) < minGateBuffer)) {
-                    return false;
-                }
+                if (activeGates.some(g => Math.abs(g.mesh.position.z - candidateZ) < minGateBuffer)) return false;
                 for (const obs of activeObstacles) {
                     const obsZ = obs.mesh.position.z;
                     const halfL = obs.type === 'train' ? (obs.length / 2 + (obs.hasRamp ? 6 : 2)) : 6;
                     const zDist = Math.abs(obsZ - candidateZ);
-                    if (obs.lane === lane && zDist < halfL + minObsBuffer) {
-                        return false;
-                    }
-                    if (zDist < halfL + 12) {
-                        return false;
-                    }
+                    if (obs.lane === lane && zDist < halfL + minObsBuffer) return false;
+                    if (zDist < halfL + 12) return false;
                 }
                 return true;
             };
@@ -1737,10 +1763,7 @@
                 const laneOrder = shuffleArray([0, 1, 2]);
                 for (const lane of laneOrder) {
                     if (isPositionClear(candidateZ, lane)) {
-                        chosenZ = candidateZ;
-                        chosenLane = lane;
-                        foundClearSpot = true;
-                        break;
+                        chosenZ = candidateZ; chosenLane = lane; foundClearSpot = true; break;
                     }
                 }
                 if (foundClearSpot) break;
@@ -1765,9 +1788,7 @@
             activeObstacles.forEach(obs => {
                 if (obs.lane === chosenLane && obs.type === 'train') {
                     const halfL = obs.length / 2 + (obs.hasRamp ? 5.5 : 1.5);
-                    if (Math.abs(obs.mesh.position.z - chosenZ) < halfL + 4) {
-                        baseY = Math.max(baseY, obs.height + 1.85);
-                    }
+                    if (Math.abs(obs.mesh.position.z - chosenZ) < halfL + 4) baseY = Math.max(baseY, obs.height + 1.85);
                 }
             });
 
@@ -1922,10 +1943,7 @@
         function spawnNextWave() {
             const p = getCurrentPlayer();
             const deck = getRunCardsForPlayer(p);
-            if (!deck || deck.length < 3) {
-                endGame();
-                return;
-            }
+            if (!deck || deck.length < 3) { endGame(); return; }
             baseSpeed = 16 + (waveCount - 1) * 0.9;
             speed = baseSpeed;
             const speedExcess = Math.max(0, baseSpeed - 16);
@@ -1987,13 +2005,11 @@
                 if (child.geometry) child.geometry.dispose();
                 if (child.material) {
                     const mats = Array.isArray(child.material) ? child.material : [child.material];
-                    mats.forEach(m => {
-                        if (m.map) m.map.dispose();
-                        m.dispose();
-                    });
+                    mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
                 }
             });
         }
+
         musicBtn.addEventListener('click', e => { e.stopPropagation(); musicMenu.classList.toggle('hidden'); });
         document.querySelectorAll('.music-opt').forEach(btn => btn.addEventListener('click', () => {
             selectedTrack = parseInt(btn.getAttribute('data-track'), 10);
@@ -2132,8 +2148,7 @@
                             const onRampApproach = obs.hasRamp && z >= -halfL - rampLen && z <= -halfL + 0.5;
                             const onRoof = playerY >= obs.height - 1.1;
                             if (!onRampApproach && !onRoof && !obs.climbedRamp && z > -halfL && z < halfL) {
-                                obs.hit = true;
-                                sfx.bang();
+                                obs.hit = true; sfx.bang();
                                 registerMistake('Use the ramp or switch lanes! 🚆');
                             }
                         } else if ((obs.type === 'low' || obs.type === 'crate') && Math.abs(z) < 0.9 && playerY < 1.0) { obs.hit = true; sfx.bang(); registerMistake('Jump over barriers! ⬆️'); }
@@ -2197,46 +2212,20 @@
                 return;
             }
             startWarning.classList.add('hidden');
-            ensureAudio();
-            clearEntities();
-            waveSpawnPending = false;
-            isRunning = true;
-            isPaused = false;
-            isCountingDown = false;
-            score = 0;
-            lives = 3;
-            correctStreak = 0;
-            keyStreak = 0;
-            heartStreak = 0;
-            waveCount = 1;
-            baseSpeed = 16;
-            speed = 16;
-            distanceTraveled = 0;
-            announcedNewDistRecord = false;
-            currentLane = 1;
-            playerY = 0;
-            velocityY = 0;
-            isJumping = false;
-            duckTimer = 0;
-            invulnTimer = 0;
-            player.position.set(LANE_X[1], 0, 0);
-            player.visible = true;
-
-            startScreen.classList.add('hidden');
-            pauseScreen.classList.add('hidden');
-            gameoverScreen.classList.add('hidden');
-            hud.classList.remove('hidden');
-            touchControls.classList.remove('hidden');
-
-            updateHUD();
-            spawnNextWave();
-            if (!isMusicMuted) startMusic();
+            ensureAudio(); clearEntities();
+            waveSpawnPending = false; isRunning = true; isPaused = false; isCountingDown = false;
+            score = 0; lives = 3; correctStreak = 0; keyStreak = 0; heartStreak = 0; waveCount = 1;
+            baseSpeed = 16; speed = 16; distanceTraveled = 0; announcedNewDistRecord = false;
+            currentLane = 1; playerY = 0; velocityY = 0; isJumping = false; duckTimer = 0; invulnTimer = 0;
+            player.position.set(LANE_X[1], 0, 0); player.visible = true;
+            startScreen.classList.add('hidden'); pauseScreen.classList.add('hidden');
+            gameoverScreen.classList.add('hidden'); hud.classList.remove('hidden'); touchControls.classList.remove('hidden');
+            updateHUD(); spawnNextWave(); if (!isMusicMuted) startMusic();
         }
 
         function pauseGame() {
             if (!isRunning || isPaused || isCountingDown) return;
-            isPaused = true;
-            stopMusic();
+            isPaused = true; stopMusic();
             const p = getCurrentPlayer();
             pauseKeys.textContent = p.keys || 0;
             pauseBest.textContent = Math.max(p.highScore || 0, score);
@@ -2249,116 +2238,70 @@
         function resumeGame() {
             if (!isRunning || !isPaused) return;
             pauseScreen.classList.add('hidden');
-            isCountingDown = true;
-            let count = 3;
-            countdownText.textContent = count;
-            countdownOverlay.classList.remove('hidden');
+            isCountingDown = true; let count = 3;
+            countdownText.textContent = count; countdownOverlay.classList.remove('hidden');
             clearInterval(countdownTimer);
             countdownTimer = setInterval(() => {
                 count--;
                 if (count <= 0) {
-                    clearInterval(countdownTimer);
-                    countdownOverlay.classList.add('hidden');
-                    isCountingDown = false;
-                    isPaused = false;
-                    clock.getDelta();
+                    clearInterval(countdownTimer); countdownOverlay.classList.add('hidden');
+                    isCountingDown = false; isPaused = false; clock.getDelta();
                     if (!isMusicMuted) startMusic();
-                } else {
-                    countdownText.textContent = count;
-                }
+                } else countdownText.textContent = count;
             }, 650);
         }
 
         function registerMistake(msg) {
-            correctStreak = 0;
-            keyStreak = 0;
-            heartStreak = 0;
-            lives--;
-            invulnTimer = 1.6;
-            showFeedback(msg || 'Ouch!', 'border-rose-400');
-            updateHUD();
-            if (lives <= 0) {
-                sfx.crash();
-                endGame();
-            }
+            correctStreak = 0; keyStreak = 0; heartStreak = 0; lives--; invulnTimer = 1.6;
+            showFeedback(msg || 'Ouch!', 'border-rose-400'); updateHUD();
+            if (lives <= 0) { sfx.crash(); endGame(); }
         }
 
         function endGame() {
-            isRunning = false;
-            isPaused = false;
-            isCountingDown = false;
-            clearInterval(countdownTimer);
-            stopMusic();
-            hud.classList.add('hidden');
-            touchControls.classList.add('hidden');
-            pauseScreen.classList.add('hidden');
-            countdownOverlay.classList.add('hidden');
-
+            isRunning = false; isPaused = false; isCountingDown = false; clearInterval(countdownTimer); stopMusic();
+            hud.classList.add('hidden'); touchControls.classList.add('hidden');
+            pauseScreen.classList.add('hidden'); countdownOverlay.classList.add('hidden');
             const p = getCurrentPlayer();
             const isNewHigh = score > (p.highScore || 0);
             if (isNewHigh) p.highScore = score;
             savePlayers();
-
             finalPoints.textContent = p.points || 0;
             finalBest.textContent = p.highScore || 0;
             finalKeys.textContent = p.keys || 0;
             newHighscoreBadge.classList.toggle('hidden', !isNewHigh);
             keyContinueBtn.classList.toggle('hidden', (p.keys || 0) <= 0);
             previewContinueBtn.classList.toggle('hidden', !isPreviewEnv);
-            renderLeaderboard();
-            gameoverScreen.classList.remove('hidden');
+            renderLeaderboard(); gameoverScreen.classList.remove('hidden');
         }
 
         startBtn.addEventListener('click', startGame);
         pauseBtn.addEventListener('click', pauseGame);
         resumeBtn.addEventListener('click', resumeGame);
         quitToMenuBtn.addEventListener('click', () => {
-            isRunning = false; isPaused = false; stopMusic();
-            clearEntities();
-            hud.classList.add('hidden');
-            touchControls.classList.add('hidden');
-            pauseScreen.classList.add('hidden');
-            startScreen.classList.remove('hidden');
+            isRunning = false; isPaused = false; stopMusic(); clearEntities();
+            hud.classList.add('hidden'); touchControls.classList.add('hidden');
+            pauseScreen.classList.add('hidden'); startScreen.classList.remove('hidden');
             renderPlayerList();
         });
         restartBtn.addEventListener('click', startGame);
         switchPlayerBtn.addEventListener('click', () => {
-            gameoverScreen.classList.add('hidden');
-            startScreen.classList.remove('hidden');
-            renderPlayerList();
+            gameoverScreen.classList.add('hidden'); startScreen.classList.remove('hidden'); renderPlayerList();
         });
         keyContinueBtn.addEventListener('click', () => {
             const p = getCurrentPlayer();
             if ((p.keys || 0) <= 0) return;
-            p.keys--;
-            savePlayers();
-            lives = 3;
-            invulnTimer = 2.0;
-            gameoverScreen.classList.add('hidden');
-            hud.classList.remove('hidden');
-            touchControls.classList.remove('hidden');
-            isRunning = true;
-            isPaused = false;
-            updateHUD();
-            if (!isMusicMuted) startMusic();
+            p.keys--; savePlayers(); lives = 3; invulnTimer = 2.0;
+            gameoverScreen.classList.add('hidden'); hud.classList.remove('hidden'); touchControls.classList.remove('hidden');
+            isRunning = true; isPaused = false; updateHUD(); if (!isMusicMuted) startMusic();
         });
         previewContinueBtn.addEventListener('click', () => {
-            lives = 3;
-            invulnTimer = 2.0;
-            gameoverScreen.classList.add('hidden');
-            hud.classList.remove('hidden');
-            touchControls.classList.remove('hidden');
-            isRunning = true;
-            isPaused = false;
-            updateHUD();
-            if (!isMusicMuted) startMusic();
+            lives = 3; invulnTimer = 2.0;
+            gameoverScreen.classList.add('hidden'); hud.classList.remove('hidden'); touchControls.classList.remove('hidden');
+            isRunning = true; isPaused = false; updateHUD(); if (!isMusicMuted) startMusic();
         });
         skipSpeedBtn.addEventListener('click', () => {
-            waveCount += 4;
-            baseSpeed = 16 + (waveCount - 1) * 0.9;
-            speed = baseSpeed;
-            updateHUD();
-            showFeedback(`⚡ Speed boosted to ${Math.round(speed)} m/s!`, 'border-amber-400');
+            waveCount += 4; baseSpeed = 16 + (waveCount - 1) * 0.9; speed = baseSpeed;
+            updateHUD(); showFeedback(`⚡ Speed boosted to ${Math.round(speed)} m/s!`, 'border-amber-400');
         });
 
         // --- Start Screen: Add Player, Gate Mode & Music Tab ---
@@ -2366,8 +2309,7 @@
             startDeckSelect.addEventListener('change', () => {
                 const p = getCurrentPlayer();
                 p.runDeckId = startDeckSelect.value;
-                savePlayers();
-                renderPlayerList();
+                savePlayers(); renderPlayerList();
             });
         }
         if (addPlayerBtn && newPlayerInput) {
@@ -2376,18 +2318,12 @@
                 if (!name) return;
                 if (players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
                     startWarning.textContent = 'A player with that name already exists.';
-                    startWarning.classList.remove('hidden');
-                    return;
+                    startWarning.classList.remove('hidden'); return;
                 }
                 const newP = { name, highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck(), deletedCards: [] };
-                ensurePlayerDecks(newP);
-                players.push(newP);
-                currentPlayerName = newP.name;
-                newPlayerInput.value = '';
-                startWarning.classList.add('hidden');
-                savePlayers();
-                renderPlayerList();
-                updateHUD();
+                ensurePlayerDecks(newP); players.push(newP); currentPlayerName = newP.name;
+                newPlayerInput.value = ''; startWarning.classList.add('hidden');
+                savePlayers(); renderPlayerList(); updateHUD();
             };
             addPlayerBtn.addEventListener('click', handleAddPlayer);
             newPlayerInput.addEventListener('keydown', e => { if (e.key === 'Enter') handleAddPlayer(); });
@@ -2417,20 +2353,12 @@
                 const name = manageNewPlayerInput.value.trim();
                 if (!name) return;
                 if (players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-                    showFeedback('A student with that name already exists.', 'border-rose-400');
-                    return;
+                    showFeedback('A student with that name already exists.', 'border-rose-400'); return;
                 }
                 const newP = { name, highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck(), deletedCards: [] };
-                ensurePlayerDecks(newP);
-                players.push(newP);
-                currentPlayerName = newP.name;
+                ensurePlayerDecks(newP); players.push(newP); currentPlayerName = newP.name;
                 manageNewPlayerInput.value = '';
-                savePlayers();
-                renderManagePlayers();
-                populateStudentSelect();
-                renderManageCards();
-                renderPlayerList();
-                updateHUD();
+                savePlayers(); renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList(); updateHUD();
             };
             manageAddPlayerBtn.addEventListener('click', handleManageAddPlayer);
             manageNewPlayerInput.addEventListener('keydown', e => { if (e.key === 'Enter') handleManageAddPlayer(); });
@@ -2467,51 +2395,28 @@
                     const newName = (row.querySelector('.edit-name-input').value || '').trim();
                     const newPts = Math.max(0, parseInt(row.querySelector('.edit-points-input').value, 10) || 0);
                     const newKeys = Math.max(0, parseInt(row.querySelector('.edit-keys-input').value, 10) || 0);
-                    if (!newName) {
-                        showFeedback('Student name cannot be empty!', 'border-rose-400');
-                        return;
-                    }
+                    if (!newName) { showFeedback('Student name cannot be empty!', 'border-rose-400'); return; }
                     if (newName.toLowerCase() !== oldName.toLowerCase() && players.some(x => x !== p && x.name.toLowerCase() === newName.toLowerCase())) {
-                        showFeedback('Another student already has that name!', 'border-rose-400');
-                        return;
+                        showFeedback('Another student already has that name!', 'border-rose-400'); return;
                     }
                     if (newName !== oldName) {
                         p.name = newName;
                         if (currentPlayerName === oldName) currentPlayerName = newName;
                     }
-                    p.points = newPts;
-                    p.keys = newKeys;
-                    savePlayers();
+                    p.points = newPts; p.keys = newKeys; savePlayers();
                     if (newName !== oldName) {
-                        const oldId = playerDocId(oldName);
-                        const newId = playerDocId(newName);
-                        savePlayerToCloud(p).then(() => {
-                            if (oldId !== newId) deletePlayerFromCloud(oldName);
-                        });
+                        const oldId = playerDocId(oldName); const newId = playerDocId(newName);
+                        savePlayerToCloud(p).then(() => { if (oldId !== newId) deletePlayerFromCloud(oldName); });
                     }
-                    renderManagePlayers();
-                    populateStudentSelect();
-                    renderManageCards();
-                    renderPlayerList();
-                    updateHUD();
+                    renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList(); updateHUD();
                     showFeedback(`✅ Updated ${p.name}: ${newPts} pts, ${newKeys} keys`, 'border-emerald-400');
                 });
                 row.querySelector('.del-player-btn').addEventListener('click', () => {
-                    if (players.length <= 1) {
-                        showFeedback('Keep at least 1 player!', 'border-rose-400');
-                        return;
-                    }
+                    if (players.length <= 1) { showFeedback('Keep at least 1 player!', 'border-rose-400'); return; }
                     players = players.filter(x => x.name !== p.name);
-                    trashPlayers.unshift(p);
-                    deletePlayerFromCloud(p.name);
-                    saveTrashToCloud(p);
+                    trashPlayers.unshift(p); deletePlayerFromCloud(p.name); saveTrashToCloud(p);
                     if (currentPlayerName === p.name) currentPlayerName = players[0].name;
-                    savePlayers();
-                    renderManagePlayers();
-                    populateStudentSelect();
-                    renderManageCards();
-                    renderPlayerList();
-                    updateHUD();
+                    savePlayers(); renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList(); updateHUD();
                 });
                 managePlayersList.appendChild(row);
             });
@@ -2532,19 +2437,12 @@
                         <button class="perm-del-player-btn px-2 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[11px] font-bold">✕</button>`;
                     trow.querySelector('.restore-player-btn').addEventListener('click', () => {
                         const restored = trashPlayers.splice(idx, 1)[0];
-                        players.push(restored);
-                        deleteTrashFromCloud(restored.name);
-                        savePlayers();
-                        renderManagePlayers();
-                        populateStudentSelect();
-                        renderManageCards();
-                        renderPlayerList();
+                        players.push(restored); deleteTrashFromCloud(restored.name);
+                        savePlayers(); renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList();
                     });
                     trow.querySelector('.perm-del-player-btn').addEventListener('click', () => {
                         const removed = trashPlayers.splice(idx, 1)[0];
-                        deleteTrashFromCloud(removed.name);
-                        savePlayers();
-                        renderManagePlayers();
+                        deleteTrashFromCloud(removed.name); savePlayers(); renderManagePlayers();
                     });
                     manageTrashList.appendChild(trow);
                 });
@@ -2553,23 +2451,16 @@
 
         if (managePlayersBtn) {
             managePlayersBtn.addEventListener('click', () => {
-                pinInput.value = '';
-                pinError.classList.add('hidden');
-                pinModal.classList.remove('hidden');
+                pinInput.value = ''; pinError.classList.add('hidden'); pinModal.classList.remove('hidden');
                 setTimeout(() => pinInput.focus(), 100);
             });
         }
         document.getElementById('pin-cancel-btn')?.addEventListener('click', () => pinModal.classList.add('hidden'));
         const submitPin = () => {
             if (pinInput.value.trim() === String(teacherPin)) {
-                pinModal.classList.add('hidden');
-                manageModal.classList.remove('hidden');
-                renderManagePlayers();
-                populateStudentSelect();
-                renderManageCards();
-            } else {
-                pinError.classList.remove('hidden');
-            }
+                pinModal.classList.add('hidden'); manageModal.classList.remove('hidden');
+                renderManagePlayers(); populateStudentSelect(); renderManageCards();
+            } else pinError.classList.remove('hidden');
         };
         document.getElementById('pin-submit-btn')?.addEventListener('click', submitPin);
         pinInput?.addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
@@ -2594,81 +2485,48 @@
 
         manageStudentSelect?.addEventListener('change', () => { resetCardForm(); renderManageCards(); });
         manageDeckSelect?.addEventListener('change', () => {
-            const p = getManagedPlayer();
-            ensurePlayerDecks(p);
+            const p = getManagedPlayer(); ensurePlayerDecks(p);
             const chosen = p.decks.find(d => d.id === manageDeckSelect.value);
             if (chosen) {
-                p.activeDeckId = chosen.id;
-                p.cards = chosen.cards;
-                resetCardForm();
-                savePlayers();
-                renderManageCards();
-                renderPlayerList();
+                p.activeDeckId = chosen.id; p.cards = chosen.cards;
+                resetCardForm(); savePlayers(); renderManageCards(); renderPlayerList();
             }
         });
         addDeckBtn?.addEventListener('click', () => {
             const name = (newDeckInput?.value || '').trim();
             if (!name) {
                 if (newDeckInput) {
-                    newDeckInput.focus();
-                    newDeckInput.placeholder = 'Type deck name here...';
+                    newDeckInput.focus(); newDeckInput.placeholder = 'Type deck name here...';
                     newDeckInput.classList.add('ring-2', 'ring-amber-400');
                     setTimeout(() => newDeckInput.classList.remove('ring-2', 'ring-amber-400'), 1400);
                 }
-                showFeedback('Type a name for the new deck first!', 'border-amber-400');
-                return;
+                showFeedback('Type a name for the new deck first!', 'border-amber-400'); return;
             }
-            const p = getManagedPlayer();
-            ensurePlayerDecks(p);
+            const p = getManagedPlayer(); ensurePlayerDecks(p);
             const newId = 'deck_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
             p.decks.push({ id: newId, name, cards: [] });
-            p.activeDeckId = newId;
-            p.cards = p.decks[p.decks.length - 1].cards;
-            newDeckInput.value = '';
-            resetCardForm();
-            savePlayers();
-            renderManageCards();
-            renderPlayerList();
+            p.activeDeckId = newId; p.cards = p.decks[p.decks.length - 1].cards;
+            newDeckInput.value = ''; resetCardForm(); savePlayers(); renderManageCards(); renderPlayerList();
             showFeedback(`📚 Created deck "${name}" for ${p.name}`, 'border-indigo-400');
         });
         renameDeckBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer();
-            const activeDeck = getActiveDeck(p);
+            const p = getManagedPlayer(); const activeDeck = getActiveDeck(p);
             const newName = (renameDeckInput?.value || '').trim();
             if (!newName) {
                 if (renameDeckInput) {
-                    renameDeckInput.focus();
-                    renameDeckInput.classList.add('ring-2', 'ring-amber-400');
+                    renameDeckInput.focus(); renameDeckInput.classList.add('ring-2', 'ring-amber-400');
                     setTimeout(() => renameDeckInput.classList.remove('ring-2', 'ring-amber-400'), 1400);
                 }
-                showFeedback('Type a new name for the current deck first!', 'border-amber-400');
-                return;
+                showFeedback('Type a new name for the current deck first!', 'border-amber-400'); return;
             }
-            activeDeck.name = newName;
-            savePlayers();
-            renderManageCards();
-            renderPlayerList();
+            activeDeck.name = newName; savePlayers(); renderManageCards(); renderPlayerList();
             showFeedback(`✏️ Renamed deck to "${newName}"`, 'border-indigo-400');
         });
-        renameDeckInput?.addEventListener('keydown', e => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                renameDeckBtn?.click();
-            }
-        });
-        newDeckInput?.addEventListener('keydown', e => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                addDeckBtn?.click();
-            }
-        });
+        renameDeckInput?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); renameDeckBtn?.click(); } });
+        newDeckInput?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addDeckBtn?.click(); } });
         deleteDeckBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer();
-            ensurePlayerDecks(p);
-            if (p.decks.length <= 1) {
-                showFeedback('Each student must keep at least 1 deck!', 'border-rose-400');
-                return;
-            }
+            const p = getManagedPlayer(); ensurePlayerDecks(p);
+            if (p.decks.length <= 1) { showFeedback('Each student must keep at least 1 deck!', 'border-rose-400'); return; }
             const activeDeck = getActiveDeck(p);
             const removedCards = Array.isArray(activeDeck.cards) ? activeDeck.cards : [];
             if (removedCards.length > 0) {
@@ -2676,12 +2534,8 @@
                 removedCards.forEach(c => p.deletedCards.unshift({ ...c, deletedAt: Date.now() }));
             }
             p.decks = p.decks.filter(d => d.id !== activeDeck.id);
-            p.activeDeckId = p.decks[0].id;
-            p.cards = p.decks[0].cards;
-            resetCardForm();
-            savePlayers();
-            renderManageCards();
-            renderPlayerList();
+            p.activeDeckId = p.decks[0].id; p.cards = p.decks[0].cards;
+            resetCardForm(); savePlayers(); renderManageCards(); renderPlayerList();
             showFeedback(`🗑️ Deleted deck "${activeDeck.name}"${removedCards.length ? ' (cards moved to Recycling Bin)' : ''}`, 'border-amber-400');
         });
         copySourceStudentSelect?.addEventListener('change', renderCopySourceDeckSelect);
@@ -2706,39 +2560,163 @@
                 if (!src) return null;
                 return {
                     id: 'c_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 6),
-                    he: String(src.he || ''),
-                    en: String(src.en || ''),
-                    img: String(src.img || ''),
-                    active: true
+                    he: String(src.he || ''), en: String(src.en || ''), img: String(src.img || ''), active: true
                 };
             }).filter(Boolean);
-            activeDeck.cards = [...copies, ...(Array.isArray(activeDeck.cards) ? activeDeck.cards : [])];
+            activeDeck.cards = [...(Array.isArray(activeDeck.cards) ? activeDeck.cards : []), ...copies];
             targetPlayer.cards = activeDeck.cards;
-            savePlayers();
-            renderManageCards();
-            renderPlayerList();
-            showFeedback(`✅ Copied ${copies.length} independent card(s) into "${activeDeck.name}"!`, 'border-sky-400');
+            savePlayers(); renderManageCards(); renderPlayerList();
+            showFeedback(`✅ Copied ${copies.length} independent card(s) to bottom of "${activeDeck.name}"!`, 'border-sky-400');
         });
 
         selectAllCardsBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer();
-            p.cards.forEach(c => c.active = true);
-            syncActiveDeckFromCards(p);
-            savePlayers(); renderManageCards(); renderPlayerList();
+            const p = getManagedPlayer(); p.cards.forEach(c => c.active = true);
+            syncActiveDeckFromCards(p); savePlayers(); renderManageCards(); renderPlayerList();
         });
         deselectAllCardsBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer();
-            p.cards.forEach(c => c.active = false);
-            syncActiveDeckFromCards(p);
-            savePlayers(); renderManageCards(); renderPlayerList();
+            const p = getManagedPlayer(); p.cards.forEach(c => c.active = false);
+            syncActiveDeckFromCards(p); savePlayers(); renderManageCards(); renderPlayerList();
         });
-        document.getElementById('reset-deck-btn')?.addEventListener('click', () => {
+
+        // --- Reorder Cards Modal (Drag & Drop + Multi-Select Group Move) ---
+        function updateReorderSelectedBadge() {
+            if (reorderSelectedBadge) reorderSelectedBadge.textContent = `${reorderSelectedIds.size} selected`;
+        }
+        function clearReorderDropIndicators() {
+            if (!reorderCardsGrid) return;
+            reorderCardsGrid.querySelectorAll('.drop-indicator-left, .drop-indicator-right').forEach(node => {
+                node.classList.remove('drop-indicator-left', 'drop-indicator-right');
+                node.style.boxShadow = '';
+            });
+        }
+        function renderReorderGrid() {
+            if (!reorderCardsGrid) return;
+            reorderCardsGrid.innerHTML = '';
+            updateReorderSelectedBadge();
+            reorderDraftCards.forEach((c, idx) => {
+                const isSel = reorderSelectedIds.has(c.id);
+                const el = document.createElement('div');
+                el.draggable = true;
+                el.dataset.id = c.id;
+                el.dataset.idx = String(idx);
+                el.className = `relative flex flex-col gap-1 p-1.5 rounded-xl border-2 cursor-grab active:cursor-grabbing select-none transition ${
+                    isSel ? 'bg-indigo-50 border-indigo-500 shadow-sm' : 'bg-white border-slate-200 hover:border-indigo-300'
+                }`;
+                el.innerHTML = `
+                    <div class="flex items-center justify-between gap-1 w-full">
+                        <label class="flex items-center gap-1 cursor-pointer">
+                            <input type="checkbox" class="reorder-cb w-3.5 h-3.5 accent-indigo-600 shrink-0 cursor-pointer" ${isSel ? 'checked' : ''} title="Select to move together" />
+                            <span class="text-[10px] font-bold text-slate-500">${idx + 1}.</span>
+                        </label>
+                        <span class="text-slate-400 text-[11px] leading-none pointer-events-none" title="Drag handle">⠿</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 min-w-0 pointer-events-none">
+                        <div class="w-8 h-8 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-xs border border-slate-200">
+                            ${c.img ? `<img src="${c.img}" class="w-full h-full object-cover pointer-events-none" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="hebrew-font font-bold text-xs text-slate-900 truncate leading-tight" dir="rtl">${c.he}</div>
+                            <div class="text-[10px] text-slate-500 truncate leading-tight">${c.en || '(No translation)'}</div>
+                        </div>
+                    </div>`;
+
+                const cb = el.querySelector('.reorder-cb');
+                cb.addEventListener('click', (e) => e.stopPropagation());
+                cb.addEventListener('change', (e) => {
+                    if (e.target.checked) reorderSelectedIds.add(c.id);
+                    else reorderSelectedIds.delete(c.id);
+                    renderReorderGrid();
+                });
+
+                el.addEventListener('dragstart', (e) => {
+                    if (reorderSelectedIds.has(c.id)) {
+                        reorderDraggingIds = reorderDraftCards.filter(item => reorderSelectedIds.has(item.id)).map(item => item.id);
+                    } else {
+                        reorderDraggingIds = [c.id];
+                    }
+                    if (e.dataTransfer) {
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', c.id);
+                    }
+                    el.classList.add('opacity-40');
+                });
+                el.addEventListener('dragend', () => {
+                    el.classList.remove('opacity-40');
+                    clearReorderDropIndicators();
+                });
+                el.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                    const rect = el.getBoundingClientRect();
+                    const insertAfter = (e.clientX - rect.left) > (rect.width / 2);
+                    clearReorderDropIndicators();
+                    if (insertAfter) {
+                        el.classList.add('drop-indicator-right');
+                        el.style.boxShadow = '4px 0 0 0 #10b981';
+                    } else {
+                        el.classList.add('drop-indicator-left');
+                        el.style.boxShadow = '-4px 0 0 0 #10b981';
+                    }
+                    el.dataset.insertAfter = insertAfter ? '1' : '0';
+                });
+                el.addEventListener('dragleave', () => {
+                    el.classList.remove('drop-indicator-left', 'drop-indicator-right');
+                    el.style.boxShadow = '';
+                });
+                el.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    const insertAfter = el.dataset.insertAfter === '1';
+                    clearReorderDropIndicators();
+                    if (reorderDraggingIds.length === 0) return;
+                    const draggingSet = new Set(reorderDraggingIds);
+                    if (draggingSet.has(c.id)) return;
+                    const moving = reorderDraftCards.filter(item => draggingSet.has(item.id));
+                    const remaining = reorderDraftCards.filter(item => !draggingSet.has(item.id));
+                    let targetIdx = remaining.findIndex(item => item.id === c.id);
+                    if (targetIdx === -1) return;
+                    if (insertAfter) targetIdx += 1;
+                    remaining.splice(targetIdx, 0, ...moving);
+                    reorderDraftCards = remaining;
+                    reorderDraggingIds = [];
+                    renderReorderGrid();
+                });
+
+                reorderCardsGrid.appendChild(el);
+            });
+        }
+        openReorderModalBtn?.addEventListener('click', () => {
             const p = getManagedPlayer();
             const activeDeck = getActiveDeck(p);
+            reorderDraftCards = Array.isArray(p.cards) ? p.cards.slice() : [];
+            reorderSelectedIds.clear();
+            reorderDraggingIds = [];
+            if (reorderSubtitle) {
+                reorderSubtitle.textContent = `Deck: "${activeDeck.name}" (${reorderDraftCards.length} cards) — drag any card or check multiple cards to move together.`;
+            }
+            renderReorderGrid();
+            reorderModal?.classList.remove('hidden');
+        });
+        reorderClearSelBtn?.addEventListener('click', () => {
+            reorderSelectedIds.clear(); renderReorderGrid();
+        });
+        reorderCancelBtn?.addEventListener('click', () => {
+            reorderModal?.classList.add('hidden');
+        });
+        reorderSaveBtn?.addEventListener('click', () => {
+            const p = getManagedPlayer();
+            const activeDeck = getActiveDeck(p);
+            activeDeck.cards = reorderDraftCards.slice();
+            p.cards = activeDeck.cards;
+            savePlayers(); renderManageCards(); renderPlayerList();
+            reorderModal?.classList.add('hidden');
+            showFeedback(`✅ Saved new card order for "${activeDeck.name}"!`, 'border-emerald-400');
+        });
+
+        document.getElementById('reset-deck-btn')?.addEventListener('click', () => {
+            const p = getManagedPlayer(); const activeDeck = getActiveDeck(p);
             if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
             p.cards.forEach(c => p.deletedCards.unshift({ ...c, deletedAt: Date.now() }));
-            activeDeck.cards = [];
-            p.cards = activeDeck.cards;
+            activeDeck.cards = []; p.cards = activeDeck.cards;
             savePlayers(); renderManageCards(); renderPlayerList();
             showFeedback(`♻️ Cleared "${activeDeck.name}" (cards moved to Recycling Bin)`, 'border-amber-400');
         });
@@ -2749,14 +2727,11 @@
         window.addEventListener('paste', handleCardPaste);
 
         cardImgInput?.addEventListener('input', () => {
-            const url = cardImgInput.value.trim();
-            uploadedImgData = '';
+            const url = cardImgInput.value.trim(); uploadedImgData = '';
             if (url && /^https?:\/\//i.test(url)) {
-                cardImgPreview.src = url;
-                cardImgPreview.classList.remove('hidden');
+                cardImgPreview.src = url; cardImgPreview.classList.remove('hidden');
             } else if (!url) {
-                cardImgPreview.src = '';
-                cardImgPreview.classList.add('hidden');
+                cardImgPreview.src = ''; cardImgPreview.classList.add('hidden');
             }
         });
 
@@ -2770,32 +2745,35 @@
                 const target = p.cards.find(c => c.id === editingCardId);
                 if (target) { target.he = he; target.en = en; target.img = img; }
             } else {
-                p.cards.unshift({ id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), he, en, img, active: true });
+                p.cards.push({ id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), he, en, img, active: true });
             }
-            syncActiveDeckFromCards(p);
-            resetCardForm();
-            savePlayers();
-            renderManageCards();
-            renderPlayerList();
+            syncActiveDeckFromCards(p); resetCardForm(); savePlayers(); renderManageCards(); renderPlayerList();
         });
 
         // --- Flexible Batch Import & Preview ---
         function parseBatchText(raw, format) {
             const lines = String(raw || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
             const results = [];
-
+            const hasHebrew = s => /[\u0590-\u05FF]/.test(s);
             const looksLike3Line = format === 'auto'
-                && lines.length >= 3
-                && lines.length % 3 === 0
+                && lines.length >= 3 && lines.length % 3 === 0
                 && !lines.some(l => l.includes('\t') || l.includes('|'))
                 && /^https?:\/\//i.test(lines[2]);
-
+            const looksLike2Line = format === 'auto'
+                && lines.length >= 2 && lines.length % 2 === 0
+                && !lines.some(l => l.includes('\t') || l.includes('|') || l.includes(','))
+                && hasHebrew(lines[0]) && !/^https?:\/\//i.test(lines[1]);
             if (format === '3line' || looksLike3Line) {
                 for (let i = 0; i < lines.length; i += 3) {
-                    const he = lines[i] || '';
-                    const en = lines[i + 1] || '';
-                    const img = lines[i + 2] || '';
+                    const he = lines[i] || '', en = lines[i + 1] || '', img = lines[i + 2] || '';
                     if (he) results.push({ he, en, img, active: true });
+                }
+                return results;
+            }
+            if (format === '2line' || looksLike2Line) {
+                for (let i = 0; i < lines.length; i += 2) {
+                    const he = lines[i] || '', en = lines[i + 1] || '';
+                    if (he) results.push({ he, en, img: '', active: true });
                 }
                 return results;
             }
@@ -2806,8 +2784,7 @@
                 if (!cols[0]) continue;
                 if (/^(hebrew|word|term|עברית)$/i.test(cols[0]) && /^(english|translation|meaning)$/i.test(cols[1] || '')) continue;
                 if (cols.length === 1 && /^https?:\/\//i.test(cols[0]) && results.length > 0 && !results[results.length - 1].img) {
-                    results[results.length - 1].img = cols[0];
-                    continue;
+                    results[results.length - 1].img = cols[0]; continue;
                 }
                 if (format === '2col') {
                     const enVal = isTabOrPipe ? (cols[1] || '') : cols.slice(1).join(', ').trim();
@@ -2833,8 +2810,7 @@
         batchInput?.addEventListener('input', updateBatchCount);
         batchFormatSelect?.addEventListener('change', updateBatchCount);
         batchFileInput?.addEventListener('change', e => {
-            const file = e.target.files?.[0];
-            if (!file) return;
+            const file = e.target.files?.[0]; if (!file) return;
             const reader = new FileReader();
             reader.onload = ev => { batchInput.value = ev.target.result || ''; updateBatchCount(); };
             reader.readAsText(file);
@@ -2861,67 +2837,46 @@
             batchPreviewPanel.classList.remove('hidden');
         });
         batchRejectBtn?.addEventListener('click', () => {
-            stagedBatchCards = [];
-            batchPreviewPanel.classList.add('hidden');
+            stagedBatchCards = []; batchPreviewPanel.classList.add('hidden');
         });
         batchImportBtn?.addEventListener('click', () => {
             if (stagedBatchCards.length === 0) {
                 stagedBatchCards = parseBatchText(batchInput?.value || '', batchFormatSelect?.value || 'auto');
             }
             if (stagedBatchCards.length === 0) {
-                showFeedback('No cards found to import. Check the format dropdown!', 'border-rose-400');
-                return;
+                showFeedback('No cards found to import. Check the format dropdown!', 'border-rose-400'); return;
             }
-            const p = getManagedPlayer();
-            const activeDeck = getActiveDeck(p);
+            const p = getManagedPlayer(); const activeDeck = getActiveDeck(p);
             const withIds = stagedBatchCards.map((c, idx) => ({
                 id: 'c_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6),
                 he: c.he, en: c.en, img: c.img, active: true
             }));
-            if (batchModeSelect?.value === 'replace') {
-                activeDeck.cards = withIds;
-            } else {
-                activeDeck.cards = [...withIds, ...(Array.isArray(activeDeck.cards) ? activeDeck.cards : [])];
-            }
+            if (batchModeSelect?.value === 'replace') activeDeck.cards = withIds;
+            else activeDeck.cards = [...(Array.isArray(activeDeck.cards) ? activeDeck.cards : []), ...withIds];
             p.cards = activeDeck.cards;
             const importedCount = withIds.length;
-            stagedBatchCards = [];
-            batchInput.value = '';
-            batchPreviewPanel.classList.add('hidden');
-            updateBatchCount();
-            savePlayers();
-            renderManageCards();
-            renderPlayerList();
-            showFeedback(`✅ Imported ${importedCount} card(s) into "${activeDeck.name}"!`, 'border-emerald-400');
+            stagedBatchCards = []; batchInput.value = ''; batchPreviewPanel.classList.add('hidden');
+            updateBatchCount(); savePlayers(); renderManageCards(); renderPlayerList();
+            showFeedback(`✅ Imported ${importedCount} card(s) to bottom of "${activeDeck.name}"!`, 'border-emerald-400');
         });
 
         // --- Change Teacher PIN ---
         document.getElementById('save-pin-btn')?.addEventListener('click', () => {
-            const p1 = newPinInput.value.trim();
-            const p2 = confirmPinInput.value.trim();
+            const p1 = newPinInput.value.trim(); const p2 = confirmPinInput.value.trim();
             pinSaveMsg.classList.remove('hidden');
             if (!p1 || p1 !== p2) {
                 pinSaveMsg.className = 'text-xs font-bold text-center text-rose-600';
-                pinSaveMsg.textContent = 'PINs must match and cannot be empty.';
-                return;
+                pinSaveMsg.textContent = 'PINs must match and cannot be empty.'; return;
             }
             teacherPin = p1;
             try { localStorage.setItem(STORAGE_PIN_KEY, teacherPin); } catch (e) {}
             savePinToCloud(teacherPin);
-            newPinInput.value = '';
-            confirmPinInput.value = '';
+            newPinInput.value = ''; confirmPinInput.value = '';
             pinSaveMsg.className = 'text-xs font-bold text-center text-emerald-600';
             pinSaveMsg.textContent = '✅ PIN updated!';
         });
 
-        loadState();
-        loadCloudQueue();
-        syncModeUI();
-        syncMusicButtonsUI();
-        renderPlayerList();
-        updateHUD();
-        initCloudSync();
-
+        loadState(); loadCloudQueue(); syncModeUI(); syncMusicButtonsUI(); renderPlayerList(); updateHUD(); initCloudSync();
         window.onload = function () { animate(); };
     </script>
 </body>
