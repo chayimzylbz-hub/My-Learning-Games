@@ -586,6 +586,7 @@
         <button class="pill-btn active" type="button" data-vlevel="cccvc">CCCVC</button>
         <button class="pill-btn active" type="button" data-vlevel="cccvcc">CCCVCC+</button>
         <button class="pill-btn active" type="button" data-vlevel="letter-id">Find the Letter</button>
+        <button id="toggle-show-student-suffix-btn" class="pill-btn active" type="button">Suffix: ON</button>
       </div>
     </div>
 
@@ -871,6 +872,7 @@
             vowelTeamFillMode: Boolean(student.vowelTeamFillMode),
             selectedStudentLevels: Array.isArray(student.selectedStudentLevels) ? student.selectedStudentLevels : ['cvc-1'],
             visibleStudentLevels: Array.isArray(student.visibleStudentLevels) && student.visibleStudentLevels.length ? student.visibleStudentLevels : ['cvc-1', 'cvc-2', 'cvc-3', 'digraph', 'ccvc', 'cvcc', 'ccvcc', 'cccvc', 'cccvcc', 'letter-id'],
+            showStudentSuffixToggle: student.showStudentSuffixToggle !== false,
             useSuffixMode: Boolean(student.useSuffixMode),
             customTaskQueues: student.customTaskQueues || {},
             letterChoicesCount: Number(student.letterChoicesCount) || 3,
@@ -970,6 +972,7 @@
     const suffixChipsContainer = document.getElementById('suffix-chips-container');
     const openMyWordsBtn = document.getElementById('open-my-words-btn');
     const visibleLevelsRow = document.getElementById('visible-levels-row');
+    const toggleShowStudentSuffixBtn = document.getElementById('toggle-show-student-suffix-btn');
     const studentLevelBar = document.getElementById('student-level-bar');
     const studentSuffixBtn = document.getElementById('student-suffix-btn');
     const studentMnemonicsBtn = document.getElementById('student-mnemonics-btn');
@@ -1058,6 +1061,41 @@
       window.speechSynthesis.speak(utter);
     }
 
+    function playFeedbackMp3(fileKey, fallbackText, onEnd = null) {
+      if (!soundEnabled) {
+        if (onEnd) onEnd();
+        return;
+      }
+      if (activeAudio) {
+        activeAudio.pause();
+        activeAudio = null;
+      }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+      const audio = new Audio(`audio/feedback/${encodeURIComponent(fileKey)}.mp3`);
+      activeAudio = audio;
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        if (activeAudio === audio) activeAudio = null;
+        if (onEnd) onEnd();
+      };
+      audio.onended = done;
+      audio.onerror = () => {
+        if (finished) return;
+        finished = true;
+        if (activeAudio === audio) activeAudio = null;
+        speakText(fallbackText, 0.9, onEnd);
+      };
+      audio.play().catch(() => {
+        if (finished) return;
+        finished = true;
+        if (activeAudio === audio) activeAudio = null;
+        speakText(fallbackText, 0.9, onEnd);
+      });
+    }
+
     const TEACHER_PIN = '1234';
     const STORAGE_KEY = 'cvc_builder_students_v2';
     const SUFFIX_STORAGE_KEY = 'cvc_builder_custom_suffixes_v1';
@@ -1076,30 +1114,122 @@
 
     const CORRECT_FEEDBACK = [
       'Awesome job!', 'You got it!', 'Way to go!', 'Super star!', 'Fantastic!',
-      'Hooray, that is right!', 'Nice work!', 'You nailed it!', 'Brilliant!', 'Spot on!'
+      'Hooray, that is right!', 'Nice work!', 'You nailed it!', 'Brilliant!', 'Spot on!',
+      'Spectacular!', 'High five!', 'Rock solid!', 'Terrific!', 'Bravo!',
+      'Sharp ears!', 'Boom, got it!', 'Champion!', 'Marvelous!', 'You crushed it!'
     ];
 
     const ENCOURAGING_FEEDBACK = [
       'Good try! Let us look again.', 'Almost! You can do it.', 'Nice effort! Give it another try.',
       'Keep going, you are doing great!', 'So close! Listen one more time.', 'Great trying! Let us find it together.',
       'You are learning so fast! Try again.', 'Awesome effort! Let us pick another one.',
-      'No worries! Take another look.', 'Way to keep trying! You have got this.'
+      'No worries! Take another look.', 'Way to keep trying! You have got this.',
+      'Every try makes your brain stronger!', 'Let us give it one more shot!', 'Ooh, super close! Look again.',
+      'Take your time and listen closely.', 'You are on the right track!', 'Try another tile—you can do it!',
+      'Nice detective work! Check once more.', 'Keep your ears open and try again.',
+      'That was a great guess! Look again.', 'Don’t give up! One more try.'
+    ];
+
+    const TRY_AGAIN_PROMPTS = [
+      'Listen closely and try switching the sounds!',
+      'Almost! Let us check the order of the letters.',
+      'Great sounding out! Can you fix the tricky tile?',
+      'You are so close! Say the word slowly and try again.',
+      'Good try! Listen to the first sound one more time.',
+      'Nice effort! Let us swap the letters and hear it again.',
+      'Ooh, almost! Which sound goes in the middle?',
+      'Way to keep trying! You can fix it!',
+      'Tap the word again and match each sound to a box.',
+      'So close! Check the ending sound and try once more.',
+      'Nice blending! Let us adjust one letter.',
+      'Listen to the vowel sound in the middle and try again.',
+      'You have got the right idea—let us rearrange those tiles.',
+      'Almost there! Try sliding the first letter to a new spot.',
+      'Great effort! Say it out loud, then rebuild it.',
+      'Let us take another look at the sounds together!'
     ];
 
     function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+    function pickRandomIndex(arr) { return Math.floor(Math.random() * arr.length); }
 
     function chooseValidSuffixForWord(word, suffixList) {
-      const w = String(word || '').toUpperCase();
-      if (!Array.isArray(suffixList) || !suffixList.length) return 'S';
-      const endsWithSibilant = /(S|X|Z|CH|SH)$/.test(w);
-      const valid = suffixList.filter(raw => {
-        const s = String(raw || '').toUpperCase();
-        if (s === 'ES') return endsWithSibilant;
-        if (s === 'S') return !endsWithSibilant;
+      const list = Array.isArray(suffixList) && suffixList.length ? suffixList : DEFAULT_SUFFIXES;
+      const upperWord = String(word || '').toUpperCase();
+      const normalized = list.map(s => String(s || '').replace(/^-/, '').toUpperCase()).filter(Boolean);
+      if (!normalized.length) return 'S';
+
+      const valid = normalized.filter(suf => {
+        if (suf === 'ES') return /(S|X|Z|CH|SH)$/.test(upperWord);
+        if (suf === 'ED') return !/(E)$/.test(upperWord);
+        if (suf === 'ING') return upperWord.length >= 3;
         return true;
       });
-      const pool = valid.length ? valid : suffixList;
-      return pickRandom(pool);
+      return pickRandom(valid.length ? valid : normalized);
+    }
+
+    function getPhonemeFallbackText(unit) {
+      const u = String(unit || '').toLowerCase();
+      const map = {
+        a: 'ah', e: 'eh', i: 'ih', o: 'aw', u: 'uh',
+        b: 'buh', c: 'kuh', d: 'duh', f: 'fff', g: 'guh', h: 'huh',
+        j: 'juh', k: 'kuh', l: 'lll', m: 'mmm', n: 'nnn', p: 'puh',
+        q: 'kwuh', r: 'rrr', s: 'sss', t: 'tuh', v: 'vvv', w: 'wuh',
+        x: 'ks', y: 'yuh', z: 'zzz',
+        th: 'th', sh: 'shh', ch: 'chuh', qu: 'kwuh', ck: 'kuh', wh: 'wuh',
+        ou: 'ow', ow: 'ow', au: 'aw', aw: 'aw', oi: 'oy', oy: 'oy'
+      };
+      return map[u] || u;
+    }
+
+    function playPhonemeSequence(units, sessionId, onDone) {
+      if (!soundEnabled || !Array.isArray(units) || !units.length) {
+        if (onDone) onDone();
+        return;
+      }
+      let idx = 0;
+      const step = () => {
+        if (sessionId !== speechSessionId || !soundEnabled) return;
+        if (idx >= units.length) {
+          if (onDone) onDone();
+          return;
+        }
+        const unit = String(units[idx] || '').toLowerCase();
+        idx++;
+
+        if (activeAudio) {
+          activeAudio.pause();
+          activeAudio = null;
+        }
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+        const audio = new Audio(`audio/phonemes/${encodeURIComponent(unit)}.mp3`);
+        activeAudio = audio;
+        let finished = false;
+        const next = () => {
+          if (finished) return;
+          finished = true;
+          if (activeAudio === audio) activeAudio = null;
+          pendingSpeakTimer = setTimeout(step, 140);
+        };
+        audio.onended = next;
+        audio.onerror = () => {
+          if (finished) return;
+          finished = true;
+          if (activeAudio === audio) activeAudio = null;
+          speakText(getPhonemeFallbackText(unit), 0.9, () => {
+            pendingSpeakTimer = setTimeout(step, 140);
+          });
+        };
+        audio.play().catch(() => {
+          if (finished) return;
+          finished = true;
+          if (activeAudio === audio) activeAudio = null;
+          speakText(getPhonemeFallbackText(unit), 0.9, () => {
+            pendingSpeakTimer = setTimeout(step, 140);
+          });
+        });
+      };
+      step();
     }
 
     const customMnemonicImages = {
@@ -1211,6 +1341,7 @@
     let vowelTeamFillMode = false;
     let selectedStudentLevels = new Set(['cvc-1']);
     let visibleStudentLevels = new Set(ALL_STUDENT_LEVELS);
+    let showStudentSuffixToggle = true;
     let currentWordSuffix = '';
     let useSuffixMode = false;
     let SUFFIX_LIST = [...DEFAULT_SUFFIXES];
@@ -1418,6 +1549,7 @@
         vowelTeamFillMode: false,
         selectedStudentLevels: ['cvc-1'],
         visibleStudentLevels: [...ALL_STUDENT_LEVELS],
+        showStudentSuffixToggle: true,
         useSuffixMode: false,
         customTaskQueues: {},
         letterChoicesCount: 3,
@@ -1468,6 +1600,7 @@
       stu.vowelTeamFillMode = vowelTeamFillMode;
       stu.selectedStudentLevels = Array.from(selectedStudentLevels);
       stu.visibleStudentLevels = Array.from(visibleStudentLevels);
+      stu.showStudentSuffixToggle = showStudentSuffixToggle;
       stu.useSuffixMode = useSuffixMode;
       stu.letterChoicesCount = letterChoicesCount;
       stu.letterShuffle = letterShuffle;
@@ -1514,6 +1647,7 @@
           if (typeof cp.vowelTeamFillMode === 'boolean') { existing.vowelTeamFillMode = cp.vowelTeamFillMode; changed = true; }
           if (Array.isArray(cp.selectedStudentLevels)) { existing.selectedStudentLevels = cp.selectedStudentLevels; changed = true; }
           if (Array.isArray(cp.visibleStudentLevels) && cp.visibleStudentLevels.length) { existing.visibleStudentLevels = cp.visibleStudentLevels; changed = true; }
+          if (typeof cp.showStudentSuffixToggle === 'boolean') { existing.showStudentSuffixToggle = cp.showStudentSuffixToggle; changed = true; }
           if (typeof cp.useSuffixMode === 'boolean') { existing.useSuffixMode = cp.useSuffixMode; changed = true; }
           if (cp.customTaskQueues && typeof cp.customTaskQueues === 'object') { existing.customTaskQueues = cp.customTaskQueues; changed = true; }
           if (cp.letterChoicesCount) { existing.letterChoicesCount = Number(cp.letterChoicesCount); changed = true; }
@@ -1537,6 +1671,7 @@
             vowelTeamFillMode: Boolean(cp.vowelTeamFillMode),
             selectedStudentLevels: Array.isArray(cp.selectedStudentLevels) ? cp.selectedStudentLevels : ['cvc-1'],
             visibleStudentLevels: Array.isArray(cp.visibleStudentLevels) && cp.visibleStudentLevels.length ? cp.visibleStudentLevels : [...ALL_STUDENT_LEVELS],
+            showStudentSuffixToggle: cp.showStudentSuffixToggle !== false,
             useSuffixMode: Boolean(cp.useSuffixMode),
             customTaskQueues: cp.customTaskQueues || {},
             letterChoicesCount: Number(cp.letterChoicesCount) || 3,
@@ -1989,7 +2124,12 @@
           btn.classList.toggle('active', visibleStudentLevels.has(btn.dataset.vlevel));
         });
       }
+      if (toggleShowStudentSuffixBtn) {
+        toggleShowStudentSuffixBtn.textContent = showStudentSuffixToggle ? 'Suffix: ON' : 'Suffix: OFF';
+        toggleShowStudentSuffixBtn.classList.toggle('active', showStudentSuffixToggle);
+      }
       if (studentSuffixBtn) {
+        studentSuffixBtn.style.display = showStudentSuffixToggle ? '' : 'none';
         studentSuffixBtn.textContent = useSuffixMode ? 'Suffix: ON' : 'Suffix: OFF';
         studentSuffixBtn.classList.toggle('active', useSuffixMode);
       }
@@ -2034,6 +2174,7 @@
       vowelTeamOnly = Boolean(stu.vowelTeamOnly);
       vowelTeamFillMode = Boolean(stu.vowelTeamFillMode);
       visibleStudentLevels = new Set(Array.isArray(stu.visibleStudentLevels) && stu.visibleStudentLevels.length ? stu.visibleStudentLevels : ALL_STUDENT_LEVELS);
+      showStudentSuffixToggle = stu.showStudentSuffixToggle !== false;
       selectedStudentLevels = new Set(Array.isArray(stu.selectedStudentLevels) && stu.selectedStudentLevels.length ? stu.selectedStudentLevels : [currentMode === 'cvc' ? (useDigraphs ? 'digraph' : `cvc-${cvcLevel}`) : currentMode]);
       for (const lvl of Array.from(selectedStudentLevels)) {
         if (!visibleStudentLevels.has(lvl)) selectedStudentLevels.delete(lvl);
@@ -2149,7 +2290,8 @@
           window.savePlayerScoreToCloud(stu.name, stu.points);
         }
 
-        const msg = pickRandom(CORRECT_FEEDBACK);
+        const msgIdx = pickRandomIndex(CORRECT_FEEDBACK);
+        const msg = CORRECT_FEEDBACK[msgIdx];
         feedbackEl.className = 'feedback ok';
         feedbackEl.textContent = `${msg} +${ptsEarned} pt`;
 
@@ -2158,10 +2300,10 @@
           feedbackEl.textContent = `🎉 All done! ${msg} (+${ptsEarned} pts)`;
           nextWordBtn.classList.add('hidden');
           playAgainBtn.classList.remove('hidden');
-          speakText(`${msg} That is ${currentTargetLetter.toLowerCase()}!`, 0.9);
+          playFeedbackMp3(`correct_${msgIdx}`, msg);
         } else {
           nextWordBtn.classList.add('hidden');
-          speakText(`${msg} That is ${currentTargetLetter.toLowerCase()}!`, 0.9, () => {
+          playFeedbackMp3(`correct_${msgIdx}`, msg, () => {
             pendingPromptTimer = setTimeout(() => {
               if (!isTaskFinished && currentMode === 'letter-id' && letterAnswered) {
                 currentIndex++;
@@ -2173,10 +2315,11 @@
       } else {
         currentWordHadError = true;
         tile.classList.add('choice-wrong');
-        const msg = pickRandom(ENCOURAGING_FEEDBACK);
+        const msgIdx = pickRandomIndex(ENCOURAGING_FEEDBACK);
+        const msg = ENCOURAGING_FEEDBACK[msgIdx];
         feedbackEl.className = 'feedback gentle';
         feedbackEl.textContent = msg;
-        speakText(msg, 0.88);
+        playFeedbackMp3(`encourage_${msgIdx}`, msg);
       }
     }
 
@@ -2400,7 +2543,7 @@
       if (slots.some(s => s.children.length === 0)) {
         feedbackEl.className = 'feedback gentle';
         feedbackEl.textContent = "Fill all the boxes first, then tap I'm Done!";
-        speakText('Fill all the boxes first', 0.88);
+        playFeedbackMp3('fill_boxes', 'Fill all the boxes first');
         return;
       }
 
@@ -2422,18 +2565,20 @@
           window.savePlayerScoreToCloud(stu.name, stu.points);
         }
 
+        const msgIdx = pickRandomIndex(CORRECT_FEEDBACK);
+        const msg = CORRECT_FEEDBACK[msgIdx];
         feedbackEl.className = 'feedback ok';
-        feedbackEl.textContent = `Great job! +${ptsEarned} pt`;
+        feedbackEl.textContent = `${msg} +${ptsEarned} pt`;
 
         if (currentIndex + 1 >= currentQueue.length) {
           isTaskFinished = true;
           feedbackEl.textContent = `🎉 All done! You finished the task! (+${ptsEarned} pts)`;
           nextWordBtn.classList.add('hidden');
           playAgainBtn.classList.remove('hidden');
-          speakText(`Great job! ${currentWord.toLowerCase()}`, 0.9);
+          playFeedbackMp3('great_job', `Great job! ${currentWord.toLowerCase()}`);
         } else {
           nextWordBtn.classList.add('hidden');
-          speakText(`Great job! ${currentWord.toLowerCase()}`, 0.9, () => {
+          playFeedbackMp3(`correct_${msgIdx}`, msg, () => {
             pendingPromptTimer = setTimeout(() => {
               if (!isTaskFinished && currentMode !== 'letter-id') {
                 currentIndex++;
@@ -2444,9 +2589,21 @@
         }
       } else {
         currentWordHadError = true;
+        const builtUnits = slots.map(s => s.children[0].dataset.unit);
+        const tryIdx = pickRandomIndex(TRY_AGAIN_PROMPTS);
+        const tryMsg = TRY_AGAIN_PROMPTS[tryIdx];
+        const sessionSnap = speechSessionId;
+
         feedbackEl.className = 'feedback gentle';
-        feedbackEl.textContent = `That sounds like ${built.toLowerCase()}. Let's try again!`;
-        speakText(`That sounds like ${built.toLowerCase()}`, 0.85);
+        feedbackEl.textContent = `That sounds like ${built.toLowerCase()}. ${tryMsg}`;
+
+        playFeedbackMp3('thats_sounds_like', 'That sounds like', () => {
+          if (sessionSnap !== speechSessionId) return;
+          playPhonemeSequence(builtUnits, sessionSnap, () => {
+            if (sessionSnap !== speechSessionId) return;
+            playFeedbackMp3(`try_again_${tryIdx}`, tryMsg);
+          });
+        });
 
         setTimeout(() => {
           slots.forEach(s => {
@@ -2605,6 +2762,15 @@
     if (studentMnemonicsBtn) {
       studentMnemonicsBtn.addEventListener('click', () => {
         useMnemonics = !useMnemonics; syncActiveStudentState(); updateModeUI(); loadCurrentWord();
+      });
+    }
+    if (toggleShowStudentSuffixBtn) {
+      toggleShowStudentSuffixBtn.addEventListener('click', () => {
+        showStudentSuffixToggle = !showStudentSuffixToggle;
+        if (!showStudentSuffixToggle) useSuffixMode = false;
+        syncActiveStudentState();
+        updateModeUI();
+        loadCurrentWord();
       });
     }
 
