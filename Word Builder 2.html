@@ -686,9 +686,11 @@
       <div id="slots-row" class="slots-row"></div>
       <div id="tray-area" class="tray-area"></div>
       <div class="controls-row">
-        <button id="hear-word-btn" class="primary-btn secondary" type="button">🔊 Hear Word</button>
+        <button id="begin-task-btn" class="primary-btn" type="button">▶ Begin</button>
+        <button id="hear-word-btn" class="primary-btn secondary hidden" type="button">🔊 Hear Word</button>
         <button id="check-word-btn" class="primary-btn hidden" type="button">✅ Check</button>
         <button id="next-word-btn" class="primary-btn hidden" type="button">Next ➡</button>
+        <button id="end-round-btn" class="pill-btn danger hidden" type="button">🛑 End Round</button>
         <button id="play-again-btn" class="primary-btn hidden" type="button">🔄 Play Again</button>
       </div>
     </div>
@@ -1085,9 +1087,11 @@
     const feedbackEl = document.getElementById('feedback');
     const slotsRow = document.getElementById('slots-row');
     const trayArea = document.getElementById('tray-area');
+    const beginTaskBtn = document.getElementById('begin-task-btn');
     const hearWordBtn = document.getElementById('hear-word-btn');
     const checkWordBtn = document.getElementById('check-word-btn');
     const nextWordBtn = document.getElementById('next-word-btn');
+    const endRoundBtn = document.getElementById('end-round-btn');
     const playAgainBtn = document.getElementById('play-again-btn');
 
     const pinModal = document.getElementById('pin-modal');
@@ -1355,7 +1359,10 @@
         return (u === 'th' && VOICED_TH_WORDS.has(builtWordUpper)) ? 'th_voiced' : u;
       });
       const preloaded = resolvedUnits.map(unit => {
-        const a = new Audio(`audio/phonemes/${encodeURIComponent(unit)}.mp3`);
+        const customKey = `phoneme:${unit}`;
+        const customTakes = getCustomTakes(customKey);
+        const customSrc = customTakes.length ? pickStudentPinnedOrRandomTake(customKey, customTakes) : null;
+        const a = new Audio(customSrc || `audio/phonemes/${encodeURIComponent(unit)}.mp3`);
         a.preload = 'auto';
         a.load();
         return a;
@@ -1538,7 +1545,7 @@
     let currentUnits = [];
     let currentWordHadError = false;
     let isTaskFinished = false;
-
+    let hasTaskStarted = false;
     let letterChoicesCount = 3;
     let letterShuffle = false;
     let shuffleByLevel = {};
@@ -1570,20 +1577,63 @@
       wordAudioFileInput.addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file || !pendingAudioKey) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = reader.result;
-          customCloudAudio[pendingAudioKey] = dataUrl;
-          if (typeof window.saveCustomAudioToCloud === 'function') {
-            window.saveCustomAudioToCloud(pendingAudioKey, dataUrl);
-          }
+        const key = pendingAudioKey;
+        pendingAudioKey = null;
+
+        const saveCompressedOrRaw = (dataUrl) => {
+          const takes = [...getCustomTakes(key)];
+          takes.push(dataUrl);
+          saveCustomTakes(key, takes);
           feedbackEl.className = 'feedback ok';
-          feedbackEl.textContent = `Saved cloud audio for ${pendingAudioKey.replace(/^(word|letter):/, '')}!`;
-          pendingAudioKey = null;
+          feedbackEl.textContent = `Saved uploaded audio for ${key.replace(/^(word|letter|phoneme|feedback):/, '')}!`;
+          if (teacherRecordingsPane && teacherRecordingsPane.style.display !== 'none') renderRecordingsHub();
           if (myWordsModal && myWordsModal.classList.contains('open')) renderMyWordsModal();
           if (letterTaskModal && letterTaskModal.classList.contains('open')) renderLetterTaskModal();
         };
-        reader.readAsDataURL(file);
+
+        // Try compressing uploaded audio to ~24 kbps Opus/WebM via MediaRecorder if supported
+        (async () => {
+          try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx || typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) {
+              throw new Error('No client audio encoder');
+            }
+            const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t));
+            if (!mimeType) throw new Error('No supported mime');
+
+            const arrayBuf = await file.arrayBuffer();
+            const ctx = new AudioCtx();
+            const decoded = await ctx.decodeAudioData(arrayBuf);
+            const dest = ctx.createMediaStreamDestination();
+            const srcNode = ctx.createBufferSource();
+            srcNode.buffer = decoded;
+            srcNode.connect(dest);
+
+            const chunks = [];
+            const recorder = new MediaRecorder(dest.stream, { mimeType, audioBitsPerSecond: 24000 });
+            recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+            const encodedBlob = await new Promise((resolve, reject) => {
+              recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || mimeType }));
+              recorder.onerror = reject;
+              recorder.start();
+              srcNode.start(0);
+              srcNode.onended = () => setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 80);
+            });
+            await ctx.close().catch(() => {});
+
+            if (encodedBlob && encodedBlob.size > 0 && encodedBlob.size < file.size) {
+              const reader = new FileReader();
+              reader.onload = () => saveCompressedOrRaw(reader.result);
+              reader.readAsDataURL(encodedBlob);
+              return;
+            }
+          } catch (err) {
+            // Fallback to direct data URL if browser can't re-encode that file
+          }
+          const reader = new FileReader();
+          reader.onload = () => saveCompressedOrRaw(reader.result);
+          reader.readAsDataURL(file);
+        })();
       });
     }
 
@@ -1690,10 +1740,51 @@
         ? `Round Complete! +${bonusPts} bonus pts for finishing in one sitting.`
         : 'Round Complete! Ready for the next set?';
 
+      if (beginTaskBtn) beginTaskBtn.classList.add('hidden');
+      if (endRoundBtn) {
+        endRoundBtn.classList.add('hidden');
+        endRoundBtn.style.display = 'none';
+      }
       hearWordBtn.classList.add('hidden');
       checkWordBtn.classList.add('hidden');
       nextWordBtn.classList.add('hidden');
       playAgainBtn.classList.remove('hidden');
+    }
+
+    function showReadyToBeginScreen() {
+      hasTaskStarted = false;
+      isTaskFinished = false;
+      speechSessionId++;
+      if (activeAudio) {
+        activeAudio.pause();
+        activeAudio = null;
+      }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      document.querySelectorAll('.tile.dragging').forEach(el => el.remove());
+
+      const stu = getActiveStudent();
+      const count = currentQueue.length || Math.max(1, Number(taskSize) || 10);
+      progressDisplay.textContent = currentMode === 'letter-id'
+        ? `${count} Letter${count === 1 ? '' : 's'} Ready`
+        : `${count} Word${count === 1 ? '' : 's'} Ready`;
+      wordPicCard.innerHTML = '<span class="word-pic-emoji">🎯</span>';
+      feedbackEl.className = 'feedback';
+      feedbackEl.textContent = `Working with ${stu.name} on ${modeDisplay.textContent}. Tap Begin when ready.`;
+
+      slotsRow.innerHTML = '';
+      slotsRow.style.display = 'none';
+      trayArea.innerHTML = '';
+      trayArea.style.display = 'none';
+
+      if (beginTaskBtn) beginTaskBtn.classList.remove('hidden');
+      if (endRoundBtn) {
+        endRoundBtn.classList.add('hidden');
+        endRoundBtn.style.display = 'none';
+      }
+      hearWordBtn.classList.add('hidden');
+      checkWordBtn.classList.add('hidden');
+      nextWordBtn.classList.add('hidden');
+      playAgainBtn.classList.add('hidden');
     }
 
     // Storage helpers
@@ -2276,7 +2367,7 @@
       updatePointsBadge();
       updateModeUI();
       rebuildQueue();
-      loadCurrentWord();
+      showReadyToBeginScreen();
     }
 
     function speakLetterPrompt(letter) {
@@ -2468,6 +2559,10 @@
     function loadCurrentWord() {
       document.querySelectorAll('.tile.dragging').forEach(el => el.remove());
       if (!currentQueue.length) rebuildQueue();
+      if (!hasTaskStarted) {
+        showReadyToBeginScreen();
+        return;
+      }
       if (currentIndex >= currentQueue.length) {
         const withinSitting = (Date.now() - taskStartedAt) <= TASK_SITTING_WINDOW_MS;
         let bonus = 0;
@@ -2489,6 +2584,11 @@
       currentWordHadError = false;
       slotsRow.style.display = 'flex';
       trayArea.style.display = 'flex';
+      if (beginTaskBtn) beginTaskBtn.classList.add('hidden');
+      if (endRoundBtn) {
+        endRoundBtn.classList.remove('hidden');
+        endRoundBtn.style.display = '';
+      }
       hearWordBtn.classList.remove('hidden');
       checkWordBtn.classList.add('hidden');
       nextWordBtn.classList.add('hidden');
@@ -2885,9 +2985,17 @@
       if (currentMode === 'letter-id') speakLetterPrompt(currentTargetLetter);
       else speakWord(currentWord);
     });
+    if (beginTaskBtn) beginTaskBtn.addEventListener('click', () => {
+      hasTaskStarted = true;
+      taskStartedAt = Date.now();
+      loadCurrentWord();
+    });
+    if (endRoundBtn) endRoundBtn.addEventListener('click', () => {
+      showRoundCompleteScreen(0);
+    });
     if (playAgainBtn) playAgainBtn.addEventListener('click', () => {
       rebuildQueue();
-      loadCurrentWord();
+      showReadyToBeginScreen();
     });
 
     // --- Teacher Mode & PIN Modal Wiring ---
@@ -3015,7 +3123,23 @@
         addBtn.style.cssText = 'padding:4px 10px; font-size:0.76rem;';
         addBtn.textContent = takes.length ? '➕ Add Take' : '🎙️ Record';
         addBtn.addEventListener('click', () => toggleRecordAudio(it.key, addBtn, null));
-        top.appendChild(addBtn);
+
+        const uploadBtn = document.createElement('button');
+        uploadBtn.type = 'button';
+        uploadBtn.className = 'pill-btn';
+        uploadBtn.style.cssText = 'padding:4px 10px; font-size:0.76rem;';
+        uploadBtn.textContent = '📁 Upload';
+        uploadBtn.addEventListener('click', () => {
+          if (!wordAudioFileInput) return;
+          pendingAudioKey = it.key;
+          wordAudioFileInput.value = '';
+          wordAudioFileInput.click();
+        });
+
+        const btnGroup = document.createElement('div');
+        btnGroup.style.cssText = 'display:flex; gap:6px; align-items:center;';
+        btnGroup.append(addBtn, uploadBtn);
+        top.appendChild(btnGroup);
         card.appendChild(top);
 
         if (takes.length > 0) {
