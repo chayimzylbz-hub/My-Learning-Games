@@ -1642,6 +1642,7 @@
 
     function showRoundCompleteScreen(bonusPts = 0) {
       isTaskFinished = true;
+      document.querySelectorAll('.tile.dragging').forEach(el => el.remove());
       playRoundCompleteChime();
 
       // Clear the finished word so nothing lingers on the board
@@ -2452,6 +2453,7 @@
     }
 
     function loadCurrentWord() {
+      document.querySelectorAll('.tile.dragging').forEach(el => el.remove());
       if (!currentQueue.length) rebuildQueue();
       if (currentIndex >= currentQueue.length) {
         const withinSitting = (Date.now() - taskStartedAt) <= TASK_SITTING_WINDOW_MS;
@@ -3284,6 +3286,11 @@
       loadStudentsFromStorage();
       renderStudentDropdown();
       applyStudentToUI(getActiveStudent());
+    });
+
+    // Failsafe: remove any stray dragged ghost tile if a pointer drag is interrupted
+    window.addEventListener('blur', () => {
+      document.querySelectorAll('.tile.dragging').forEach(el => el.remove());
     });
   </script>
 </body>
