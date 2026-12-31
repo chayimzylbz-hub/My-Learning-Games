@@ -1113,29 +1113,31 @@
     let pendingPromptTimer = null;
     let pendingSpeakTimer = null;
     let speechSessionId = 0;
-    const takeCache = {}; // baseUrl -> Array<string> of verified URLs (e.g. cat.mp3, cat_v2.mp3, cat_v3.mp3)
-    const AUDIO_CACHE_BUST = '20261230';
-
-    async function pickRandomTakeUrl(basePathWithoutExt) {
-      if (takeCache[basePathWithoutExt]) {
-        const list = takeCache[basePathWithoutExt];
-        return list[Math.floor(Math.random() * list.length)];
-      }
+    const AUDIO_CACHE_BUST = Date.now();
+    const takeCache = {};
+    function pickRandomTakeUrl(basePathWithoutExt) {
+      // Fast synchronous-friendly return so mobile browsers keep the user tap gesture for audio.play()
       const baseUrl = `${basePathWithoutExt}.mp3?v=${AUDIO_CACHE_BUST}`;
-      const found = [baseUrl];
-      // Check up to 5 extra variations (_v2.mp3 .. _v6.mp3) once and cache the result
-      for (let v = 2; v <= 6; v++) {
-        const candidate = `${basePathWithoutExt}_v${v}.mp3?v=${AUDIO_CACHE_BUST}`;
-        try {
-          const res = await fetch(candidate, { method: 'HEAD' });
-          if (res.ok) found.push(candidate);
-          else break;
-        } catch (e) {
-          break;
-        }
+      if (!takeCache[basePathWithoutExt]) {
+        takeCache[basePathWithoutExt] = [baseUrl];
+        // Discover extra takes (_v2.._v6) quietly in the background without blocking playback
+        (async () => {
+          const found = [baseUrl];
+          for (let v = 2; v <= 6; v++) {
+            const candidate = `${basePathWithoutExt}_v${v}.mp3?v=${AUDIO_CACHE_BUST}`;
+            try {
+              const res = await fetch(candidate, { method: 'HEAD' });
+              if (res.ok) found.push(candidate);
+              else break;
+            } catch (e) {
+              break;
+            }
+          }
+          takeCache[basePathWithoutExt] = found;
+        })();
       }
-      takeCache[basePathWithoutExt] = found;
-      return found[Math.floor(Math.random() * found.length)];
+      const list = takeCache[basePathWithoutExt];
+      return list[Math.floor(Math.random() * list.length)];
     }
 
     function pickPreferredVoice() {
@@ -1166,9 +1168,13 @@
       if (onEnd) {
         utter.onend = finish;
         utter.onerror = finish;
-        setTimeout(finish, 1800);
+        setTimeout(finish, 1200);
       }
-      window.speechSynthesis.speak(utter);
+      try {
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        finish();
+      }
     }
 
     function playFeedbackMp3(fileKey, fallbackText, onEnd = null) {
@@ -1183,48 +1189,44 @@
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
       const basePath = `audio/feedback/${encodeURIComponent(fileKey)}`;
-      pickRandomTakeUrl(basePath).then(src => {
-        if (!soundEnabled) { if (onEnd) onEnd(); return; }
-        const audio = new Audio(src);
-        activeAudio = audio;
-        let finished = false;
-        let safetyTimer = null;
-        const done = () => {
-          if (finished) return;
-          finished = true;
-          if (safetyTimer) clearTimeout(safetyTimer);
-          if (activeAudio === audio) activeAudio = null;
-          if (onEnd) onEnd();
-        };
-        // Safety net: if a clip stalls or never fires onended, still advance to the next word
-        safetyTimer = setTimeout(done, 4500);
-        audio.onended = done;
-        audio.onerror = () => {
-          if (finished) return;
-          finished = true;
-          if (safetyTimer) clearTimeout(safetyTimer);
-          if (activeAudio === audio) activeAudio = null;
-          // If an extra take (_v2/_v3) failed, retry the base take once before TTS
-          const baseSrc = `${basePath}.mp3?v=${AUDIO_CACHE_BUST}`;
-          if (src !== baseSrc) {
-            const retryAudio = new Audio(baseSrc);
-            activeAudio = retryAudio;
-            retryAudio.onended = () => { if (activeAudio === retryAudio) activeAudio = null; if (onEnd) onEnd(); };
-            retryAudio.onerror = () => { if (activeAudio === retryAudio) activeAudio = null; speakText(fallbackText, 0.9, onEnd); };
-            retryAudio.play().catch(() => { if (activeAudio === retryAudio) activeAudio = null; speakText(fallbackText, 0.9, onEnd); });
-            return;
-          }
-          speakText(fallbackText, 0.9, onEnd);
-        };
-        audio.play().catch(() => {
-          if (finished) return;
-          finished = true;
-          if (safetyTimer) clearTimeout(safetyTimer);
-          if (activeAudio === audio) activeAudio = null;
-          speakText(fallbackText, 0.9, onEnd);
-        });
-      }).catch(() => {
+      const src = pickRandomTakeUrl(basePath);
+      const audio = new Audio(src);
+      activeAudio = audio;
+      let finished = false;
+      let safetyTimer = null;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        if (safetyTimer) clearTimeout(safetyTimer);
+        if (activeAudio === audio) activeAudio = null;
         if (onEnd) onEnd();
+      };
+      // Safety net: if a clip stalls or never fires onended, still advance to the next word
+      safetyTimer = setTimeout(done, 2800);
+      audio.onended = done;
+      audio.onerror = () => {
+        if (finished) return;
+        finished = true;
+        if (safetyTimer) clearTimeout(safetyTimer);
+        if (activeAudio === audio) activeAudio = null;
+        const baseSrc = `${basePath}.mp3?v=${AUDIO_CACHE_BUST}`;
+        if (src !== baseSrc) {
+          const retryAudio = new Audio(baseSrc);
+          activeAudio = retryAudio;
+          const retryTimer = setTimeout(() => { if (activeAudio === retryAudio) activeAudio = null; if (onEnd) onEnd(); }, 2500);
+          retryAudio.onended = () => { clearTimeout(retryTimer); if (activeAudio === retryAudio) activeAudio = null; if (onEnd) onEnd(); };
+          retryAudio.onerror = () => { clearTimeout(retryTimer); if (activeAudio === retryAudio) activeAudio = null; speakText(fallbackText, 0.9, onEnd); };
+          retryAudio.play().catch(() => { clearTimeout(retryTimer); if (activeAudio === retryAudio) activeAudio = null; speakText(fallbackText, 0.9, onEnd); });
+          return;
+        }
+        speakText(fallbackText, 0.9, onEnd);
+      };
+      audio.play().catch(() => {
+        if (finished) return;
+        finished = true;
+        if (safetyTimer) clearTimeout(safetyTimer);
+        if (activeAudio === audio) activeAudio = null;
+        speakText(fallbackText, 0.9, onEnd);
       });
     }
 
@@ -1580,16 +1582,20 @@
         return;
       }
       const basePath = `audio/${encodeURIComponent(clean)}`;
-      pickRandomTakeUrl(basePath).then(src => {
-        if (!soundEnabled) return;
-        const audio = new Audio(src);
-        activeAudio = audio;
-        audio.play().catch(() => {
-          if (activeAudio === audio) {
-            activeAudio = null;
-            speakText(clean, 0.85);
-          }
-        });
+      const src = pickRandomTakeUrl(basePath);
+      const audio = new Audio(src);
+      activeAudio = audio;
+      audio.onerror = () => {
+        if (activeAudio === audio) {
+          activeAudio = null;
+          speakText(clean, 0.85);
+        }
+      };
+      audio.play().catch(() => {
+        if (activeAudio === audio) {
+          activeAudio = null;
+          speakText(clean, 0.85);
+        }
       });
     }
 
@@ -1792,10 +1798,12 @@
 
     window.mergeCloudPlayerScores = function (cloudPlayers) {
       if (!Array.isArray(cloudPlayers)) return;
+      const BLOCKED_LEGACY_PLAYERS = new Set(['naftali', 'yo', 'student 1']);
       let changed = false;
       cloudPlayers.forEach(cp => {
         if (!cp || !cp.name) return;
         const norm = cp.name.trim().toLowerCase();
+        if (BLOCKED_LEGACY_PLAYERS.has(norm)) return;
         const cloudScore = Number(cp.highScore) || 0;
         const cloudResetAt = Number(cp.scoreResetAt) || 0;
         const existing = students.find(s => s.name.trim().toLowerCase() === norm);
@@ -2291,16 +2299,20 @@
         return;
       }
       const basePath = `audio/letters/prompt_${encodeURIComponent(clean)}`;
-      pickRandomTakeUrl(basePath).then(src => {
-        if (!soundEnabled) return;
-        const audio = new Audio(src);
-        activeAudio = audio;
-        audio.play().catch(() => {
-          if (activeAudio === audio) {
-            activeAudio = null;
-            speakText(`Which one is the ${clean}?`, 0.85);
-          }
-        });
+      const src = pickRandomTakeUrl(basePath);
+      const audio = new Audio(src);
+      activeAudio = audio;
+      audio.onerror = () => {
+        if (activeAudio === audio) {
+          activeAudio = null;
+          speakText(`Which one is the ${clean}?`, 0.85);
+        }
+      };
+      audio.play().catch(() => {
+        if (activeAudio === audio) {
+          activeAudio = null;
+          speakText(`Which one is the ${clean}?`, 0.85);
+        }
       });
     }
 
