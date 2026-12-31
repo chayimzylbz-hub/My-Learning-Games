@@ -979,6 +979,32 @@
         }
       };
 
+      // Sync custom & deleted word-bank organization to Firestore so updates never wipe it
+      window.saveWordBanksToCloud = async function (imported, deleted) {
+        try {
+          setSyncBadge('sync-wait', '⏳ Syncing...');
+          await setDoc(doc(db, 'settings', 'word_banks'), {
+            customImportedWords: imported || {},
+            deletedWordsByLevel: deleted || {},
+            updatedAt: serverTimestamp()
+          }, { merge: true });
+          setSyncBadge('sync-ok', '☁ Synced');
+        } catch (err) {
+          console.warn('Word banks cloud save failed:', err);
+          setSyncBadge('sync-off', '⚠ Offline');
+        }
+      };
+
+      onSnapshot(doc(db, 'settings', 'word_banks'), (wbSnap) => {
+        if (!wbSnap.exists()) return;
+        const data = wbSnap.data();
+        if (typeof window.mergeCloudWordBanks === 'function') {
+          window.mergeCloudWordBanks(data.customImportedWords || {}, data.deletedWordsByLevel || {});
+        }
+      }, (err) => {
+        console.warn('Word banks listener error:', err);
+      });
+
       const snap = await getDocs(playersRef);
       const initialCloud = [];
       snap.forEach(d => initialCloud.push(d.data()));
@@ -1202,7 +1228,7 @@
         if (onEnd) onEnd();
       };
       // Safety net: if a clip stalls or never fires onended, still advance to the next word
-      safetyTimer = setTimeout(done, 2800);
+      safetyTimer = setTimeout(done, 1800);
       audio.onended = done;
       audio.onerror = () => {
         if (finished) return;
@@ -1213,7 +1239,7 @@
         if (src !== baseSrc) {
           const retryAudio = new Audio(baseSrc);
           activeAudio = retryAudio;
-          const retryTimer = setTimeout(() => { if (activeAudio === retryAudio) activeAudio = null; if (onEnd) onEnd(); }, 2500);
+          const retryTimer = setTimeout(() => { if (activeAudio === retryAudio) activeAudio = null; if (onEnd) onEnd(); }, 1500);
           retryAudio.onended = () => { clearTimeout(retryTimer); if (activeAudio === retryAudio) activeAudio = null; if (onEnd) onEnd(); };
           retryAudio.onerror = () => { clearTimeout(retryTimer); if (activeAudio === retryAudio) activeAudio = null; speakText(fallbackText, 0.9, onEnd); };
           retryAudio.play().catch(() => { clearTimeout(retryTimer); if (activeAudio === retryAudio) activeAudio = null; speakText(fallbackText, 0.9, onEnd); });
@@ -1688,6 +1714,9 @@
     }
     function saveDeletedWordsToStorage() {
       try { localStorage.setItem(DELETED_WORDS_STORAGE_KEY, JSON.stringify(deletedWordsByLevel)); } catch (e) {}
+      if (typeof window.saveWordBanksToCloud === 'function') {
+        window.saveWordBanksToCloud(customImportedWords, deletedWordsByLevel);
+      }
     }
     function loadCustomWordsFromStorage() {
       try {
@@ -1697,50 +1726,22 @@
     }
     function saveCustomWordsToStorage() {
       try { localStorage.setItem(CUSTOM_WORDS_STORAGE_KEY, JSON.stringify(customImportedWords)); } catch (e) {}
+      if (typeof window.saveWordBanksToCloud === 'function') {
+        window.saveWordBanksToCloud(customImportedWords, deletedWordsByLevel);
+      }
     }
-    function loadSuffixesFromStorage() {
-      try {
-        const raw = localStorage.getItem(SUFFIX_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            SUFFIX_LIST = parsed;
-            return;
-          }
-        }
-      } catch (e) {}
-      SUFFIX_LIST = [...DEFAULT_SUFFIXES];
-    }
-    function saveSuffixesToStorage() {
-      try { localStorage.setItem(SUFFIX_STORAGE_KEY, JSON.stringify(SUFFIX_LIST)); } catch (e) {}
-    }
-
-    function createDefaultStudent(name = 'Student 1') {
-      return {
-        name,
-        points: 0,
-        mode: 'cvc',
-        cvcLevel: 1,
-        activeVowels: ['A', 'E', 'I', 'O', 'U'],
-        useLowercase: true,
-        useMnemonics: false,
-        useDigraphs: false,
-        activeDigraphs: ['TH', 'SH', 'CH', 'QU'],
-        activeVowelTeams: { ouow: false, auaw: false, oioy: false },
-        vowelTeamOnly: false,
-        vowelTeamFillMode: false,
-        selectedStudentLevels: ['cvc-1'],
-        visibleStudentLevels: [...ALL_STUDENT_LEVELS],
-        showStudentSuffixToggle: true,
-        useSuffixMode: false,
-        customTaskQueues: {},
-        letterChoicesCount: 3,
-        letterShuffle: false,
-        shuffleByLevel: {},
-        customLetterQueue: [],
-        taskSize: 10
-      };
-    }
+    window.mergeCloudWordBanks = function (cloudImported, cloudDeleted) {
+      if (cloudImported && typeof cloudImported === 'object') {
+        customImportedWords = { ...cloudImported };
+        try { localStorage.setItem(CUSTOM_WORDS_STORAGE_KEY, JSON.stringify(customImportedWords)); } catch (e) {}
+      }
+      if (cloudDeleted && typeof cloudDeleted === 'object') {
+        deletedWordsByLevel = { ...cloudDeleted };
+        try { localStorage.setItem(DELETED_WORDS_STORAGE_KEY, JSON.stringify(deletedWordsByLevel)); } catch (e) {}
+      }
+      if (myWordsModal && myWordsModal.classList.contains('open')) renderMyWordsModal();
+      rebuildQueue();
+    };
 
     function loadStudentsFromStorage() {
       try {
@@ -2843,9 +2844,19 @@
           feedbackEl.className = 'feedback ok';
           feedbackEl.textContent = CORRECT_FEEDBACK[cIdx];
           checkWordBtn.classList.add('hidden');
+          // Advance immediately on a short timer so mobile audio stalls never freeze the round
+          const advanceTimer = setTimeout(() => {
+            if (!isTaskFinished) {
+              currentIndex++;
+              loadCurrentWord();
+            }
+          }, 1400);
           playFeedbackMp3(`correct_${cIdx}`, CORRECT_FEEDBACK[cIdx], () => {
-            currentIndex++;
-            loadCurrentWord();
+            clearTimeout(advanceTimer);
+            if (!isTaskFinished) {
+              currentIndex++;
+              loadCurrentWord();
+            }
           });
         } else {
           currentWordHadError = true;
@@ -3171,6 +3182,46 @@
       });
     }
 
+    function loadSuffixesFromStorage() {
+      try {
+        const raw = localStorage.getItem(SUFFIX_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) {
+            SUFFIX_LIST = Array.from(new Set([...DEFAULT_SUFFIXES, ...parsed.map(s => String(s || '').toUpperCase()).filter(Boolean)]));
+          }
+        }
+      } catch (e) {}
+    }
+
+    function createDefaultStudent(name) {
+      return {
+        name: String(name || 'Student 1').trim(),
+        points: 0,
+        scoreResetAt: 0,
+        mode: 'cvc',
+        cvcLevel: 1,
+        activeVowels: ['A', 'E', 'I', 'O', 'U'],
+        useLowercase: true,
+        useMnemonics: false,
+        useDigraphs: false,
+        activeDigraphs: ['TH', 'SH', 'CH', 'QU'],
+        activeVowelTeams: { ouow: false, auaw: false, oioy: false },
+        vowelTeamOnly: false,
+        vowelTeamFillMode: false,
+        selectedStudentLevels: ['cvc-1'],
+        visibleStudentLevels: [...ALL_STUDENT_LEVELS],
+        showStudentSuffixToggle: true,
+        useSuffixMode: false,
+        customTaskQueues: {},
+        letterChoicesCount: 3,
+        letterShuffle: false,
+        shuffleByLevel: {},
+        customLetterQueue: [],
+        taskSize: 10
+      };
+    }
+
     function loadRecycleBinFromStorage() {
       try {
         const raw = localStorage.getItem(RECYCLE_BIN_STORAGE_KEY);
@@ -3276,6 +3327,137 @@
         recycleBin = [];
         saveRecycleBinToStorage();
         renderRecycleBinModal();
+      });
+    }
+
+    // --- Manage My Words Modal (Add, Remove, and Move Words Between Levels) ---
+    const MOVE_LEVEL_OPTIONS = [
+      { value: 'cvc-1', label: 'CVC L1' },
+      { value: 'cvc-2', label: 'CVC L2' },
+      { value: 'cvc-3', label: 'CVC L3' },
+      { value: 'digraph', label: 'Digraphs' },
+      { value: 'qu', label: 'QU' },
+      { value: 'ccvc', label: 'CCVC' },
+      { value: 'cvcc', label: 'CVCC' },
+      { value: 'ccvcc', label: 'CCVCC' },
+      { value: 'cccvc', label: 'CCCVC' },
+      { value: 'cccvcc', label: 'CCCVCC+' },
+      { value: 'vt-ouow', label: 'OU/OW' },
+      { value: 'vt-auaw', label: 'AU/AW' },
+      { value: 'vt-oioy', label: 'OI/OY' }
+    ];
+
+    function renderMyWordsModal() {
+      if (!myWordsList || !myWordsLevelSelect) return;
+      const key = myWordsLevelSelect.value || 'cvc-1';
+      const words = getCompleteWordBankForKey(key);
+      if (myWordsCountBadge) myWordsCountBadge.textContent = `${words.length} word${words.length === 1 ? '' : 's'}`;
+      myWordsList.innerHTML = '';
+
+      if (words.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'color:var(--muted); font-weight:600; padding:16px;';
+        empty.textContent = 'No words in this level yet.';
+        myWordsList.appendChild(empty);
+        return;
+      }
+
+      words.sort().forEach(word => {
+        const chip = document.createElement('div');
+        chip.className = 'task-item';
+        chip.style.cssText = 'display:inline-flex; align-items:center; gap:6px; padding:5px 8px;';
+
+        const label = document.createElement('span');
+        label.textContent = word;
+        label.style.fontWeight = '700';
+
+        const moveSelect = document.createElement('select');
+        moveSelect.className = 'icon-btn';
+        moveSelect.style.cssText = 'padding:2px 4px; font-size:0.72rem; border-radius:8px;';
+        moveSelect.title = `Move ${word} to another level`;
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = 'Move to...';
+        moveSelect.appendChild(placeholder);
+        MOVE_LEVEL_OPTIONS.forEach(opt => {
+          if (opt.value === key) return;
+          const o = document.createElement('option');
+          o.value = opt.value;
+          o.textContent = opt.label;
+          moveSelect.appendChild(o);
+        });
+        moveSelect.addEventListener('change', () => {
+          const targetKey = moveSelect.value;
+          if (!targetKey) return;
+          // Remove from current level
+          if (!Array.isArray(deletedWordsByLevel[key])) deletedWordsByLevel[key] = [];
+          if (!deletedWordsByLevel[key].includes(word)) deletedWordsByLevel[key].push(word);
+          if (Array.isArray(customImportedWords[key])) {
+            customImportedWords[key] = customImportedWords[key].filter(w => w !== word);
+          }
+          // Add to target level
+          if (!Array.isArray(customImportedWords[targetKey])) customImportedWords[targetKey] = [];
+          if (!customImportedWords[targetKey].includes(word)) customImportedWords[targetKey].push(word);
+          if (Array.isArray(deletedWordsByLevel[targetKey])) {
+            deletedWordsByLevel[targetKey] = deletedWordsByLevel[targetKey].filter(w => w !== word);
+          }
+          saveDeletedWordsToStorage();
+          saveCustomWordsToStorage();
+          renderMyWordsModal();
+          rebuildQueue();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'pill-btn danger';
+        delBtn.style.cssText = 'padding:2px 6px; font-size:0.72rem;';
+        delBtn.textContent = '✖';
+        delBtn.title = `Remove ${word} from this level`;
+        delBtn.addEventListener('click', () => {
+          if (!Array.isArray(deletedWordsByLevel[key])) deletedWordsByLevel[key] = [];
+          if (!deletedWordsByLevel[key].includes(word)) deletedWordsByLevel[key].push(word);
+          if (Array.isArray(customImportedWords[key])) {
+            customImportedWords[key] = customImportedWords[key].filter(w => w !== word);
+          }
+          saveDeletedWordsToStorage();
+          saveCustomWordsToStorage();
+          renderMyWordsModal();
+          rebuildQueue();
+        });
+
+        chip.append(label, moveSelect, delBtn);
+        myWordsList.appendChild(chip);
+      });
+    }
+
+    if (openMyWordsBtn) {
+      openMyWordsBtn.addEventListener('click', () => {
+        if (myWordsLevelSelect) myWordsLevelSelect.value = getCurrentTaskKey();
+        renderMyWordsModal();
+        myWordsModal.classList.add('open');
+      });
+    }
+    if (closeMyWordsBtn) closeMyWordsBtn.addEventListener('click', () => myWordsModal.classList.remove('open'));
+    if (doneMyWordsBtn) doneMyWordsBtn.addEventListener('click', () => myWordsModal.classList.remove('open'));
+    if (myWordsLevelSelect) myWordsLevelSelect.addEventListener('change', renderMyWordsModal);
+    if (myWordsAddBtn) {
+      myWordsAddBtn.addEventListener('click', () => {
+        const key = myWordsLevelSelect ? myWordsLevelSelect.value : 'cvc-1';
+        const raw = (myWordsImportInput ? myWordsImportInput.value : '').trim();
+        if (!raw) return;
+        const newWords = raw.split(/[\s,]+/).map(w => w.replace(/[^a-zA-Z]/g, '').toUpperCase()).filter(Boolean);
+        if (!Array.isArray(customImportedWords[key])) customImportedWords[key] = [];
+        newWords.forEach(w => {
+          if (!customImportedWords[key].includes(w)) customImportedWords[key].push(w);
+          if (Array.isArray(deletedWordsByLevel[key])) {
+            deletedWordsByLevel[key] = deletedWordsByLevel[key].filter(x => x !== w);
+          }
+        });
+        if (myWordsImportInput) myWordsImportInput.value = '';
+        saveCustomWordsToStorage();
+        saveDeletedWordsToStorage();
+        renderMyWordsModal();
+        rebuildQueue();
       });
     }
 
