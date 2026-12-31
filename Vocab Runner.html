@@ -1808,6 +1808,8 @@
         }
 
         // --- Gate & Obstacle Spawners ---
+        const gateImageCache = new Map();
+
         function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
             const words = String(text).split(/\s+/);
             const lines = [];
@@ -1849,29 +1851,52 @@
                     ctx.fillText('No Image', 256, 336);
                     tex.needsUpdate = true;
                 };
-                ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512); drawFrame();
-                ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 52px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                ctx.fillText('Loading...', 256, 256);
+                const drawImgToGate = (imgEl) => {
+                    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512);
+                    const pad = 28, box = 512 - pad * 2, ratio = Math.max(box / imgEl.width, box / imgEl.height);
+                    const w = imgEl.width * ratio, h = imgEl.height * ratio, x = pad + (box - w) / 2, y = pad + (box - h) / 2;
+                    ctx.save(); ctx.beginPath(); ctx.rect(pad, pad, box, box); ctx.clip(); ctx.drawImage(imgEl, x, y, w, h); ctx.restore();
+                    drawFrame(); tex.needsUpdate = true;
+                };
                 const rawUrl = (item.img || '').trim();
-                if (!rawUrl || (!/^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith('data:'))) drawPlaceholder();
-                else {
-                    const img = new Image();
-                    let attempt = 0;
-                    const tryLoad = (url) => { img.crossOrigin = 'anonymous'; img.src = url; };
-                    img.onload = () => {
-                        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512);
-                        const pad = 28, box = 512 - pad * 2, ratio = Math.max(box / img.width, box / img.height);
-                        const w = img.width * ratio, h = img.height * ratio, x = pad + (box - w) / 2, y = pad + (box - h) / 2;
-                        ctx.save(); ctx.beginPath(); ctx.rect(pad, pad, box, box); ctx.clip(); ctx.drawImage(img, x, y, w, h); ctx.restore();
-                        drawFrame(); tex.needsUpdate = true;
-                    };
-                    img.onerror = () => {
-                        attempt++;
-                        if (attempt === 1 && !rawUrl.startsWith('data:')) {
-                            tryLoad('https://images.weserv.nl/?url=' + encodeURIComponent(rawUrl.replace(/^https?:\/\//i, '')));
-                        } else drawPlaceholder();
-                    };
-                    tryLoad(rawUrl);
+                const cachedImg = rawUrl ? gateImageCache.get(rawUrl) : null;
+                if (cachedImg && cachedImg.complete && cachedImg.naturalWidth > 0) {
+                    drawImgToGate(cachedImg);
+                } else {
+                    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512); drawFrame();
+                    ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 52px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText('Loading...', 256, 256);
+                    if (!rawUrl || (!/^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith('data:'))) {
+                        drawPlaceholder();
+                    } else {
+                        const img = new Image();
+                        let attempt = 0;
+                        let settled = false;
+                        const timeoutId = setTimeout(() => {
+                            if (!settled) { settled = true; drawPlaceholder(); }
+                        }, 4000);
+                        const tryLoad = (url) => {
+                            if (!url.startsWith('data:')) img.crossOrigin = 'anonymous';
+                            else img.removeAttribute('crossorigin');
+                            img.src = url;
+                        };
+                        img.onload = () => {
+                            if (settled) return;
+                            settled = true; clearTimeout(timeoutId);
+                            gateImageCache.set(rawUrl, img);
+                            drawImgToGate(img);
+                        };
+                        img.onerror = () => {
+                            if (settled) return;
+                            attempt++;
+                            if (attempt === 1 && !rawUrl.startsWith('data:')) {
+                                tryLoad('https://images.weserv.nl/?url=' + encodeURIComponent(rawUrl.replace(/^https?:\/\//i, '')));
+                            } else {
+                                settled = true; clearTimeout(timeoutId); drawPlaceholder();
+                            }
+                        };
+                        tryLoad(rawUrl);
+                    }
                 }
             }
 
@@ -1950,7 +1975,10 @@
         function spawnNextWave() {
             const p = getCurrentPlayer();
             const deck = getRunCardsForPlayer(p);
-            if (!deck || deck.length < 3) { endGame(); return; }
+            if (!deck || deck.length < 3) {
+                endGame();
+                return;
+            }
             baseSpeed = 16 + (waveCount - 1) * 0.9;
             speed = baseSpeed;
             const speedExcess = Math.max(0, baseSpeed - 16);
@@ -2012,7 +2040,10 @@
                 if (child.geometry) child.geometry.dispose();
                 if (child.material) {
                     const mats = Array.isArray(child.material) ? child.material : [child.material];
-                    mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+                    mats.forEach(m => {
+                        if (m.map) m.map.dispose();
+                        m.dispose();
+                    });
                 }
             });
         }
@@ -2155,7 +2186,8 @@
                             const onRampApproach = obs.hasRamp && z >= -halfL - rampLen && z <= -halfL + 0.5;
                             const onRoof = playerY >= obs.height - 1.1;
                             if (!onRampApproach && !onRoof && !obs.climbedRamp && z > -halfL && z < halfL) {
-                                obs.hit = true; sfx.bang();
+                                obs.hit = true;
+                                sfx.bang();
                                 registerMistake('Use the ramp or switch lanes! 🚆');
                             }
                         } else if ((obs.type === 'low' || obs.type === 'crate') && Math.abs(z) < 0.9 && playerY < 1.0) { obs.hit = true; sfx.bang(); registerMistake('Jump over barriers! ⬆️'); }
