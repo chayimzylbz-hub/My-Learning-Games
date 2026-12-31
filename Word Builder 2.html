@@ -1157,7 +1157,17 @@
       utter.rate = rate;
       if (!preferredVoice) preferredVoice = pickPreferredVoice();
       if (preferredVoice) utter.voice = preferredVoice;
-      if (onEnd) utter.onend = onEnd;
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (onEnd) onEnd();
+      };
+      if (onEnd) {
+        utter.onend = finish;
+        utter.onerror = finish;
+        setTimeout(finish, 1800);
+      }
       window.speechSynthesis.speak(utter);
     }
 
@@ -1264,11 +1274,7 @@
       'You have got the right idea—let us rearrange those tiles.',
       'Almost there! Try sliding the first letter to a new spot.',
       'Great effort! Say it out loud, then rebuild it.',
-      'Let us take another look at the sounds together!',
-      'Take your time and stretch out each sound.',
-      'Check the first and last letters—almost got it!',
-      'Say each sound from left to right and try again.',
-      'One tiny tweak and you will have it!'
+      'Let us take another look at the sounds together!'
     ];
 
     function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -3264,6 +3270,11 @@
         window.speechSynthesis.cancel();
         preferredVoice = pickPreferredVoice();
       }
+      // Preload all 26 mnemonic images in the background so they appear instantly
+      Object.values(customMnemonicImages).forEach(url => {
+        const img = new Image();
+        img.src = url;
+      });
       loadImageCache();
       loadCustomWordsFromStorage();
       loadDeletedWordsFromStorage();
