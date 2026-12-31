@@ -1071,17 +1071,18 @@
     let pendingSpeakTimer = null;
     let speechSessionId = 0;
     const takeCache = {}; // baseUrl -> Array<string> of verified URLs (e.g. cat.mp3, cat_v2.mp3, cat_v3.mp3)
+    const AUDIO_CACHE_BUST = '20261230';
 
     async function pickRandomTakeUrl(basePathWithoutExt) {
       if (takeCache[basePathWithoutExt]) {
         const list = takeCache[basePathWithoutExt];
         return list[Math.floor(Math.random() * list.length)];
       }
-      const baseUrl = `${basePathWithoutExt}.mp3`;
+      const baseUrl = `${basePathWithoutExt}.mp3?v=${AUDIO_CACHE_BUST}`;
       const found = [baseUrl];
       // Check up to 5 extra variations (_v2.mp3 .. _v6.mp3) once and cache the result
       for (let v = 2; v <= 6; v++) {
-        const candidate = `${basePathWithoutExt}_v${v}.mp3`;
+        const candidate = `${basePathWithoutExt}_v${v}.mp3?v=${AUDIO_CACHE_BUST}`;
         try {
           const res = await fetch(candidate, { method: 'HEAD' });
           if (res.ok) found.push(candidate);
@@ -1134,25 +1135,43 @@
         const audio = new Audio(src);
         activeAudio = audio;
         let finished = false;
+        let safetyTimer = null;
         const done = () => {
           if (finished) return;
           finished = true;
+          if (safetyTimer) clearTimeout(safetyTimer);
           if (activeAudio === audio) activeAudio = null;
           if (onEnd) onEnd();
         };
+        // Safety net: if a clip stalls or never fires onended, still advance to the next word
+        safetyTimer = setTimeout(done, 4500);
         audio.onended = done;
         audio.onerror = () => {
           if (finished) return;
           finished = true;
+          if (safetyTimer) clearTimeout(safetyTimer);
           if (activeAudio === audio) activeAudio = null;
+          // If an extra take (_v2/_v3) failed, retry the base take once before TTS
+          const baseSrc = `${basePath}.mp3?v=${AUDIO_CACHE_BUST}`;
+          if (src !== baseSrc) {
+            const retryAudio = new Audio(baseSrc);
+            activeAudio = retryAudio;
+            retryAudio.onended = () => { if (activeAudio === retryAudio) activeAudio = null; if (onEnd) onEnd(); };
+            retryAudio.onerror = () => { if (activeAudio === retryAudio) activeAudio = null; speakText(fallbackText, 0.9, onEnd); };
+            retryAudio.play().catch(() => { if (activeAudio === retryAudio) activeAudio = null; speakText(fallbackText, 0.9, onEnd); });
+            return;
+          }
           speakText(fallbackText, 0.9, onEnd);
         };
         audio.play().catch(() => {
           if (finished) return;
           finished = true;
+          if (safetyTimer) clearTimeout(safetyTimer);
           if (activeAudio === audio) activeAudio = null;
           speakText(fallbackText, 0.9, onEnd);
         });
+      }).catch(() => {
+        if (onEnd) onEnd();
       });
     }
 
@@ -1409,6 +1428,15 @@
     let activeStudentIndex = 0;
     let isTeacherMode = false;
     let soundEnabled = true;
+    let currentMode = 'cvc';
+    let cvcLevel = 1;
+    let activeVowels = new Set(['A', 'E', 'I', 'O', 'U']);
+    let useLowercase = true;
+    let useMnemonics = false;
+    let useDigraphs = false;
+    let activeDigraphs = new Set(['TH', 'SH', 'CH', 'QU']);
+    let activeVowelTeams = { ouow: false, auaw: false, oioy: false };
+    let draftLetterQueue = [];
     let generatedWordImages = {};
     let customImportedWords = {};
     let deletedWordsByLevel = {};
@@ -2377,1060 +2405,16 @@
         });
         return;
       }
-      const audio = new Audio(`audio/letters/prompt_${encodeURIComponent(clean)}.mp3`);
-      activeAudio = audio;
-      audio.play().catch(() => {
-        if (activeAudio === audio) {
-          activeAudio = null;
-          speakText(`Which one is the ${clean}?`, 0.85);
-        }
-      });
-    }
-
-    function loadLetterIdRound() {
-      clearTimeout(pendingPromptTimer);
-      checkWordBtn.classList.add('hidden');
-      nextWordBtn.classList.add('hidden');
-      playAgainBtn.classList.add('hidden');
-      feedbackEl.className = 'feedback';
-      feedbackEl.textContent = 'Listen and tap the right letter!';
-      currentWordHadError = false;
-      isTaskFinished = false;
-      letterAnswered = false;
-
-      if (!currentLetterQueue.length) rebuildQueue();
-      currentTargetLetter = (currentLetterQueue[currentIndex] || 'A').toUpperCase();
-      progressDisplay.textContent = `Letter ${currentIndex + 1} of ${currentLetterQueue.length}`;
-
-      wordPicCard.innerHTML = '';
-      const ear = document.createElement('span');
-      ear.className = 'word-pic-emoji';
-      ear.textContent = '🎧';
-      wordPicCard.appendChild(ear);
-
-      slotsRow.innerHTML = '';
-      slotsRow.style.display = 'none';
-      trayArea.innerHTML = '';
-
-      const pool = ALPHABET.filter(l => l !== currentTargetLetter);
-      shuffleArray(pool);
-      const choices = [currentTargetLetter, ...pool.slice(0, Math.max(1, Math.min(4, letterChoicesCount - 1)))];
-      shuffleArray(choices);
-
-      choices.forEach(letter => {
-        const tile = document.createElement('div');
-        tile.className = 'tile letter-choice-tile';
-        tile.dataset.unit = letter;
-        renderUnitContent(tile, letter);
-        tile.addEventListener('click', () => handleLetterChoice(tile, letter));
-        trayArea.appendChild(tile);
-      });
-
-      const targetSnap = currentTargetLetter;
-      pendingPromptTimer = setTimeout(() => {
-        if (currentMode === 'letter-id' && currentTargetLetter === targetSnap) {
-          speakLetterPrompt(targetSnap);
-        }
-      }, 280);
-    }
-
-    function handleLetterChoice(tile, chosen) {
-      if (letterAnswered || isTaskFinished) return;
-      if (chosen === currentTargetLetter) {
-        letterAnswered = true;
-        tile.classList.add('choice-correct');
-        const ptsEarned = currentWordHadError ? 1 : 2;
-        const completedInOneSitting = (currentIndex + 1 >= currentLetterQueue.length) && ((Date.now() - taskStartedAt) <= TASK_SITTING_WINDOW_MS);
-        const bonusPts = completedInOneSitting ? TASK_BONUS_PTS : 0;
-        const stu = getActiveStudent();
-        stu.points = (Number(stu.points) || 0) + ptsEarned + bonusPts;
-        saveStudentsToStorage();
-        updatePointsBadge();
-        if (typeof window.savePlayerScoreToCloud === 'function') {
-          window.savePlayerScoreToCloud(stu.name, stu.points);
-        }
-
-        showPointPopup(`+${ptsEarned} ${ptsEarned === 1 ? 'pt' : 'pts'}!`, ptsEarned === 2 ? 'pts-2' : 'pts-1');
-        if (bonusPts > 0) {
-          setTimeout(() => showPointPopup(`+${bonusPts} BONUS!`, 'pts-bonus'), 450);
-        }
-
-        const msgIdx = pickRandomIndex(CORRECT_FEEDBACK);
-        const msg = CORRECT_FEEDBACK[msgIdx];
-        feedbackEl.className = 'feedback ok';
-        feedbackEl.textContent = `${msg} +${ptsEarned} ${ptsEarned === 1 ? 'pt' : 'pts'}`;
-
-        if (currentIndex + 1 >= currentLetterQueue.length) {
-          showRoundCompleteScreen(bonusPts);
-          playFeedbackMp3('great_job', msg);
-        } else {
-          nextWordBtn.classList.add('hidden');
-          playFeedbackMp3(`correct_${msgIdx}`, msg, () => {
-            pendingPromptTimer = setTimeout(() => {
-              if (!isTaskFinished && currentMode === 'letter-id' && letterAnswered) {
-                currentIndex++;
-                loadCurrentWord();
-              }
-            }, 350);
-          });
-        }
-      } else {
-        currentWordHadError = true;
-        tile.classList.add('choice-wrong');
-        const msgIdx = pickRandomIndex(ENCOURAGING_FEEDBACK);
-        const msg = ENCOURAGING_FEEDBACK[msgIdx];
-        feedbackEl.className = 'feedback gentle';
-        feedbackEl.textContent = msg;
-        playFeedbackMp3(`encourage_${msgIdx}`, msg);
-      }
-    }
-
-    function loadCurrentWord() {
-      clearTimeout(pendingPromptTimer);
-      clearTimeout(pendingSpeakTimer);
-      speechSessionId += 1;
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-
-      if (currentMode === 'letter-id') {
-        loadLetterIdRound();
-        return;
-      }
-      slotsRow.style.display = 'flex';
-      trayArea.style.display = 'flex';
-      hearWordBtn.classList.remove('hidden');
-      skipWordBtn.classList.remove('hidden');
-      checkWordBtn.classList.add('hidden');
-      nextWordBtn.classList.add('hidden');
-      playAgainBtn.classList.add('hidden');
-      feedbackEl.className = 'feedback';
-      feedbackEl.textContent = "Build the word you hear!";
-      currentWordHadError = false;
-      isTaskFinished = false;
-
-      if (!currentQueue.length) rebuildQueue();
-      currentWord = (currentQueue[currentIndex] || 'CAT').toUpperCase();
-      currentUnits = splitIntoUnits(currentWord);
-
-      progressDisplay.textContent = `Word ${currentIndex + 1} of ${currentQueue.length}`;
-      renderWordImage(currentWord);
-
-      slotsRow.innerHTML = '';
-      trayArea.innerHTML = '';
-
-      const lockedIndices = new Set();
-      const hasVowelTeamUnit = vowelTeamFillMode && currentUnits.some(u => VOWEL_TEAMS.includes(u));
-      if (hasVowelTeamUnit) {
-        currentUnits.forEach((u, idx) => {
-          if (!VOWEL_TEAMS.includes(u)) lockedIndices.add(idx);
-        });
-      } else if (currentMode === 'cvc' && currentUnits.length === 3) {
-        if (cvcLevel === 1) { lockedIndices.add(1); lockedIndices.add(2); }
-        else if (cvcLevel === 2) { lockedIndices.add(1); }
-      }
-
-      const trayUnits = [];
-      currentUnits.forEach((unit, idx) => {
-        const slot = document.createElement('div');
-        slot.className = 'slot';
-        if (unit.length > 1) slot.classList.add('wide');
-        slot.dataset.index = idx;
-        slot.dataset.expected = unit;
-        if (lockedIndices.has(idx)) {
-          slot.classList.add('filled', 'correct');
-          slot.dataset.locked = 'true';
-          const lockedTile = createTile(unit, false);
-          lockedTile.dataset.locked = 'true';
-          lockedTile.style.cursor = 'default';
-          lockedTile.style.opacity = '0.92';
-          slot.appendChild(lockedTile);
-        } else if (!hasVowelTeamUnit) {
-          trayUnits.push(unit);
-        }
-        slotsRow.appendChild(slot);
-      });
-
-      if (hasVowelTeamUnit) {
-        VOWEL_TEAMS.forEach(vt => trayUnits.push(vt));
-      }
-
-      if (useSuffixMode) {
-        currentWordSuffix = chooseValidSuffixForWord(currentWord, SUFFIX_LIST);
-        const sSlot = document.createElement('div');
-        sSlot.className = 'slot wide';
-        sSlot.dataset.index = currentUnits.length;
-        sSlot.dataset.expected = currentWordSuffix;
-        sSlot.dataset.isSuffix = 'true';
-        slotsRow.appendChild(sSlot);
-        trayUnits.push({ unit: currentWordSuffix, isSuffix: true });
-      } else {
-        currentWordSuffix = '';
-      }
-
-      if (!hasVowelTeamUnit && currentMode === 'cvc' && cvcLevel === 1 && currentUnits.length === 3) {
-        const consonants = 'BCDFGHJKLMNPQRSTVWXYZ'.split('').filter(c => c !== currentUnits[0]);
-        trayUnits.push(consonants[Math.floor(Math.random() * consonants.length)]);
-      }
-
-      shuffleArray(trayUnits);
-      trayUnits.forEach(item => {
-        if (typeof item === 'string') trayArea.appendChild(createTile(item, false));
-        else trayArea.appendChild(createTile(item.unit, item.isSuffix));
-      });
-
-      const wordSnap = currentWord;
-      const suffixSnap = currentWordSuffix;
-      const spokenPrompt = suffixSnap ? `${wordSnap}${suffixSnap}` : wordSnap;
-      pendingPromptTimer = setTimeout(() => {
-        if (currentWord === wordSnap && currentWordSuffix === suffixSnap) {
-          speakWord(spokenPrompt);
-        }
-      }, 320);
-    }
-
-    function createTile(unit, isSuffix = false) {
-      const tile = document.createElement('div');
-      tile.className = 'tile';
-      if (unit.length > 1) tile.classList.add('wide');
-      if (isSuffix) tile.classList.add('suffix-tile');
-      else if (DIGRAPHS.includes(unit) || VOWEL_TEAMS.includes(unit)) tile.classList.add('digraph-tile');
-      else if (shouldColorVowels() && VOWELS.has(unit)) tile.classList.add('vowel-tile');
-      tile.dataset.unit = unit;
-      renderUnitContent(tile, unit);
-      tile.addEventListener('pointerdown', onPointerDown);
-      return tile;
-    }
-
-    // Zero-lag GPU-accelerated Drag & Drop (window-bound)
-    let dragTile = null;
-    let dragOrigin = null;
-    let startX = 0, startY = 0, dragOffsetX = 0, dragOffsetY = 0;
-    let moved = false;
-    let cachedSlots = [];
-    let lastOverSlot = null;
-
-    function onPointerDown(e) {
-      if (isTaskFinished) return;
-      const tile = e.currentTarget;
-      if (tile.dataset.locked === 'true') return;
-      e.preventDefault();
-      dragTile = tile;
-      dragOrigin = tile.parentElement;
-      const rect = tile.getBoundingClientRect();
-      startX = e.clientX;
-      startY = e.clientY;
-      dragOffsetX = e.clientX - rect.left;
-      dragOffsetY = e.clientY - rect.top;
-      moved = false;
-
-      cachedSlots = Array.from(slotsRow.querySelectorAll('.slot')).map(el => ({
-        el,
-        rect: el.getBoundingClientRect()
-      }));
-
-      window.addEventListener('pointermove', onPointerMove, { passive: true });
-      window.addEventListener('pointerup', onPointerUp);
-      window.addEventListener('pointercancel', onPointerUp);
-    }
-
-    function onPointerMove(e) {
-      if (!dragTile) return;
-      const dx = Math.abs(e.clientX - startX);
-      const dy = Math.abs(e.clientY - startY);
-      if (!moved && (dx > 6 || dy > 6)) {
-        moved = true;
-        dragTile.classList.add('dragging');
-        if (dragOrigin.classList.contains('slot')) {
-          dragOrigin.classList.remove('filled', 'correct');
-        }
-      }
-      if (!moved) return;
-
-      const x = e.clientX - dragOffsetX;
-      const y = e.clientY - dragOffsetY;
-      dragTile.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1.06)`;
-
-      let over = null;
-      for (let i = 0; i < cachedSlots.length; i++) {
-        const { el, rect } = cachedSlots[i];
-        if (e.clientX >= rect.left - 12 && e.clientX <= rect.right + 12 &&
-            e.clientY >= rect.top - 12 && e.clientY <= rect.bottom + 12) {
-          over = el;
-          break;
-        }
-      }
-      if (over !== lastOverSlot) {
-        if (lastOverSlot) lastOverSlot.classList.remove('highlight');
-        if (over) over.classList.add('highlight');
-        lastOverSlot = over;
-      }
-    }
-
-    function onPointerUp(e) {
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerUp);
-      if (!dragTile) return;
-
-      const tile = dragTile;
-      tile.classList.remove('dragging');
-      tile.style.transform = '';
-      if (lastOverSlot) {
-        lastOverSlot.classList.remove('highlight');
-        lastOverSlot = null;
-      }
-
-      if (moved) {
-        const hit = cachedSlots.find(({ rect }) =>
-          e.clientX >= rect.left - 12 && e.clientX <= rect.right + 12 &&
-          e.clientY >= rect.top - 12 && e.clientY <= rect.bottom + 12
-        );
-        if (hit && hit.el.dataset.locked !== 'true') {
-          if (hit.el.children.length > 0 && hit.el.children[0] !== tile) {
-            trayArea.appendChild(hit.el.children[0]);
+      const basePath = `audio/letters/prompt_${encodeURIComponent(clean)}`;
+      pickRandomTakeUrl(basePath).then(src => {
+        if (!soundEnabled) return;
+        const audio = new Audio(src);
+        activeAudio = audio;
+        audio.play().catch(() => {
+          if (activeAudio === audio) {
+            activeAudio = null;
+            speakText(`Which one is the ${clean}?`, 0.85);
           }
-          placeTileInSlot(tile, hit.el);
-        } else {
-          trayArea.appendChild(tile);
-        }
-      }
-
-      dragTile = null;
-      dragOrigin = null;
-    }
-
-    function placeTileInSlot(tile, slot) {
-      slot.appendChild(tile);
-      slot.classList.add('filled');
-      const allSlots = Array.from(slotsRow.querySelectorAll('.slot'));
-      if (allSlots.length > 0 && allSlots.every(s => s.children.length > 0)) {
-        checkCompletion();
-      }
-    }
-
-    function checkCompletion() {
-      const slots = Array.from(slotsRow.querySelectorAll('.slot'));
-      if (slots.some(s => s.children.length === 0)) {
-        return;
-      }
-
-      let allCorrect = true;
-      const built = slots.map(s => s.children[0].dataset.unit).join('');
-      slots.forEach(s => {
-        if (s.children[0].dataset.unit !== s.dataset.expected) allCorrect = false;
-      });
-
-      if (allCorrect) {
-        playCorrectDing();
-        slots.forEach(s => s.classList.add('correct'));
-        checkWordBtn.classList.add('hidden');
-        const ptsEarned = currentWordHadError ? 1 : 2;
-        const completedInOneSitting = (currentIndex + 1 >= currentQueue.length) && ((Date.now() - taskStartedAt) <= TASK_SITTING_WINDOW_MS);
-        const bonusPts = completedInOneSitting ? TASK_BONUS_PTS : 0;
-        const stu = getActiveStudent();
-        stu.points = (Number(stu.points) || 0) + ptsEarned + bonusPts;
-        saveStudentsToStorage();
-        updatePointsBadge();
-        if (typeof window.savePlayerScoreToCloud === 'function') {
-          window.savePlayerScoreToCloud(stu.name, stu.points);
-        }
-
-        showPointPopup(`+${ptsEarned} ${ptsEarned === 1 ? 'pt' : 'pts'}!`, ptsEarned === 2 ? 'pts-2' : 'pts-1');
-        if (bonusPts > 0) {
-          setTimeout(() => showPointPopup(`+${bonusPts} BONUS!`, 'pts-bonus'), 450);
-        }
-
-        const msgIdx = pickRandomIndex(CORRECT_FEEDBACK);
-        const msg = CORRECT_FEEDBACK[msgIdx];
-        feedbackEl.className = 'feedback ok';
-        feedbackEl.textContent = `${msg} +${ptsEarned} ${ptsEarned === 1 ? 'pt' : 'pts'}`;
-
-        if (currentIndex + 1 >= currentQueue.length) {
-          showRoundCompleteScreen(bonusPts);
-          playFeedbackMp3('great_job', `All done. Good work.`);
-        } else {
-          nextWordBtn.classList.add('hidden');
-          playFeedbackMp3(`correct_${msgIdx}`, msg, () => {
-            pendingPromptTimer = setTimeout(() => {
-              if (!isTaskFinished && currentMode !== 'letter-id') {
-                currentIndex++;
-                loadCurrentWord();
-              }
-            }, 350);
-          });
-        }
-      } else {
-        currentWordHadError = true;
-        const builtUnits = slots.map(s => s.children[0].dataset.unit);
-        const sessionSnap = speechSessionId;
-
-        const VOWEL_TEAM_TWINS = {
-          AU: 'AW', AW: 'AU',
-          OU: 'OW', OW: 'OU',
-          OI: 'OY', OY: 'OI'
-        };
-        const onlyTwinSwap = slots.every(s => {
-          const got = String(s.children[0].dataset.unit || '').toUpperCase();
-          const exp = String(s.dataset.expected || '').toUpperCase();
-          return got === exp || VOWEL_TEAM_TWINS[exp] === got;
-        });
-
-        if (onlyTwinSwap) {
-          const twinMsg = "You got the exact right sound! Now let's try the other spelling of that sound.";
-          feedbackEl.className = 'feedback gentle';
-          feedbackEl.textContent = twinMsg;
-          playFeedbackMp3('same_sound_other_spelling', twinMsg);
-        } else {
-          const tryIdx = pickRandomIndex(TRY_AGAIN_PROMPTS);
-          const tryMsg = TRY_AGAIN_PROMPTS[tryIdx];
-          feedbackEl.className = 'feedback gentle';
-          feedbackEl.textContent = `That sounds like ${built.toLowerCase()}. ${tryMsg}`;
-
-          playFeedbackMp3('thats_sounds_like', 'That sounds like', () => {
-            if (sessionSnap !== speechSessionId) return;
-            playPhonemeSequence(builtUnits, sessionSnap, () => {
-              if (sessionSnap !== speechSessionId) return;
-              playFeedbackMp3(`try_again_${tryIdx}`, tryMsg);
-            });
-          });
-        }
-
-        setTimeout(() => {
-          slots.forEach(s => {
-            if (s.dataset.locked === 'true') return;
-            const tile = s.children[0];
-            if (tile && tile.dataset.unit !== s.dataset.expected) {
-              s.classList.remove('filled', 'correct');
-              trayArea.appendChild(tile);
-            }
-          });
-        }, 700);
-      }
-    }
-
-    // Event Listeners
-    soundToggleBtn.addEventListener('click', () => {
-      soundEnabled = !soundEnabled;
-      soundToggleBtn.textContent = soundEnabled ? '🔊 Sound' : '🔇 Muted';
-    });
-
-    hearWordBtn.addEventListener('click', () => {
-      if (currentMode === 'letter-id') speakLetterPrompt(currentTargetLetter);
-      else speakWord(currentWordSuffix ? `${currentWord}${currentWordSuffix}` : currentWord);
-    });
-
-    if (skipWordBtn) {
-      skipWordBtn.addEventListener('click', () => {
-        const activeLen = currentMode === 'letter-id' ? currentLetterQueue.length : currentQueue.length;
-        if (currentIndex + 1 < activeLen) {
-          currentIndex++;
-          loadCurrentWord();
-        } else {
-          showRoundCompleteScreen(0);
-        }
-      });
-    }
-
-    if (checkWordBtn) checkWordBtn.addEventListener('click', checkCompletion);
-    if (nextWordBtn) {
-      nextWordBtn.addEventListener('click', () => {
-        const activeLen = currentMode === 'letter-id' ? currentLetterQueue.length : currentQueue.length;
-        if (currentIndex + 1 < activeLen) { currentIndex++; loadCurrentWord(); }
-        else {
-          isTaskFinished = true;
-          feedbackEl.className = 'feedback ok';
-          feedbackEl.textContent = '🎉 All done! You finished the task!';
-          checkWordBtn.classList.add('hidden');
-          nextWordBtn.classList.add('hidden');
-          playAgainBtn.classList.remove('hidden');
-        }
-      });
-    }
-    if (playAgainBtn) {
-      playAgainBtn.addEventListener('click', () => {
-        currentIndex = 0;
-        rebuildQueue();
-        loadCurrentWord();
-      });
-    }
-
-    function openPinModal() {
-      pinInput.value = '';
-      pinError.textContent = '';
-      pinModal.classList.add('open');
-      setTimeout(() => pinInput.focus(), 50);
-    }
-    function closePinModal() { pinModal.classList.remove('open'); }
-    function verifyTeacherPin() {
-      if (pinInput.value.trim() === TEACHER_PIN) {
-        isTeacherMode = true;
-        teacherPanel.classList.add('open');
-        teacherToggleBtn.textContent = '🔓 Done';
-        teacherToggleBtn.classList.add('unlocked');
-        closePinModal();
-      } else {
-        pinError.textContent = 'Incorrect PIN. Try 1234.';
-        pinInput.value = '';
-        pinInput.focus();
-      }
-    }
-
-    teacherToggleBtn.addEventListener('click', () => {
-      if (isTeacherMode) {
-        isTeacherMode = false;
-        teacherPanel.classList.remove('open');
-        teacherToggleBtn.textContent = '🔒 Teacher';
-        teacherToggleBtn.classList.remove('unlocked');
-      } else openPinModal();
-    });
-    closePinBtn.addEventListener('click', closePinModal);
-    cancelPinBtn.addEventListener('click', closePinModal);
-    submitPinBtn.addEventListener('click', verifyTeacherPin);
-    pinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') verifyTeacherPin(); });
-
-    studentSelect.addEventListener('change', () => {
-      activeStudentIndex = Number(studentSelect.value) || 0;
-      saveStudentsToStorage();
-      applyStudentToUI(getActiveStudent());
-    });
-    addStudentBtn.addEventListener('click', () => {
-      const name = newStudentInput.value.trim();
-      if (!name) return;
-      const newStu = createDefaultStudent(name);
-      students.push(newStu);
-      activeStudentIndex = students.length - 1;
-      newStudentInput.value = '';
-      saveStudentsToStorage();
-      renderStudentDropdown();
-      applyStudentToUI(getActiveStudent());
-      if (typeof window.savePlayerToCloud === 'function') window.savePlayerToCloud(newStu, false);
-    });
-    removeStudentBtn.addEventListener('click', () => {
-      if (students.length <= 1) return;
-      const removed = students[activeStudentIndex];
-      if (removed) {
-        moveToRecycleBin('student', removed.name, JSON.parse(JSON.stringify(removed)));
-      }
-      students.splice(activeStudentIndex, 1);
-      activeStudentIndex = Math.max(0, activeStudentIndex - 1);
-      saveStudentsToStorage();
-      renderStudentDropdown();
-      applyStudentToUI(getActiveStudent());
-      if (removed && typeof window.deletePlayerFromCloud === 'function') window.deletePlayerFromCloud(removed.name);
-    });
-    resetScoreBtn.addEventListener('click', () => {
-      const stu = getActiveStudent();
-      stu.points = 0;
-      stu.scoreResetAt = Date.now();
-      saveStudentsToStorage();
-      updatePointsBadge();
-      if (typeof window.savePlayerToCloud === 'function') window.savePlayerToCloud(stu, true);
-    });
-
-    toggleCaseBtn.addEventListener('click', () => {
-      useLowercase = !useLowercase; syncActiveStudentState(); updateModeUI(); loadCurrentWord();
-    });
-    toggleMnemonicsBtn.addEventListener('click', () => {
-      useMnemonics = !useMnemonics; syncActiveStudentState(); updateModeUI(); loadCurrentWord();
-    });
-    if (taskSizeInput) {
-      taskSizeInput.addEventListener('change', () => {
-        const val = Math.max(1, Math.min(100, Number(taskSizeInput.value) || 10));
-        taskSize = val;
-        taskSizeInput.value = String(val);
-        syncActiveStudentState();
-        rebuildQueue();
-        loadCurrentWord();
-      });
-    }
-    toggleDigraphBtn.addEventListener('click', () => {
-      useDigraphs = !useDigraphs; syncActiveStudentState(); updateModeUI(); rebuildQueue(); loadCurrentWord();
-    });
-    toggleSuffixBtn.addEventListener('click', () => {
-      useSuffixMode = !useSuffixMode; syncActiveStudentState(); updateModeUI(); loadCurrentWord();
-    });
-    if (studentSuffixBtn) {
-      studentSuffixBtn.addEventListener('click', () => {
-        useSuffixMode = !useSuffixMode; syncActiveStudentState(); updateModeUI(); loadCurrentWord();
-      });
-    }
-    if (studentMnemonicsBtn) {
-      studentMnemonicsBtn.addEventListener('click', () => {
-        useMnemonics = !useMnemonics; syncActiveStudentState(); updateModeUI(); loadCurrentWord();
-      });
-    }
-    if (toggleShowStudentSuffixBtn) {
-      toggleShowStudentSuffixBtn.addEventListener('click', () => {
-        showStudentSuffixToggle = !showStudentSuffixToggle;
-        if (!showStudentSuffixToggle) useSuffixMode = false;
-        syncActiveStudentState();
-        updateModeUI();
-        loadCurrentWord();
-      });
-    }
-
-    document.addEventListener('paste', (e) => {
-      if (!e.clipboardData) return;
-      const tag = document.activeElement ? document.activeElement.tagName : '';
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-      const targetWord = (myWordsModal.classList.contains('open') && pendingImageWord)
-        ? pendingImageWord : (isTeacherMode ? currentWord : null);
-      if (targetWord) handleIncomingImageData(targetWord, e.clipboardData);
-    });
-
-    wordPicCard.addEventListener('dragover', (e) => {
-      if (!isTeacherMode) return;
-      e.preventDefault();
-      wordPicCard.style.borderColor = 'var(--primary)';
-    });
-    wordPicCard.addEventListener('dragleave', () => { wordPicCard.style.borderColor = ''; });
-    wordPicCard.addEventListener('drop', (e) => {
-      if (!isTeacherMode) return;
-      e.preventDefault();
-      wordPicCard.style.borderColor = '';
-      handleIncomingImageData(currentWord, e.dataTransfer);
-    });
-
-    let draftQueue = [];
-    let draftLetterQueue = [];
-
-    function getCompleteWordBankForKey(key) {
-      const base = key.includes('digraph')
-        ? [...WORD_BANKS['digraph']]
-        : (WORD_BANKS[key] ? [...WORD_BANKS[key]] : [...WORD_BANKS['cvc-1']]);
-      const imported = customImportedWords[key] || [];
-      const deleted = new Set(deletedWordsByLevel[key] || []);
-      return Array.from(new Set([...base, ...imported])).filter(w => !deleted.has(w));
-    }
-
-    function importWordsIntoLevel(key, rawText) {
-      const raw = String(rawText || '').trim();
-      if (!raw) return 0;
-      if (!customImportedWords[key]) customImportedWords[key] = [];
-      const words = raw.split(/[\s,;\n]+/).map(w => w.replace(/[^a-zA-Z]/g, '').toUpperCase()).filter(Boolean);
-      let addedCount = 0;
-      words.forEach(w => {
-        if (Array.isArray(deletedWordsByLevel[key])) {
-          deletedWordsByLevel[key] = deletedWordsByLevel[key].filter(item => item !== w);
-          saveDeletedWordsToStorage();
-        }
-        if (!customImportedWords[key].includes(w)) {
-          customImportedWords[key].push(w);
-          addedCount++;
-        }
-      });
-      if (addedCount > 0) saveCustomWordsToStorage();
-      return addedCount;
-    }
-
-    function renderMyWordsModal() {
-      const key = myWordsLevelSelect.value || getCurrentTaskKey();
-      const words = getCompleteWordBankForKey(key);
-      myWordsCountBadge.textContent = `${words.length} ${words.length === 1 ? 'word' : 'words'}`;
-      myWordsList.innerHTML = '';
-      words.forEach(w => {
-        const isCustom = Array.isArray(customImportedWords[key]) && customImportedWords[key].includes(w);
-        const chip = document.createElement('span');
-        chip.className = 'word-chip';
-        chip.style.display = 'inline-flex';
-        chip.style.alignItems = 'center';
-        chip.style.gap = '6px';
-        const hasPic = Boolean(generatedWordImages[w] || WORD_EMOJIS[w]);
-        chip.innerHTML = `<span>${w}</span>${isCustom ? '<span style="font-size:0.7rem;color:#059669;font-weight:700;">• new</span>' : ''}`;
-
-        const picBtn = document.createElement('button');
-        picBtn.type = 'button';
-        picBtn.textContent = hasPic ? '🖼️' : '📷';
-        picBtn.title = hasPic ? `Change picture for ${w}` : `Upload picture for ${w}`;
-        picBtn.style.border = 'none';
-        picBtn.style.background = 'transparent';
-        picBtn.style.cursor = 'pointer';
-        picBtn.style.fontSize = '0.95rem';
-        picBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          pendingImageWord = w;
-          wordImageFileInput.value = '';
-          wordImageFileInput.click();
-        });
-        chip.appendChild(picBtn);
-
-        if (generatedWordImages[w]) {
-          const delPicBtn = document.createElement('button');
-          delPicBtn.type = 'button';
-          delPicBtn.textContent = '🗑️';
-          delPicBtn.title = `Delete custom picture for ${w}`;
-          delPicBtn.style.border = 'none';
-          delPicBtn.style.background = 'transparent';
-          delPicBtn.style.cursor = 'pointer';
-          delPicBtn.style.fontSize = '0.85rem';
-          delPicBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            delete generatedWordImages[w];
-            saveImageCache();
-            if (currentWord === w) renderWordImage(w);
-            renderMyWordsModal();
-          });
-          chip.appendChild(delPicBtn);
-        }
-
-        const audioKey = `word:${w.toLowerCase()}`;
-        const hasRec = Boolean(customCloudAudio[audioKey]);
-        const recBtn = document.createElement('button');
-        recBtn.type = 'button';
-        recBtn.textContent = activeRecordingKey === audioKey ? '⏹️' : (hasRec ? '🎙️' : '🎤');
-        recBtn.title = hasRec ? `Re-record cloud audio for ${w}` : `Record cloud audio for ${w}`;
-        recBtn.style.border = 'none';
-        recBtn.style.background = 'transparent';
-        recBtn.style.cursor = 'pointer';
-        recBtn.style.fontSize = '0.95rem';
-        recBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          toggleRecordAudio(audioKey, recBtn);
-        });
-        chip.appendChild(recBtn);
-
-        const uploadAudioBtn = document.createElement('button');
-        uploadAudioBtn.type = 'button';
-        uploadAudioBtn.textContent = '📁';
-        uploadAudioBtn.title = `Upload audio file for ${w}`;
-        uploadAudioBtn.style.border = 'none';
-        uploadAudioBtn.style.background = 'transparent';
-        uploadAudioBtn.style.cursor = 'pointer';
-        uploadAudioBtn.style.fontSize = '0.9rem';
-        uploadAudioBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          pendingAudioKey = audioKey;
-          if (wordAudioFileInput) {
-            wordAudioFileInput.value = '';
-            wordAudioFileInput.click();
-          }
-        });
-        chip.appendChild(uploadAudioBtn);
-
-        if (hasRec) {
-          const delRecBtn = document.createElement('button');
-          delRecBtn.type = 'button';
-          delRecBtn.textContent = '🔇';
-          delRecBtn.title = `Remove cloud recording for ${w}`;
-          delRecBtn.style.border = 'none';
-          delRecBtn.style.background = 'transparent';
-          delRecBtn.style.cursor = 'pointer';
-          delRecBtn.style.fontSize = '0.85rem';
-          delRecBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (customCloudAudio[audioKey]) {
-              moveToRecycleBin('recording', `Recording: ${w}`, { audioKey, dataUrl: customCloudAudio[audioKey] });
-            }
-            delete customCloudAudio[audioKey];
-            if (typeof window.deleteCustomAudioFromCloud === 'function') {
-              window.deleteCustomAudioFromCloud(audioKey);
-            }
-            renderMyWordsModal();
-          });
-          chip.appendChild(delRecBtn);
-        }
-
-        const rm = document.createElement('button');
-        rm.type = 'button';
-        rm.textContent = '×';
-        rm.title = `Delete ${w}`;
-        rm.style.border = 'none';
-        rm.style.background = 'transparent';
-        rm.style.color = '#dc2626';
-        rm.style.fontWeight = '700';
-        rm.style.cursor = 'pointer';
-        rm.style.fontSize = '1rem';
-        rm.addEventListener('click', () => {
-          const wasCustom = Array.isArray(customImportedWords[key]) && customImportedWords[key].includes(w);
-          moveToRecycleBin('word', `${w} (${key.toUpperCase()})`, { key, word: w, wasCustom });
-          if (wasCustom) {
-            customImportedWords[key] = customImportedWords[key].filter(item => item !== w);
-            saveCustomWordsToStorage();
-          }
-          if (!Array.isArray(deletedWordsByLevel[key])) deletedWordsByLevel[key] = [];
-          if (!deletedWordsByLevel[key].includes(w)) {
-            deletedWordsByLevel[key].push(w);
-            saveDeletedWordsToStorage();
-          }
-          renderMyWordsModal();
-          if (key === getCurrentTaskKey()) { rebuildQueue(); loadCurrentWord(); }
-        });
-        chip.appendChild(rm);
-
-        chip.tabIndex = 0;
-        chip.addEventListener('click', (e) => {
-          if (e.target.tagName !== 'BUTTON') {
-            pendingImageWord = w;
-            myWordsList.querySelectorAll('.word-chip').forEach(c => c.style.outline = '');
-            chip.style.outline = '2px solid var(--primary)';
-          }
-        });
-        chip.addEventListener('dragover', (e) => {
-          e.preventDefault();
-          chip.style.borderColor = 'var(--primary)';
-          chip.style.background = '#eef2ff';
-        });
-        chip.addEventListener('dragleave', () => { chip.style.borderColor = ''; chip.style.background = ''; });
-        chip.addEventListener('drop', (e) => {
-          e.preventDefault();
-          chip.style.borderColor = '';
-          chip.style.background = '';
-          handleIncomingImageData(w, e.dataTransfer);
-        });
-        myWordsList.appendChild(chip);
-      });
-    }
-
-    function saveWordImageSource(word, src) {
-      if (!word || !src) return;
-      const upper = word.toUpperCase();
-      generatedWordImages[upper] = src;
-      saveImageCache();
-      if (currentWord === upper) renderWordImage(upper);
-      if (myWordsModal.classList.contains('open')) renderMyWordsModal();
-    }
-
-    function handleIncomingImageData(targetWord, dataTransfer) {
-      if (!targetWord || !dataTransfer) return;
-      const files = dataTransfer.files;
-      if (files && files.length > 0 && files[0].type.startsWith('image/')) {
-        const reader = new FileReader();
-        reader.onload = () => saveWordImageSource(targetWord, reader.result);
-        reader.readAsDataURL(files[0]);
-        return;
-      }
-      if (dataTransfer.items) {
-        for (const item of dataTransfer.items) {
-          if (item.type && item.type.startsWith('image/')) {
-            const file = item.getAsFile();
-            if (file) {
-              const reader = new FileReader();
-              reader.onload = () => saveWordImageSource(targetWord, reader.result);
-              reader.readAsDataURL(file);
-              return;
-            }
-          }
-        }
-      }
-      const html = dataTransfer.getData('text/html');
-      if (html) {
-        const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
-        if (match && match[1]) { saveWordImageSource(targetWord, match[1]); return; }
-      }
-      const uri = dataTransfer.getData('text/uri-list') || dataTransfer.getData('text/plain');
-      if (uri && (uri.startsWith('http://') || uri.startsWith('https://') || uri.startsWith('data:image/'))) {
-        saveWordImageSource(targetWord, uri.trim());
-      }
-    }
-
-    function renderTaskModal() {
-      const key = getCurrentTaskKey();
-      const showAll = !taskLevelFilter || taskLevelFilter.value === 'all';
-      taskModalTitle.textContent = `📋 Select & Order Words (${key.toUpperCase()})`;
-      let avail = [];
-      if (showAll) {
-        const allKeys = ['cvc-1', 'cvc-2', 'cvc-3', 'digraph', 'qu', 'ccvc', 'cvcc', 'ccvcc', 'cccvc', 'cccvcc', 'vt-ouow', 'vt-auaw', 'vt-oioy'];
-        const set = new Set();
-        allKeys.forEach(k => getCompleteWordBankForKey(k).forEach(w => set.add(w)));
-        Object.values(customImportedWords).forEach(list => (list || []).forEach(w => set.add(w)));
-        avail = Array.from(set);
-      } else {
-        avail = getCompleteWordBankForKey(key);
-      }
-      if (inventoryCountBadge) inventoryCountBadge.textContent = `${avail.length} ${avail.length === 1 ? 'word' : 'words'}`;
-      if (queueCountBadge) queueCountBadge.textContent = `${draftQueue.length} queued`;
-      taskAvailableList.innerHTML = '';
-      avail.forEach(w => {
-        const isCustom = Object.values(customImportedWords).some(list => Array.isArray(list) && list.includes(w));
-        const item = document.createElement('div');
-        item.className = 'task-item';
-        item.style.cursor = 'pointer';
-        item.innerHTML = `<span>${w}${isCustom ? ' <span style="font-size:0.7rem;color:#059669;font-weight:700;">• new</span>' : ''}</span><span style="color:var(--primary);">＋</span>`;
-        item.addEventListener('click', () => { draftQueue.push(w); renderTaskModal(); });
-        taskAvailableList.appendChild(item);
-      });
-
-      taskSelectedList.innerHTML = '';
-      draftQueue.forEach((w, idx) => {
-        const item = document.createElement('div');
-        item.className = 'task-item';
-        const label = document.createElement('span');
-        label.textContent = `${idx + 1}. ${w}`;
-        const btns = document.createElement('div');
-        btns.style.display = 'flex';
-        btns.style.gap = '4px';
-
-        const up = document.createElement('button');
-        up.type = 'button'; up.textContent = '↑'; up.className = 'icon-btn'; up.style.padding = '2px 7px';
-        up.addEventListener('click', () => {
-          if (idx > 0) {
-            [draftQueue[idx - 1], draftQueue[idx]] = [draftQueue[idx], draftQueue[idx - 1]];
-            renderTaskModal();
-          }
-        });
-        const down = document.createElement('button');
-        down.type = 'button'; down.textContent = '↓'; down.className = 'icon-btn'; down.style.padding = '2px 7px';
-        down.addEventListener('click', () => {
-          if (idx < draftQueue.length - 1) {
-            [draftQueue[idx + 1], draftQueue[idx]] = [draftQueue[idx], draftQueue[idx + 1]];
-            renderTaskModal();
-          }
-        });
-        const del = document.createElement('button');
-        del.type = 'button'; del.textContent = '×'; del.className = 'icon-btn'; del.style.padding = '2px 7px'; del.style.color = '#dc2626';
-        del.addEventListener('click', () => {
-          draftQueue.splice(idx, 1);
-          renderTaskModal();
-        });
-
-        btns.append(up, down, del);
-        item.append(label, btns);
-        taskSelectedList.appendChild(item);
-      });
-    }
-
-    function renderLetterTaskModal() {
-      if (letterQueueCountBadge) letterQueueCountBadge.textContent = `${draftLetterQueue.length} queued`;
-      letterAvailableList.innerHTML = '';
-      ALPHABET.forEach(l => {
-        const wrap = document.createElement('div');
-        wrap.style.cssText = 'display:inline-flex; align-items:center; gap:2px; background:#fff; border:1.5px solid #cbd5e1; border-radius:999px; padding:2px 6px;';
-        const addBtn = document.createElement('button');
-        addBtn.type = 'button';
-        addBtn.textContent = l;
-        addBtn.style.cssText = 'border:none; background:transparent; font-weight:700; cursor:pointer; font-size:0.85rem; padding:2px 4px;';
-        addBtn.addEventListener('click', () => { draftLetterQueue.push(l); renderLetterTaskModal(); });
-
-        const audioKey = `letter:${l.toLowerCase()}`;
-        const hasRec = Boolean(customCloudAudio[audioKey]);
-        const recBtn = document.createElement('button');
-        recBtn.type = 'button';
-        recBtn.textContent = activeRecordingKey === audioKey ? '⏹️' : (hasRec ? '🎙️' : '🎤');
-        recBtn.title = hasRec ? `Re-record cloud audio for ${l}` : `Record cloud audio for ${l}`;
-        recBtn.style.cssText = 'border:none; background:transparent; cursor:pointer; font-size:0.8rem; padding:0 2px;';
-        recBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          toggleRecordAudio(audioKey, recBtn);
-        });
-
-        wrap.append(addBtn, recBtn);
-        letterAvailableList.appendChild(wrap);
-      });
-
-      letterSelectedList.innerHTML = '';
-      draftLetterQueue.forEach((l, idx) => {
-        const item = document.createElement('div');
-        item.className = 'task-item';
-        const label = document.createElement('span');
-        label.textContent = `${idx + 1}. ${l}`;
-        const btns = document.createElement('div');
-        btns.style.display = 'flex';
-        btns.style.gap = '4px';
-
-        const up = document.createElement('button');
-        up.type = 'button'; up.textContent = '↑'; up.className = 'icon-btn'; up.style.padding = '2px 7px';
-        up.addEventListener('click', () => {
-          if (idx > 0) {
-            [draftLetterQueue[idx - 1], draftLetterQueue[idx]] = [draftLetterQueue[idx], draftLetterQueue[idx - 1]];
-            renderLetterTaskModal();
-          }
-        });
-        const down = document.createElement('button');
-        down.type = 'button'; down.textContent = '↓'; down.className = 'icon-btn'; down.style.padding = '2px 7px';
-        down.addEventListener('click', () => {
-          if (idx < draftLetterQueue.length - 1) {
-            [draftLetterQueue[idx + 1], draftLetterQueue[idx]] = [draftLetterQueue[idx], draftLetterQueue[idx + 1]];
-            renderLetterTaskModal();
-          }
-        });
-        const del = document.createElement('button');
-        del.type = 'button'; del.textContent = '×'; del.className = 'icon-btn'; del.style.padding = '2px 7px'; del.style.color = '#dc2626';
-        del.addEventListener('click', () => {
-          moveToRecycleBin('letter', `Letter ${l} (from queue)`, { letter: l, index: idx });
-          draftLetterQueue.splice(idx, 1);
-          renderLetterTaskModal();
-        });
-
-        btns.append(up, down, del);
-        item.append(label, btns);
-        letterSelectedList.appendChild(item);
-      });
-    }
-
-    if (openMyWordsBtn) {
-      openMyWordsBtn.addEventListener('click', () => {
-        myWordsLevelSelect.value = getCurrentTaskKey();
-        renderMyWordsModal();
-        myWordsModal.classList.add('open');
-      });
-    }
-    if (closeMyWordsBtn) closeMyWordsBtn.addEventListener('click', () => myWordsModal.classList.remove('open'));
-    if (doneMyWordsBtn) doneMyWordsBtn.addEventListener('click', () => myWordsModal.classList.remove('open'));
-    if (openBinBtn) {
-      openBinBtn.addEventListener('click', () => {
-        renderRecycleBinModal();
-        binModal.classList.add('open');
-      });
-    }
-    if (closeBinBtn) closeBinBtn.addEventListener('click', () => binModal.classList.remove('open'));
-    if (doneBinBtn) doneBinBtn.addEventListener('click', () => binModal.classList.remove('open'));
-    if (emptyBinBtn) {
-      emptyBinBtn.addEventListener('click', () => {
-        recycleBin = [];
-        saveRecycleBinToStorage();
-        renderRecycleBinModal();
-      });
-    }
-    if (myWordsLevelSelect) myWordsLevelSelect.addEventListener('change', renderMyWordsModal);
-    if (myWordsAddBtn) {
-      myWordsAddBtn.addEventListener('click', () => {
-        importWordsIntoLevel(myWordsLevelSelect.value, myWordsImportInput.value);
-        myWordsImportInput.value = '';
-        renderMyWordsModal();
-      });
-    }
-    if (myWordsImportInput) {
-      myWordsImportInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
-          importWordsIntoLevel(myWordsLevelSelect.value, myWordsImportInput.value);
-          myWordsImportInput.value = '';
-          renderMyWordsModal();
-        }
-      });
-    }
-
-    if (taskLevelFilter) taskLevelFilter.addEventListener('change', renderTaskModal);
-    openTaskBtn.addEventListener('click', () => {
-      const stu = getActiveStudent();
-      const key = getCurrentTaskKey();
-      const saved = stu.customTaskQueues && stu.customTaskQueues[key];
-      draftQueue = Array.isArray(saved) ? [...saved] : [];
-      renderTaskModal();
-      taskModal.classList.add('open');
-    });
-    closeTaskBtn.addEventListener('click', () => taskModal.classList.remove('open'));
-    if (clearTaskBtn) clearTaskBtn.addEventListener('click', () => { draftQueue = []; renderTaskModal(); });
-    if (startTaskBtn) {
-      startTaskBtn.addEventListener('click', () => {
-        const stu = getActiveStudent();
-        const key = getCurrentTaskKey();
-        if (!stu.customTaskQueues) stu.customTaskQueues = {};
-        stu.customTaskQueues[key] = [...draftQueue];
-        saveStudentsToStorage();
-        if (typeof window.savePlayerToCloud === 'function') window.savePlayerToCloud(stu, false);
-        taskModal.classList.remove('open');
-        rebuildQueue();
-        loadCurrentWord();
-      });
-    }
-
-    if (digraphFilterRow) {
-      digraphFilterRow.querySelectorAll('[data-digraph]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const d = btn.dataset.digraph;
-          if (activeDigraphs.has(d)) { if (activeDigraphs.size > 1) activeDigraphs.delete(d); }
-          else activeDigraphs.add(d);
-          syncActiveStudentState(); updateModeUI(); rebuildQueue(); loadCurrentWord();
         });
       });
     }
@@ -3523,6 +2507,182 @@
       customLetterQueue = [...draftLetterQueue];
       syncActiveStudentState();
       letterTaskModal.classList.remove('open');
+      rebuildQueue();
+      loadCurrentWord();
+    });
+
+    function getCompleteWordBankForKey(key) {
+      const base = WORD_BANKS[key] ? [...WORD_BANKS[key]] : [];
+      const imported = customImportedWords[key] || [];
+      const deleted = new Set(deletedWordsByLevel[key] || []);
+      return Array.from(new Set([...base, ...imported])).filter(w => !deleted.has(w));
+    }
+
+    function loadCurrentWord() {
+      if (!currentQueue.length) rebuildQueue();
+      if (currentIndex >= currentQueue.length) {
+        const withinSitting = (Date.now() - taskStartedAt) <= TASK_SITTING_WINDOW_MS;
+        let bonus = 0;
+        if (withinSitting) {
+          bonus = TASK_BONUS_PTS;
+          const stu = getActiveStudent();
+          stu.points = (stu.points || 0) + bonus;
+          updatePointsBadge();
+          saveStudentsToStorage();
+          if (typeof window.savePlayerScoreToCloud === 'function') window.savePlayerScoreToCloud(stu.name, stu.points);
+          showPointPopup(`+${bonus} BONUS!`, 'pts-bonus');
+        }
+        showRoundCompleteScreen(bonus);
+        playFeedbackMp3('great_job', 'All done. Good work.');
+        return;
+      }
+
+      isTaskFinished = false;
+      currentWordHadError = false;
+      slotsRow.style.display = 'flex';
+      trayArea.style.display = 'flex';
+      hearWordBtn.classList.remove('hidden');
+      skipWordBtn.classList.remove('hidden');
+      checkWordBtn.classList.add('hidden');
+      nextWordBtn.classList.add('hidden');
+      playAgainBtn.classList.add('hidden');
+
+      if (currentMode === 'letter-id') {
+        currentTargetLetter = String(currentQueue[currentIndex] || 'A').toUpperCase();
+        progressDisplay.textContent = `Letter ${currentIndex + 1} of ${currentQueue.length}`;
+        wordPicCard.innerHTML = '<span class="word-pic-emoji">👂</span>';
+        feedbackEl.className = 'feedback';
+        feedbackEl.textContent = 'Tap the letter you hear!';
+        slotsRow.innerHTML = '';
+        trayArea.innerHTML = '';
+
+        const pool = ALPHABET.filter(l => l !== currentTargetLetter);
+        shuffleArray(pool);
+        const choices = shuffleArray([currentTargetLetter, ...pool.slice(0, letterChoicesCount - 1)]);
+        choices.forEach(letter => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'tile letter-choice-tile';
+          renderUnitContent(btn, letter);
+          btn.addEventListener('click', () => {
+            if (letter === currentTargetLetter) {
+              btn.classList.add('choice-correct');
+              playCorrectDing();
+              const pts = currentWordHadError ? 1 : 2;
+              const stu = getActiveStudent();
+              stu.points = (stu.points || 0) + pts;
+              updatePointsBadge();
+              saveStudentsToStorage();
+              if (typeof window.savePlayerScoreToCloud === 'function') window.savePlayerScoreToCloud(stu.name, stu.points);
+              showPointPopup(`+${pts} pt${pts === 1 ? '' : 's'}!`, pts === 2 ? 'pts-2' : 'pts-1');
+              const cIdx = pickRandomIndex(CORRECT_FEEDBACK);
+              feedbackEl.className = 'feedback ok';
+              feedbackEl.textContent = CORRECT_FEEDBACK[cIdx];
+              playFeedbackMp3(`correct_${cIdx}`, CORRECT_FEEDBACK[cIdx], () => {
+                currentIndex++;
+                loadCurrentWord();
+              });
+            } else {
+              currentWordHadError = true;
+              btn.classList.add('choice-wrong');
+              const eIdx = pickRandomIndex(ENCOURAGING_FEEDBACK);
+              feedbackEl.className = 'feedback gentle';
+              feedbackEl.textContent = ENCOURAGING_FEEDBACK[eIdx];
+              playFeedbackMp3(`encourage_${eIdx}`, ENCOURAGING_FEEDBACK[eIdx]);
+            }
+          });
+          trayArea.appendChild(btn);
+        });
+        speakLetterPrompt(currentTargetLetter);
+        return;
+      }
+
+      currentWord = String(currentQueue[currentIndex] || 'CAT').toUpperCase();
+      currentUnits = splitIntoUnits(currentWord);
+      progressDisplay.textContent = `Word ${currentIndex + 1} of ${currentQueue.length}`;
+      feedbackEl.className = 'feedback';
+      feedbackEl.textContent = 'Build the word you hear!';
+      renderWordImage(currentWord);
+
+      slotsRow.innerHTML = '';
+      trayArea.innerHTML = '';
+
+      currentUnits.forEach((unit, idx) => {
+        const slot = document.createElement('div');
+        slot.className = 'slot' + (unit.length > 1 ? ' wide' : '');
+        slot.dataset.index = idx;
+        slot.addEventListener('click', () => {
+          const placed = slot.querySelector('.tile');
+          if (placed) {
+            trayArea.appendChild(placed);
+            slot.classList.remove('filled');
+          }
+        });
+        slotsRow.appendChild(slot);
+      });
+
+      const scrambled = shuffleArray([...currentUnits]);
+      scrambled.forEach(unit => {
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'tile' + (unit.length > 1 ? ' wide digraph-tile' : (shouldColorVowels() && VOWELS.has(unit) ? ' vowel-tile' : ''));
+        tile.dataset.unit = unit;
+        renderUnitContent(tile, unit);
+        tile.addEventListener('click', () => {
+          const emptySlot = Array.from(slotsRow.querySelectorAll('.slot')).find(s => !s.querySelector('.tile'));
+          if (!emptySlot) return;
+          emptySlot.appendChild(tile);
+          emptySlot.classList.add('filled');
+          const allFilled = Array.from(slotsRow.querySelectorAll('.slot')).every(s => s.querySelector('.tile'));
+          if (allFilled) {
+            const built = Array.from(slotsRow.querySelectorAll('.slot')).map(s => s.querySelector('.tile').dataset.unit);
+            const builtWord = built.join('').toUpperCase();
+            if (builtWord === currentWord) {
+              playCorrectDing();
+              const pts = currentWordHadError ? 1 : 2;
+              const stu = getActiveStudent();
+              stu.points = (stu.points || 0) + pts;
+              updatePointsBadge();
+              saveStudentsToStorage();
+              if (typeof window.savePlayerScoreToCloud === 'function') window.savePlayerScoreToCloud(stu.name, stu.points);
+              showPointPopup(`+${pts} pt${pts === 1 ? '' : 's'}!`, pts === 2 ? 'pts-2' : 'pts-1');
+              slotsRow.querySelectorAll('.slot').forEach(s => s.classList.add('correct'));
+              const cIdx = pickRandomIndex(CORRECT_FEEDBACK);
+              feedbackEl.className = 'feedback ok';
+              feedbackEl.textContent = CORRECT_FEEDBACK[cIdx];
+              playFeedbackMp3(`correct_${cIdx}`, CORRECT_FEEDBACK[cIdx], () => {
+                currentIndex++;
+                loadCurrentWord();
+              });
+            } else {
+              currentWordHadError = true;
+              const tIdx = pickRandomIndex(TRY_AGAIN_PROMPTS);
+              feedbackEl.className = 'feedback gentle';
+              feedbackEl.textContent = TRY_AGAIN_PROMPTS[tIdx];
+              const sid = ++speechSessionId;
+              playFeedbackMp3('thats_sounds_like', 'That sounds like', () => {
+                playPhonemeSequence(built, sid, () => {
+                  playFeedbackMp3(`try_again_${tIdx}`, TRY_AGAIN_PROMPTS[tIdx]);
+                });
+              });
+            }
+          }
+        });
+        trayArea.appendChild(tile);
+      });
+
+      speakWord(currentWord);
+    }
+
+    if (hearWordBtn) hearWordBtn.addEventListener('click', () => {
+      if (currentMode === 'letter-id') speakLetterPrompt(currentTargetLetter);
+      else speakWord(currentWord);
+    });
+    if (skipWordBtn) skipWordBtn.addEventListener('click', () => {
+      currentIndex++;
+      loadCurrentWord();
+    });
+    if (playAgainBtn) playAgainBtn.addEventListener('click', () => {
       rebuildQueue();
       loadCurrentWord();
     });
