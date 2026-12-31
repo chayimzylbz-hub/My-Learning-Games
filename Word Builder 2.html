@@ -505,7 +505,7 @@
       <div class="topbar-left">
         <div class="brand">🔤 Word Builder</div>
         <select id="student-select" class="icon-btn" title="Switch Student"></select>
-        <span id="points-badge" class="badge points">⭐ 0 pts</span>
+        <span id="points-badge" class="badge points">🏆 Points: 0</span>
         <span id="sync-status" class="badge sync-wait">⏳ Syncing...</span>
       </div>
       <div class="topbar-right">
@@ -515,13 +515,28 @@
     </div>
 
     <div id="teacher-panel" class="teacher-panel">
-      <div class="mode-row">
-        <span class="mode-label">Students</span>
-        <input id="new-student-input" type="text" placeholder="Student name..." class="icon-btn" style="font-weight:600; cursor:text; min-width:150px;" />
-        <button id="add-student-btn" class="pill-btn active" type="button">➕ Add</button>
-        <button id="remove-student-btn" class="pill-btn danger" type="button">✖ Remove</button>
-        <button id="reset-score-btn" class="pill-btn danger" type="button">Clear Points</button>
+      <div class="mode-row" style="justify-content:space-between; border-bottom:1.5px solid #e2e8f0; padding-bottom:10px; margin-bottom:2px;">
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button id="teacher-tab-general" class="pill-btn active" type="button">⚙️ Students &amp; Settings</button>
+          <button id="teacher-tab-recordings" class="pill-btn" type="button">🎙️ Recordings Hub</button>
+        </div>
+        <span style="font-size:0.78rem; font-weight:700; color:var(--muted);">Teacher Mode Unlocked</span>
       </div>
+
+      <div id="teacher-general-pane" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="background:#f8fafc; border:1.5px solid #e2e8f0; border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+            <span class="mode-label" style="min-width:auto;">Active Student</span>
+            <span id="teacher-active-student-summary" class="badge points">🏆 Points: 0</span>
+          </div>
+          <div id="teacher-all-students-list" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;"></div>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <input id="new-student-input" type="text" placeholder="New student name..." class="icon-btn" style="font-weight:600; cursor:text; min-width:170px;" />
+            <button id="add-student-btn" class="pill-btn active" type="button">➕ Add Student</button>
+            <button id="reset-score-btn" class="pill-btn danger" type="button">↺ Clear Points</button>
+            <button id="remove-student-btn" class="pill-btn danger" type="button">✖ Remove Student</button>
+          </div>
+        </div>
 
       <div class="mode-row">
         <span class="mode-label">Options</span>
@@ -619,61 +634,62 @@
         <button class="pill-btn active" type="button" data-vlevel="letter-id">Find the Letter</button>
         <button id="toggle-show-student-suffix-btn" class="pill-btn active" type="button">Suffix: ON</button>
       </div>
+      </div>
+
+      <div id="teacher-recordings-pane" style="display:none; flex-direction:column; gap:10px;">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
+          <button class="pill-btn active" type="button" data-rectab="phonemes">🔊 Phonemes</button>
+          <button class="pill-btn" type="button" data-rectab="prompts">💬 Prompts / Letters</button>
+          <button class="pill-btn" type="button" data-rectab="words">📝 Words</button>
+          <button class="pill-btn" type="button" data-rectab="feedback">⭐ Feedback</button>
+          <span style="font-size:0.75rem; color:var(--muted); font-weight:600; margin-left:auto;">24 kbps crisp compression • Unlimited takes</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+          <input id="rec-search-input" type="search" placeholder="Filter items (e.g. a, cat, th, correct)..." class="icon-btn" style="flex:1; min-width:180px; font-weight:600; cursor:text;" />
+          <select id="rec-feedback-group" class="icon-btn" style="display:none;">
+            <option value="all">All Feedback</option>
+            <option value="correct">Correct</option>
+            <option value="encourage">Incorrect / Try Again (Letters)</option>
+            <option value="try_again">Incorrect / Try Again (Words)</option>
+            <option value="special">Finished Task / Special</option>
+          </select>
+        </div>
+        <div id="rec-hub-list" style="max-height:320px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px;"></div>
+      </div>
+    </div>
+
+    <!-- Main Game Board -->
+    <div id="student-level-bar" class="student-level-bar">
+      <button class="pill-btn active" type="button" data-slevel="cvc-1">CVC L1</button>
+      <button class="pill-btn" type="button" data-slevel="cvc-2">CVC L2</button>
+      <button class="pill-btn" type="button" data-slevel="cvc-3">CVC L3</button>
+      <button class="pill-btn" type="button" data-slevel="digraph">Digraphs</button>
+      <button class="pill-btn" type="button" data-slevel="ccvc">CCVC</button>
+      <button class="pill-btn" type="button" data-slevel="cvcc">CVCC</button>
+      <button class="pill-btn" type="button" data-slevel="ccvcc">CCVCC</button>
+      <button class="pill-btn" type="button" data-slevel="cccvc">CCCVC</button>
+      <button class="pill-btn" type="button" data-slevel="cccvcc">CCCVCC+</button>
+      <button class="pill-btn" type="button" data-slevel="letter-id">Find the Letter</button>
+      <button id="student-suffix-btn" class="pill-btn" type="button">Suffix: OFF</button>
+      <button id="student-mnemonics-btn" class="pill-btn" type="button">Mnemonics: OFF</button>
     </div>
 
     <div class="board">
-      <div id="student-level-bar" class="student-level-bar" aria-label="Choose a level">
-        <button class="pill-btn active" type="button" data-slevel="cvc-1">CVC L1</button>
-        <button class="pill-btn" type="button" data-slevel="cvc-2">CVC L2</button>
-        <button class="pill-btn" type="button" data-slevel="cvc-3">CVC L3</button>
-        <button class="pill-btn" type="button" data-slevel="digraph">Digraphs</button>
-        <button class="pill-btn" type="button" data-slevel="ccvc">CCVC</button>
-        <button class="pill-btn" type="button" data-slevel="cvcc">CVCC</button>
-        <button class="pill-btn" type="button" data-slevel="ccvcc">CCVCC</button>
-        <button class="pill-btn" type="button" data-slevel="cccvc">CCCVC</button>
-        <button class="pill-btn" type="button" data-slevel="cccvcc">CCCVCC+</button>
-        <button class="pill-btn" type="button" data-slevel="letter-id">Find the Letter</button>
-        <button id="student-suffix-btn" class="pill-btn" type="button">Suffix: OFF</button>
-        <button id="student-mnemonics-btn" class="pill-btn" type="button" style="display:none;">Mnemonics: OFF</button>
-      </div>
-
       <div class="progress-row">
         <span id="mode-display">CVC • Level 1</span>
-        <span id="progress-display">Word 1 of 1</span>
+        <span id="progress-display">Word 1 of 10</span>
       </div>
-
-      <div id="word-pic-card" class="word-pic-card" aria-label="Word picture">
-        <span class="word-pic-emoji">🧩</span>
+      <div id="word-pic-card" class="word-pic-card">
+        <span class="word-pic-emoji">👂</span>
       </div>
-
-      <div id="feedback" class="feedback">Build the word you hear!</div>
-
+      <div id="feedback" class="feedback">Ready to play!</div>
       <div id="slots-row" class="slots-row"></div>
       <div id="tray-area" class="tray-area"></div>
-
       <div class="controls-row">
         <button id="hear-word-btn" class="primary-btn secondary" type="button">🔊 Hear Word</button>
-        <button id="skip-word-btn" class="pill-btn" type="button" style="padding:12px 18px; font-size:0.98rem;">⏭ Skip</button>
-        <button id="check-word-btn" class="primary-btn hidden" type="button">✅ I'm Done!</button>
-        <button id="next-word-btn" class="primary-btn hidden" type="button">Next Word ➜</button>
-        <button id="play-again-btn" class="primary-btn hidden" type="button">↺ Play Again</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Teacher PIN Modal -->
-  <div id="pin-modal" class="modal-backdrop">
-    <div class="modal small">
-      <div class="modal-header">
-        <h2 class="modal-title">🔒 Teacher PIN</h2>
-        <button id="close-pin-btn" class="icon-btn" type="button">✖</button>
-      </div>
-      <p style="margin:0; font-size:0.9rem; color:var(--muted);">Enter the teacher PIN to unlock settings (default: <strong>1234</strong>).</p>
-      <input id="pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="••••" class="icon-btn" style="width:100%; font-size:1.25rem; text-align:center; letter-spacing:0.3em; cursor:text;" />
-      <div id="pin-error" style="color:#dc2626; font-size:0.85rem; font-weight:700; min-height:18px;"></div>
-      <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button id="cancel-pin-btn" class="icon-btn" type="button">Cancel</button>
-        <button id="submit-pin-btn" class="pill-btn active" type="button">Unlock</button>
+        <button id="check-word-btn" class="primary-btn hidden" type="button">✅ Check</button>
+        <button id="next-word-btn" class="primary-btn hidden" type="button">Next ➡</button>
+        <button id="play-again-btn" class="primary-btn hidden" type="button">🔄 Play Again</button>
       </div>
     </div>
   </div>
@@ -808,12 +824,31 @@
     </div>
   </div>
 
+  <!-- Teacher PIN Modal -->
+  <div id="pin-modal" class="modal-backdrop">
+    <div class="modal small">
+      <div class="modal-header">
+        <h2 class="modal-title">🔒 Teacher PIN</h2>
+        <button id="close-pin-btn" class="icon-btn" type="button">✖</button>
+      </div>
+      <div style="font-size:0.86rem; color:var(--muted);">
+        Enter the teacher PIN to unlock settings, student points, and the Recordings Hub.
+      </div>
+      <input id="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="Enter PIN" class="icon-btn" style="width:100%; font-size:1.1rem; text-align:center; letter-spacing:0.2em; cursor:text;" />
+      <div id="pin-error" style="min-height:18px; font-size:0.82rem; font-weight:700; color:#dc2626; text-align:center;"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button id="cancel-pin-btn" class="pill-btn" type="button">Cancel</button>
+        <button id="submit-pin-btn" class="primary-btn" type="button">Unlock</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Firebase Firestore Integration -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import {
       getFirestore, collection, doc, getDocs, setDoc, deleteDoc, onSnapshot, serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCRMLHs8-nkN6Mmbze1QTshjntLMnlKra4",
@@ -977,6 +1012,15 @@
     const soundToggleBtn = document.getElementById('sound-toggle-btn');
     const teacherToggleBtn = document.getElementById('teacher-toggle-btn');
     const teacherPanel = document.getElementById('teacher-panel');
+    const teacherTabGeneral = document.getElementById('teacher-tab-general');
+    const teacherTabRecordings = document.getElementById('teacher-tab-recordings');
+    const teacherGeneralPane = document.getElementById('teacher-general-pane');
+    const teacherRecordingsPane = document.getElementById('teacher-recordings-pane');
+    const teacherActiveStudentSummary = document.getElementById('teacher-active-student-summary');
+    const teacherAllStudentsList = document.getElementById('teacher-all-students-list');
+    const recSearchInput = document.getElementById('rec-search-input');
+    const recFeedbackGroup = document.getElementById('rec-feedback-group');
+    const recHubList = document.getElementById('rec-hub-list');
     const newStudentInput = document.getElementById('new-student-input');
     const addStudentBtn = document.getElementById('add-student-btn');
     const removeStudentBtn = document.getElementById('remove-student-btn');
@@ -1016,7 +1060,6 @@
     const slotsRow = document.getElementById('slots-row');
     const trayArea = document.getElementById('tray-area');
     const hearWordBtn = document.getElementById('hear-word-btn');
-    const skipWordBtn = document.getElementById('skip-word-btn');
     const checkWordBtn = document.getElementById('check-word-btn');
     const nextWordBtn = document.getElementById('next-word-btn');
     const playAgainBtn = document.getElementById('play-again-btn');
@@ -1202,11 +1245,7 @@
       'Good try! Let us look again.', 'Almost! You can do it.', 'Nice effort! Give it another try.',
       'Keep going, you are doing great!', 'So close! Listen one more time.', 'Great trying! Let us find it together.',
       'You are learning so fast! Try again.', 'Awesome effort! Let us pick another one.',
-      'No worries! Take another look.', 'Way to keep trying! You have got this.',
-      'Every try makes your brain stronger!', 'Let us give it one more shot!', 'Ooh, super close! Look again.',
-      'Take your time and listen closely.', 'You are on the right track!', 'Try another tile—you can do it!',
-      'Nice detective work! Check once more.', 'Keep your ears open and try again.',
-      'That was a great guess! Look again.', 'Don’t give up! One more try.'
+      'No worries! Take another look.', 'Way to keep trying! You have got this.'
     ];
 
     const TRY_AGAIN_PROMPTS = [
@@ -1225,7 +1264,11 @@
       'You have got the right idea—let us rearrange those tiles.',
       'Almost there! Try sliding the first letter to a new spot.',
       'Great effort! Say it out loud, then rebuild it.',
-      'Let us take another look at the sounds together!'
+      'Let us take another look at the sounds together!',
+      'Take your time and stretch out each sound.',
+      'Check the first and last letters—almost got it!',
+      'Say each sound from left to right and try again.',
+      'One tiny tweak and you will have it!'
     ];
 
     function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -1482,54 +1525,6 @@
       setTimeout(() => el.remove(), 1200);
     }
 
-    async function toggleRecordAudio(audioKey, triggerBtn) {
-      if (activeMediaRecorder) {
-        activeMediaRecorder.stop();
-      }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        feedbackEl.className = 'feedback gentle';
-        feedbackEl.textContent = 'Microphone recording is not supported on this browser.';
-        return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const chunks = [];
-        const recorder = new MediaRecorder(stream);
-        activeMediaRecorder = recorder;
-        activeRecordingKey = audioKey;
-        const originalText = triggerBtn.textContent;
-        triggerBtn.textContent = '⏹️';
-        triggerBtn.title = 'Stop recording & save to cloud';
-
-        recorder.ondataavailable = (e) => {
-          if (e.data && e.data.size > 0) chunks.push(e.data);
-        };
-        recorder.onstop = () => {
-          stream.getTracks().forEach(t => t.stop());
-          const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            const dataUrl = reader.result;
-            customCloudAudio[audioKey] = dataUrl;
-            if (typeof window.saveCustomAudioToCloud === 'function') {
-              window.saveCustomAudioToCloud(audioKey, dataUrl);
-            }
-            if (myWordsModal && myWordsModal.classList.contains('open')) renderMyWordsModal();
-            if (letterTaskModal && letterTaskModal.classList.contains('open')) renderLetterTaskModal();
-          };
-          reader.readAsDataURL(blob);
-          activeMediaRecorder = null;
-          activeRecordingKey = null;
-          triggerBtn.textContent = originalText;
-        };
-        recorder.start();
-      } catch (err) {
-        console.warn('Mic access denied:', err);
-        feedbackEl.className = 'feedback gentle';
-        feedbackEl.textContent = 'Please allow microphone access to record.';
-      }
-    }
-
     function getCurrentAudioKey() {
       if (currentMode === 'letter-id') {
         return `letter:${String(currentTargetLetter || 'a').trim().toLowerCase()}`;
@@ -1657,7 +1652,6 @@
         : 'Round Complete! Ready for the next set?';
 
       hearWordBtn.classList.add('hidden');
-      skipWordBtn.classList.add('hidden');
       checkWordBtn.classList.add('hidden');
       nextWordBtn.classList.add('hidden');
       playAgainBtn.classList.remove('hidden');
@@ -1871,235 +1865,121 @@
 
     function updatePointsBadge() {
       const stu = getActiveStudent();
-      pointsBadge.textContent = `⭐ ${stu.points || 0} pts`;
+      const label = `🏆 Points: ${stu.points || 0}`;
+      pointsBadge.textContent = label;
+      if (teacherActiveStudentSummary) {
+        teacherActiveStudentSummary.textContent = `${stu.name} • ${label}`;
+      }
+      renderTeacherStudentsList();
     }
 
-    function renderStudentDropdown() {
-      studentSelect.innerHTML = '';
+    function renderTeacherStudentsList() {
+      if (!teacherAllStudentsList) return;
+      teacherAllStudentsList.innerHTML = '';
       students.forEach((stu, idx) => {
-        const opt = document.createElement('option');
-        opt.value = idx;
-        opt.textContent = `👤 ${stu.name}`;
-        if (idx === activeStudentIndex) opt.selected = true;
-        studentSelect.appendChild(opt);
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'pill-btn' + (idx === activeStudentIndex ? ' active' : '');
+        chip.style.padding = '4px 10px';
+        chip.style.fontSize = '0.8rem';
+        chip.textContent = `${stu.name} (${stu.points || 0})`;
+        chip.addEventListener('click', () => {
+          activeStudentIndex = idx;
+          saveStudentsToStorage();
+          renderStudentDropdown();
+          applyStudentToUI(getActiveStudent());
+        });
+        teacherAllStudentsList.appendChild(chip);
       });
     }
-
-    // 7-Day Recycle Bin Helpers
-    function pruneRecycleBin() {
-      const now = Date.now();
-      const before = recycleBin.length;
-      recycleBin = recycleBin.filter(item => item && (now - Number(item.deletedAt || 0)) < BIN_RETENTION_MS);
-      if (recycleBin.length !== before) saveRecycleBinToStorage();
+    // Compressed 24 kbps recording + multi-take support
+    function getCustomTakes(audioKey) {
+      const val = customCloudAudio[audioKey];
+      if (!val) return [];
+      return Array.isArray(val) ? val : [val];
     }
 
-    function loadRecycleBinFromStorage() {
-      try {
-        const raw = localStorage.getItem(RECYCLE_BIN_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          recycleBin = Array.isArray(parsed) ? parsed : [];
+    function saveCustomTakes(audioKey, takes) {
+      if (!takes || takes.length === 0) {
+        delete customCloudAudio[audioKey];
+        if (typeof window.deleteCustomAudioFromCloud === 'function') {
+          window.deleteCustomAudioFromCloud(audioKey);
         }
-      } catch (e) { recycleBin = []; }
-      pruneRecycleBin();
-      updateBinButtonCount();
-    }
-
-    function saveRecycleBinToStorage() {
-      try { localStorage.setItem(RECYCLE_BIN_STORAGE_KEY, JSON.stringify(recycleBin)); } catch (e) {}
-      updateBinButtonCount();
-    }
-
-    function updateBinButtonCount() {
-      if (openBinBtn) openBinBtn.textContent = `🗑️ Recycle Bin (${recycleBin.length})`;
-    }
-
-    function moveToRecycleBin(type, label, payload) {
-      pruneRecycleBin();
-      recycleBin.unshift({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        type, // 'word' | 'letter' | 'student' | 'recording'
-        label,
-        payload,
-        deletedAt: Date.now()
-      });
-      saveRecycleBinToStorage();
-    }
-
-    function restoreFromRecycleBin(id) {
-      const idx = recycleBin.findIndex(item => item.id === id);
-      if (idx === -1) return;
-      const item = recycleBin[idx];
-      recycleBin.splice(idx, 1);
-      saveRecycleBinToStorage();
-
-      if (item.type === 'word' && item.payload) {
-        const { key, word, wasCustom } = item.payload;
-        if (Array.isArray(deletedWordsByLevel[key])) {
-          deletedWordsByLevel[key] = deletedWordsByLevel[key].filter(w => w !== word);
-          saveDeletedWordsToStorage();
-        }
-        if (wasCustom) {
-          if (!Array.isArray(customImportedWords[key])) customImportedWords[key] = [];
-          if (!customImportedWords[key].includes(word)) {
-            customImportedWords[key].push(word);
-            saveCustomWordsToStorage();
-          }
-        }
-        if (myWordsModal && myWordsModal.classList.contains('open')) renderMyWordsModal();
-        if (key === getCurrentTaskKey()) { rebuildQueue(); loadCurrentWord(); }
-      } else if (item.type === 'letter' && item.payload) {
-        const { letter, index } = item.payload;
-        if (!Array.isArray(customLetterQueue)) customLetterQueue = [];
-        const insertAt = typeof index === 'number' ? Math.min(index, customLetterQueue.length) : customLetterQueue.length;
-        customLetterQueue.splice(insertAt, 0, letter);
-        syncActiveStudentState();
-        rebuildQueue();
-        loadCurrentWord();
-      } else if (item.type === 'student' && item.payload) {
-        students.push(item.payload);
-        activeStudentIndex = students.length - 1;
-        saveStudentsToStorage();
-        renderStudentDropdown();
-        applyStudentToUI(getActiveStudent());
-        if (typeof window.savePlayerToCloud === 'function') window.savePlayerToCloud(item.payload, false);
-      } else if (item.type === 'recording' && item.payload) {
-        const { audioKey, dataUrl } = item.payload;
-        if (audioKey && dataUrl) {
-          customCloudAudio[audioKey] = dataUrl;
-          if (typeof window.saveCustomAudioToCloud === 'function') {
-            window.saveCustomAudioToCloud(audioKey, dataUrl);
-          }
-          if (myWordsModal && myWordsModal.classList.contains('open')) renderMyWordsModal();
-          if (letterTaskModal && letterTaskModal.classList.contains('open')) renderLetterTaskModal();
+      } else {
+        customCloudAudio[audioKey] = takes;
+        if (typeof window.saveCustomAudioToCloud === 'function') {
+          window.saveCustomAudioToCloud(audioKey, takes.length === 1 ? takes[0] : takes);
         }
       }
-      renderRecycleBinModal();
     }
 
-    function renderRecycleBinModal() {
-      if (!binItemsList) return;
-      pruneRecycleBin();
-      binItemsList.innerHTML = '';
-      if (!recycleBin.length) {
-        const empty = document.createElement('div');
-        empty.style.cssText = 'text-align:center; padding:24px; color:var(--muted); font-weight:600;';
-        empty.textContent = 'The Recycle Bin is empty.';
-        binItemsList.appendChild(empty);
+    function pickStudentPinnedOrRandomTake(audioKey, takes) {
+      if (!takes || !takes.length) return null;
+      const stu = getActiveStudent();
+      const pins = stu && stu.pinnedAudio && stu.pinnedAudio[audioKey];
+      if (Array.isArray(pins) && pins.length > 0) {
+        const valid = pins.filter(idx => typeof idx === 'number' && idx >= 0 && idx < takes.length);
+        if (valid.length > 0) return takes[valid[Math.floor(Math.random() * valid.length)]];
+      }
+      return takes[Math.floor(Math.random() * takes.length)];
+    }
+
+    async function toggleRecordAudio(audioKey, triggerBtn, takeIdx = null) {
+      if (activeMediaRecorder) {
+        activeMediaRecorder.stop();
+        if (activeRecordingKey === audioKey) return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        feedbackEl.className = 'feedback gentle';
+        feedbackEl.textContent = 'Microphone recording is not supported on this browser.';
         return;
       }
-      const now = Date.now();
-      const iconMap = { word: '📝', letter: '🔤', student: '👤', recording: '🎙️' };
-      recycleBin.forEach(item => {
-        const msLeft = Math.max(0, BIN_RETENTION_MS - (now - Number(item.deletedAt || 0)));
-        const daysLeft = Math.max(1, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
-        const row = document.createElement('div');
-        row.className = 'task-item';
-
-        const info = document.createElement('div');
-        info.style.cssText = 'display:flex; flex-direction:column; gap:2px;';
-        info.innerHTML = `<span>${iconMap[item.type] || '🗑️'} ${item.label}</span><span style="font-size:0.74rem; color:var(--muted); font-weight:600;">${item.type.toUpperCase()} • ${daysLeft} day${daysLeft === 1 ? '' : 's'} left</span>`;
-
-        const actions = document.createElement('div');
-        actions.style.cssText = 'display:flex; gap:6px;';
-
-        const restoreBtn = document.createElement('button');
-        restoreBtn.type = 'button';
-        restoreBtn.className = 'pill-btn active';
-        restoreBtn.style.cssText = 'padding:4px 10px; font-size:0.78rem;';
-        restoreBtn.textContent = '↩ Restore';
-        restoreBtn.addEventListener('click', () => restoreFromRecycleBin(item.id));
-
-        const delForeverBtn = document.createElement('button');
-        delForeverBtn.type = 'button';
-        delForeverBtn.className = 'pill-btn danger';
-        delForeverBtn.style.cssText = 'padding:4px 8px; font-size:0.78rem;';
-        delForeverBtn.textContent = '✖';
-        delForeverBtn.title = 'Delete permanently';
-        delForeverBtn.addEventListener('click', () => {
-          recycleBin = recycleBin.filter(b => b.id !== item.id);
-          saveRecycleBinToStorage();
-          renderRecycleBinModal();
-        });
-
-        actions.append(restoreBtn, delForeverBtn);
-        row.append(info, actions);
-        binItemsList.appendChild(row);
-      });
-    }
-
-    function renderSuffixChips() {
-      if (!suffixChipsContainer) return;
-      suffixChipsContainer.innerHTML = '';
-      SUFFIX_LIST.forEach((suf, idx) => {
-        const chip = document.createElement('span');
-        chip.className = 'word-chip';
-        chip.style.color = '#dc2626';
-        chip.style.borderColor = '#fca5a5';
-        chip.style.background = '#fef2f2';
-        chip.style.display = 'inline-flex';
-        chip.style.alignItems = 'center';
-        chip.style.gap = '4px';
-        chip.style.fontSize = '0.8rem';
-        chip.style.padding = '3px 8px';
-        chip.textContent = `-${suf.toLowerCase()}`;
-
-        const rm = document.createElement('button');
-        rm.type = 'button';
-        rm.textContent = '×';
-        rm.style.border = 'none';
-        rm.style.background = 'transparent';
-        rm.style.color = '#dc2626';
-        rm.style.fontWeight = '700';
-        rm.style.cursor = 'pointer';
-        rm.style.fontSize = '0.95rem';
-        rm.addEventListener('click', () => {
-          if (SUFFIX_LIST.length <= 1) return;
-          SUFFIX_LIST.splice(idx, 1);
-          saveSuffixesToStorage();
-          renderSuffixChips();
-          if (useSuffixMode) loadCurrentWord();
-        });
-        chip.appendChild(rm);
-        suffixChipsContainer.appendChild(chip);
-      });
-    }
-
-    function getCurrentTaskKey() {
-      if (currentMode === 'cvc') return useDigraphs ? `cvc-${cvcLevel}-digraph` : `cvc-${cvcLevel}`;
-      return currentMode;
-    }
-
-    function isCurrentLevelShuffled() { return Boolean(shuffleByLevel[getCurrentTaskKey()]); }
-    function shouldColorVowels() { return currentMode === 'cvc'; }
-    function formatDisplay(unit) { return useLowercase ? unit.toLowerCase() : unit.toUpperCase(); }
-
-    function renderUnitContent(el, unit) {
-      el.innerHTML = '';
-      if (useMnemonics && unit.length === 1 && customMnemonicImages[unit.toUpperCase()]) {
-        const img = document.createElement('img');
-        img.src = customMnemonicImages[unit.toUpperCase()];
-        img.alt = unit;
-        img.className = 'mnemonic-img';
-        img.onerror = () => { el.textContent = formatDisplay(unit); };
-        el.appendChild(img);
-      } else {
-        el.textContent = formatDisplay(unit);
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const chunks = [];
+        const recorder = new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
+        activeMediaRecorder = recorder;
+        activeRecordingKey = audioKey;
+        const originalText = triggerBtn.textContent;
+        triggerBtn.textContent = '⏹ Stop';
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+        recorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const dataUrl = reader.result;
+            const takes = [...getCustomTakes(audioKey)];
+            if (takeIdx !== null && takeIdx >= 0 && takeIdx < takes.length) {
+              takes[takeIdx] = dataUrl;
+            } else {
+              takes.push(dataUrl);
+            }
+            saveCustomTakes(audioKey, takes);
+            if (teacherRecordingsPane && teacherRecordingsPane.style.display !== 'none') renderRecordingsHub();
+            if (myWordsModal && myWordsModal.classList.contains('open')) renderMyWordsModal();
+            if (letterTaskModal && letterTaskModal.classList.contains('open')) renderLetterTaskModal();
+          };
+          reader.readAsDataURL(blob);
+          activeMediaRecorder = null;
+          activeRecordingKey = null;
+          triggerBtn.textContent = originalText;
+        };
+        recorder.start();
+      } catch (err) {
+        console.warn('Mic access denied:', err);
+        feedbackEl.className = 'feedback gentle';
+        feedbackEl.textContent = 'Please allow microphone access to record.';
       }
     }
 
     function getEnabledVowelTeamWords() {
-      let vtWords = [];
-      if (activeVowelTeams.ouow) vtWords = [...vtWords, ...getCompleteWordBankForKey('vt-ouow')];
-      if (activeVowelTeams.auaw) vtWords = [...vtWords, ...getCompleteWordBankForKey('vt-auaw')];
-      if (activeVowelTeams.oioy) vtWords = [...vtWords, ...getCompleteWordBankForKey('vt-oioy')];
-      if (vtWords.length === 0 && vowelTeamOnly) {
-        vtWords = [
-          ...getCompleteWordBankForKey('vt-ouow'),
-          ...getCompleteWordBankForKey('vt-auaw'),
-          ...getCompleteWordBankForKey('vt-oioy')
-        ];
-      }
+      const vtWords = [];
+      if (activeVowelTeams.ouow) vtWords.push(...getCompleteWordBankForKey('vt-ouow'));
+      if (activeVowelTeams.auaw) vtWords.push(...getCompleteWordBankForKey('vt-auaw'));
+      if (activeVowelTeams.oioy) vtWords.push(...getCompleteWordBankForKey('vt-oioy'));
       return Array.from(new Set(vtWords));
     }
 
@@ -2318,9 +2198,7 @@
         studentSuffixBtn.classList.toggle('active', useSuffixMode);
       }
       if (studentMnemonicsBtn) {
-        const stuName = (getActiveStudent().name || '').trim().toLowerCase();
-        const isMendel = stuName === 'mendel sternbach';
-        studentMnemonicsBtn.style.display = isMendel ? '' : 'none';
+        studentMnemonicsBtn.style.display = '';
         studentMnemonicsBtn.textContent = useMnemonics ? 'Mnemonics: ON' : 'Mnemonics: OFF';
         studentMnemonicsBtn.classList.toggle('active', useMnemonics);
       }
@@ -2491,6 +2369,55 @@
       });
     }
 
+    if (toggleShowStudentSuffixBtn) {
+      toggleShowStudentSuffixBtn.addEventListener('click', () => {
+        showStudentSuffixToggle = !showStudentSuffixToggle;
+        if (!showStudentSuffixToggle) useSuffixMode = false;
+        syncActiveStudentState();
+        updateModeUI();
+        rebuildQueue();
+        loadCurrentWord();
+      });
+    }
+
+    if (studentSuffixBtn) {
+      studentSuffixBtn.addEventListener('click', () => {
+        useSuffixMode = !useSuffixMode;
+        syncActiveStudentState();
+        updateModeUI();
+        rebuildQueue();
+        loadCurrentWord();
+      });
+    }
+
+    if (toggleSuffixBtn) {
+      toggleSuffixBtn.addEventListener('click', () => {
+        useSuffixMode = !useSuffixMode;
+        syncActiveStudentState();
+        updateModeUI();
+        rebuildQueue();
+        loadCurrentWord();
+      });
+    }
+
+    if (studentMnemonicsBtn) {
+      studentMnemonicsBtn.addEventListener('click', () => {
+        useMnemonics = !useMnemonics;
+        syncActiveStudentState();
+        updateModeUI();
+        loadCurrentWord();
+      });
+    }
+
+    if (toggleMnemonicsBtn) {
+      toggleMnemonicsBtn.addEventListener('click', () => {
+        useMnemonics = !useMnemonics;
+        syncActiveStudentState();
+        updateModeUI();
+        loadCurrentWord();
+      });
+    }
+
     if (toggleLetterShuffleBtn) toggleLetterShuffleBtn.addEventListener('click', () => {
       const key = getCurrentTaskKey();
       shuffleByLevel[key] = !Boolean(shuffleByLevel[key]);
@@ -2542,7 +2469,6 @@
       slotsRow.style.display = 'flex';
       trayArea.style.display = 'flex';
       hearWordBtn.classList.remove('hidden');
-      skipWordBtn.classList.remove('hidden');
       checkWordBtn.classList.add('hidden');
       nextWordBtn.classList.add('hidden');
       playAgainBtn.classList.add('hidden');
@@ -2588,7 +2514,10 @@
               const eIdx = pickRandomIndex(ENCOURAGING_FEEDBACK);
               feedbackEl.className = 'feedback gentle';
               feedbackEl.textContent = ENCOURAGING_FEEDBACK[eIdx];
-              playFeedbackMp3(`encourage_${eIdx}`, ENCOURAGING_FEEDBACK[eIdx]);
+              playFeedbackMp3(`encourage_${eIdx}`, ENCOURAGING_FEEDBACK[eIdx], () => {
+                // Repeat the vocal prompt for the target letter after "try again"
+                speakLetterPrompt(currentTargetLetter);
+              });
             }
           });
           trayArea.appendChild(btn);
@@ -2597,79 +2526,326 @@
         return;
       }
 
+      // Word-building mode (CVC, Digraphs, Blends, Vowel Teams)
       currentWord = String(currentQueue[currentIndex] || 'CAT').toUpperCase();
       currentUnits = splitIntoUnits(currentWord);
       progressDisplay.textContent = `Word ${currentIndex + 1} of ${currentQueue.length}`;
-      feedbackEl.className = 'feedback';
-      feedbackEl.textContent = 'Build the word you hear!';
       renderWordImage(currentWord);
+      feedbackEl.className = 'feedback';
+      feedbackEl.textContent = 'Tap the letters to build the word!';
 
       slotsRow.innerHTML = '';
       trayArea.innerHTML = '';
 
-      currentUnits.forEach((unit, idx) => {
+      const placedUnits = new Array(currentUnits.length).fill(null);
+
+      // Determine which slot indices should be pre-filled for CVC Levels 1 & 2
+      const prefilledIndices = new Set();
+      if (currentMode === 'cvc' && currentUnits.length >= 2) {
+        if (cvcLevel === 1) {
+          // Level 1: pre-fill the rime (all letters except the first/onset)
+          for (let i = 1; i < currentUnits.length; i++) {
+            prefilledIndices.add(i);
+          }
+        } else if (cvcLevel === 2) {
+          // Level 2: always pre-fill the vowel slot(s)
+          const vowelIdx = currentUnits.findIndex(u => VOWELS.has(String(u).toUpperCase()));
+          if (vowelIdx !== -1) prefilledIndices.add(vowelIdx);
+          else prefilledIndices.add(1);
+        }
+        // Level 3: all slots blank
+      }
+
+      // Create target slots (pre-filled ones are locked in place)
+      const slotEls = currentUnits.map((unit, idx) => {
+        const upper = unit.toUpperCase();
         const slot = document.createElement('div');
         slot.className = 'slot' + (unit.length > 1 ? ' wide' : '');
-        slot.dataset.index = idx;
-        slot.addEventListener('click', () => {
-          const placed = slot.querySelector('.tile');
-          if (placed) {
-            trayArea.appendChild(placed);
-            slot.classList.remove('filled');
-          }
-        });
+        slot.dataset.index = String(idx);
+
+        if (prefilledIndices.has(idx)) {
+          placedUnits[idx] = { unit: upper, tileEl: null, locked: true };
+          slot.classList.add('filled', 'correct');
+          const lockedTile = document.createElement('div');
+          lockedTile.className = 'tile'
+            + (upper.length > 1 ? ' wide' : '')
+            + (VOWELS.has(upper) ? ' vowel-tile' : '')
+            + (DIGRAPHS.includes(upper) || VOWEL_TEAMS.includes(upper) ? ' digraph-tile' : '');
+          lockedTile.style.cursor = 'default';
+          renderUnitContent(lockedTile, upper);
+          slot.appendChild(lockedTile);
+        } else {
+          slot.addEventListener('click', () => {
+            if (!placedUnits[idx] || placedUnits[idx].locked) return;
+            const tile = placedUnits[idx].tileEl;
+            placedUnits[idx] = null;
+            slot.classList.remove('filled', 'correct', 'highlight');
+            slot.innerHTML = '';
+            if (tile) {
+              tile.style.display = 'flex';
+              tile.style.opacity = '';
+              trayArea.appendChild(tile);
+            }
+            checkWordBtn.classList.add('hidden');
+            feedbackEl.className = 'feedback';
+            feedbackEl.textContent = 'Tap or drag a letter into the box!';
+          });
+        }
         slotsRow.appendChild(slot);
+        return slot;
       });
 
-      const scrambled = shuffleArray([...currentUnits]);
-      scrambled.forEach(unit => {
+      // Create shuffled letter tiles in the tray ONLY for the missing slots
+      const missingItems = currentUnits
+        .map((unit, idx) => ({ unit, origIdx: idx }))
+        .filter(item => !prefilledIndices.has(item.origIdx));
+      if (currentMode === 'cvc' && cvcLevel === 1 && missingItems.length === 1) {
+        // Add 1 distractor consonant so Level 1 always gives a choice of 2 letters for the onset
+        const targetUnit = String(missingItems[0].unit).toUpperCase();
+        const distractorPool = ALPHABET.filter(ch => !VOWELS.has(ch) && ch !== targetUnit && ch !== 'Q' && ch !== 'X');
+        const distractor = pickRandom(distractorPool);
+        missingItems.push({ unit: distractor, origIdx: -1 });
+      }
+      const shuffled = shuffleArray(missingItems);
+      shuffled.forEach(item => {
         const tile = document.createElement('button');
         tile.type = 'button';
-        tile.className = 'tile' + (unit.length > 1 ? ' wide digraph-tile' : (shouldColorVowels() && VOWELS.has(unit) ? ' vowel-tile' : ''));
-        tile.dataset.unit = unit;
-        renderUnitContent(tile, unit);
-        tile.addEventListener('click', () => {
-          const emptySlot = Array.from(slotsRow.querySelectorAll('.slot')).find(s => !s.querySelector('.tile'));
-          if (!emptySlot) return;
-          emptySlot.appendChild(tile);
-          emptySlot.classList.add('filled');
-          const allFilled = Array.from(slotsRow.querySelectorAll('.slot')).every(s => s.querySelector('.tile'));
-          if (allFilled) {
-            const built = Array.from(slotsRow.querySelectorAll('.slot')).map(s => s.querySelector('.tile').dataset.unit);
-            const builtWord = built.join('').toUpperCase();
-            if (builtWord === currentWord) {
-              playCorrectDing();
-              const pts = currentWordHadError ? 1 : 2;
-              const stu = getActiveStudent();
-              stu.points = (stu.points || 0) + pts;
-              updatePointsBadge();
-              saveStudentsToStorage();
-              if (typeof window.savePlayerScoreToCloud === 'function') window.savePlayerScoreToCloud(stu.name, stu.points);
-              showPointPopup(`+${pts} pt${pts === 1 ? '' : 's'}!`, pts === 2 ? 'pts-2' : 'pts-1');
-              slotsRow.querySelectorAll('.slot').forEach(s => s.classList.add('correct'));
-              const cIdx = pickRandomIndex(CORRECT_FEEDBACK);
-              feedbackEl.className = 'feedback ok';
-              feedbackEl.textContent = CORRECT_FEEDBACK[cIdx];
-              playFeedbackMp3(`correct_${cIdx}`, CORRECT_FEEDBACK[cIdx], () => {
-                currentIndex++;
-                loadCurrentWord();
-              });
+        const upper = item.unit.toUpperCase();
+        tile.className = 'tile'
+          + (upper.length > 1 ? ' wide' : '')
+          + (VOWELS.has(upper) ? ' vowel-tile' : '')
+          + (DIGRAPHS.includes(upper) || VOWEL_TEAMS.includes(upper) ? ' digraph-tile' : '');
+        renderUnitContent(tile, upper);
+
+        const placeTileInSlot = (targetIdx) => {
+          if (targetIdx < 0 || targetIdx >= slotEls.length) return;
+          if (placedUnits[targetIdx] && placedUnits[targetIdx].locked) return;
+          // If the target slot already has an unlocked tile, return it to the tray first
+          if (placedUnits[targetIdx] && placedUnits[targetIdx].tileEl) {
+            placedUnits[targetIdx].tileEl.style.display = 'flex';
+          }
+          placedUnits[targetIdx] = { unit: upper, tileEl: tile, locked: false };
+          tile.style.display = 'none';
+          const slot = slotEls[targetIdx];
+          slot.classList.add('filled');
+          slot.innerHTML = '';
+          const placed = document.createElement('div');
+          placed.className = tile.className.replace('dragging', '').trim();
+          placed.style.cursor = 'grab';
+          placed.style.touchAction = 'none';
+          renderUnitContent(placed, upper);
+          slot.appendChild(placed);
+          slot.style.cursor = 'pointer';
+
+          const removeFromSlot = () => {
+            if (!placedUnits[targetIdx] || placedUnits[targetIdx].locked) return;
+            const origTile = placedUnits[targetIdx].tileEl;
+            placedUnits[targetIdx] = null;
+            slot.classList.remove('filled', 'correct', 'highlight');
+            slot.innerHTML = '';
+            slot.style.cursor = '';
+            if (origTile) {
+              origTile.style.display = 'flex';
+              origTile.style.opacity = '';
+              trayArea.appendChild(origTile);
+            }
+            checkWordBtn.classList.add('hidden');
+            feedbackEl.className = 'feedback';
+            feedbackEl.textContent = 'Tap or drag a letter into the box!';
+          };
+
+          // Allow both quick tap and drag-out on placed tiles
+          let pDragging = false;
+          let pStartX = 0, pStartY = 0;
+          let pGhost = null;
+          let pMoved = false;
+
+          placed.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            e.stopPropagation();
+            pDragging = true;
+            pMoved = false;
+            pStartX = e.clientX;
+            pStartY = e.clientY;
+            placed.setPointerCapture(e.pointerId);
+          });
+
+          placed.addEventListener('pointermove', (e) => {
+            if (!pDragging) return;
+            const dx = e.clientX - pStartX;
+            const dy = e.clientY - pStartY;
+            if (!pMoved && Math.hypot(dx, dy) > 6) {
+              pMoved = true;
+              pGhost = placed.cloneNode(true);
+              pGhost.classList.add('dragging');
+              pGhost.style.width = `${placed.offsetWidth}px`;
+              pGhost.style.height = `${placed.offsetHeight}px`;
+              document.body.appendChild(pGhost);
+              placed.style.opacity = '0.3';
+            }
+            if (pGhost) {
+              pGhost.style.transform = `translate(${e.clientX - placed.offsetWidth / 2}px, ${e.clientY - placed.offsetHeight / 2}px)`;
+              clearHighlights();
+              const hoverIdx = findClosestOpenSlot(e.clientX, e.clientY);
+              if (hoverIdx !== -1 && hoverIdx !== targetIdx) slotEls[hoverIdx].classList.add('highlight');
+            }
+          });
+
+          const endPlacedDrag = (e) => {
+            if (!pDragging) return;
+            pDragging = false;
+            clearHighlights();
+            if (pGhost) {
+              pGhost.remove();
+              pGhost = null;
+            }
+            placed.style.opacity = '';
+            if (pMoved) {
+              const dropIdx = findClosestOpenSlot(e.clientX, e.clientY);
+              if (dropIdx !== -1 && dropIdx !== targetIdx) {
+                removeFromSlot();
+                placeTileInSlot(dropIdx);
+              } else {
+                // Dragged out of the slot -> return it to the tray
+                removeFromSlot();
+              }
             } else {
-              currentWordHadError = true;
-              const tIdx = pickRandomIndex(TRY_AGAIN_PROMPTS);
-              feedbackEl.className = 'feedback gentle';
-              feedbackEl.textContent = TRY_AGAIN_PROMPTS[tIdx];
-              const sid = ++speechSessionId;
-              playFeedbackMp3('thats_sounds_like', 'That sounds like', () => {
-                playPhonemeSequence(built, sid, () => {
-                  playFeedbackMp3(`try_again_${tIdx}`, TRY_AGAIN_PROMPTS[tIdx]);
-                });
-              });
+              // Quick tap -> return it to the tray
+              removeFromSlot();
+            }
+          };
+
+          placed.addEventListener('pointerup', endPlacedDrag);
+          placed.addEventListener('pointercancel', endPlacedDrag);
+          slot.onclick = removeFromSlot;
+
+          if (placedUnits.every(p => p !== null)) {
+            checkWordBtn.classList.add('hidden');
+            if (typeof checkWordBtn.onclick === 'function') {
+              checkWordBtn.onclick();
             }
           }
+        };
+
+        // Smooth pointer drag-and-drop (works on both mouse and touch)
+        let isDragging = false;
+        let startX = 0, startY = 0;
+        let ghost = null;
+        let moved = false;
+
+        const clearHighlights = () => slotEls.forEach(s => s.classList.remove('highlight'));
+
+        const findClosestOpenSlot = (clientX, clientY) => {
+          let bestIdx = -1;
+          let bestDist = Infinity;
+          slotEls.forEach((s, idx) => {
+            if (placedUnits[idx] && placedUnits[idx].locked) return;
+            const r = s.getBoundingClientRect();
+            const cx = r.left + r.width / 2;
+            const cy = r.top + r.height / 2;
+            const dist = Math.hypot(clientX - cx, clientY - cy);
+            if (dist < bestDist && dist < 95) {
+              bestDist = dist;
+              bestIdx = idx;
+            }
+          });
+          return bestIdx;
+        };
+
+        tile.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          isDragging = true;
+          moved = false;
+          startX = e.clientX;
+          startY = e.clientY;
+          tile.setPointerCapture(e.pointerId);
         });
+
+        tile.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          const dx = e.clientX - startX;
+          const dy = e.clientY - startY;
+          if (!moved && Math.hypot(dx, dy) > 6) {
+            moved = true;
+            ghost = tile.cloneNode(true);
+            ghost.classList.add('dragging');
+            ghost.style.width = `${tile.offsetWidth}px`;
+            ghost.style.height = `${tile.offsetHeight}px`;
+            document.body.appendChild(ghost);
+            tile.style.opacity = '0.35';
+          }
+          if (ghost) {
+            ghost.style.transform = `translate(${e.clientX - tile.offsetWidth / 2}px, ${e.clientY - tile.offsetHeight / 2}px)`;
+            clearHighlights();
+            const hoverIdx = findClosestOpenSlot(e.clientX, e.clientY);
+            if (hoverIdx !== -1) slotEls[hoverIdx].classList.add('highlight');
+          }
+        });
+
+        const endDrag = (e) => {
+          if (!isDragging) return;
+          isDragging = false;
+          clearHighlights();
+          if (ghost) {
+            ghost.remove();
+            ghost = null;
+          }
+          tile.style.opacity = '';
+          if (moved) {
+            const dropIdx = findClosestOpenSlot(e.clientX, e.clientY);
+            if (dropIdx !== -1) placeTileInSlot(dropIdx);
+          } else {
+            // Quick tap/click places the tile into the next open slot
+            const emptyIdx = placedUnits.findIndex(p => p === null);
+            if (emptyIdx !== -1) placeTileInSlot(emptyIdx);
+          }
+        };
+
+        tile.addEventListener('pointerup', endDrag);
+        tile.addEventListener('pointercancel', endDrag);
         trayArea.appendChild(tile);
       });
+
+      // Wire Check button for this word
+      checkWordBtn.onclick = () => {
+        const built = placedUnits.map(p => (p ? p.unit : '')).join('').toUpperCase();
+        if (built === currentWord) {
+          slotEls.forEach(s => s.classList.add('correct'));
+          playCorrectDing();
+          const pts = currentWordHadError ? 1 : 2;
+          const stu = getActiveStudent();
+          stu.points = (stu.points || 0) + pts;
+          updatePointsBadge();
+          saveStudentsToStorage();
+          if (typeof window.savePlayerScoreToCloud === 'function') window.savePlayerScoreToCloud(stu.name, stu.points);
+          showPointPopup(`+${pts} pt${pts === 1 ? '' : 's'}!`, pts === 2 ? 'pts-2' : 'pts-1');
+          const cIdx = pickRandomIndex(CORRECT_FEEDBACK);
+          feedbackEl.className = 'feedback ok';
+          feedbackEl.textContent = CORRECT_FEEDBACK[cIdx];
+          checkWordBtn.classList.add('hidden');
+          playFeedbackMp3(`correct_${cIdx}`, CORRECT_FEEDBACK[cIdx], () => {
+            currentIndex++;
+            loadCurrentWord();
+          });
+        } else {
+          currentWordHadError = true;
+          const builtUnits = placedUnits.map(p => (p ? p.unit : '')).filter(Boolean);
+          const sessionId = ++speechSessionId;
+          const tIdx = pickRandomIndex(TRY_AGAIN_PROMPTS);
+          feedbackEl.className = 'feedback gentle';
+          feedbackEl.textContent = `That sounds like "${built.toLowerCase()}". ${TRY_AGAIN_PROMPTS[tIdx]}`;
+          playFeedbackMp3('thats_sounds_like', 'That sounds like', () => {
+            if (sessionId !== speechSessionId) return;
+            playPhonemeSequence(builtUnits, sessionId, () => {
+              if (sessionId !== speechSessionId) return;
+              playFeedbackMp3(`try_again_${tIdx}`, TRY_AGAIN_PROMPTS[tIdx], () => {
+                if (sessionId !== speechSessionId) return;
+                speakWord(currentWord);
+              });
+            });
+          });
+        }
+      };
 
       speakWord(currentWord);
     }
@@ -2678,14 +2854,410 @@
       if (currentMode === 'letter-id') speakLetterPrompt(currentTargetLetter);
       else speakWord(currentWord);
     });
-    if (skipWordBtn) skipWordBtn.addEventListener('click', () => {
-      currentIndex++;
-      loadCurrentWord();
-    });
     if (playAgainBtn) playAgainBtn.addEventListener('click', () => {
       rebuildQueue();
       loadCurrentWord();
     });
+
+    // --- Teacher Mode & PIN Modal Wiring ---
+    if (teacherToggleBtn) {
+      teacherToggleBtn.addEventListener('click', () => {
+        if (isTeacherMode) {
+          isTeacherMode = false;
+          teacherPanel.classList.remove('open');
+          teacherToggleBtn.classList.remove('unlocked');
+          teacherToggleBtn.textContent = '🔒 Teacher';
+        } else {
+          pinInput.value = '';
+          pinError.textContent = '';
+          pinModal.classList.add('open');
+          setTimeout(() => pinInput.focus(), 50);
+        }
+      });
+    }
+    if (closePinBtn) closePinBtn.addEventListener('click', () => pinModal.classList.remove('open'));
+    if (cancelPinBtn) cancelPinBtn.addEventListener('click', () => pinModal.classList.remove('open'));
+    function attemptUnlockTeacher() {
+      if (pinInput.value.trim() === TEACHER_PIN) {
+        isTeacherMode = true;
+        pinModal.classList.remove('open');
+        teacherPanel.classList.add('open');
+        teacherToggleBtn.classList.add('unlocked');
+        teacherToggleBtn.textContent = '🔓 Lock Teacher';
+        updatePointsBadge();
+      } else {
+        pinError.textContent = 'Incorrect PIN. Please try again.';
+      }
+    }
+    if (submitPinBtn) submitPinBtn.addEventListener('click', attemptUnlockTeacher);
+    if (pinInput) {
+      pinInput.addEventListener('input', () => {
+        if (pinInput.value.trim() === TEACHER_PIN) {
+          attemptUnlockTeacher();
+        } else if (pinError.textContent) {
+          pinError.textContent = '';
+        }
+      });
+      pinInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') attemptUnlockTeacher();
+      });
+    }
+
+    // --- Teacher Sub-Tabs: Students & Settings vs Recordings Hub ---
+    let activeRecTab = 'phonemes';
+    function setTeacherTab(tab) {
+      const showRec = tab === 'recordings';
+      teacherGeneralPane.style.display = showRec ? 'none' : 'flex';
+      teacherRecordingsPane.style.display = showRec ? 'flex' : 'none';
+      teacherTabGeneral.classList.toggle('active', !showRec);
+      teacherTabRecordings.classList.toggle('active', showRec);
+      if (showRec) renderRecordingsHub();
+    }
+    if (teacherTabGeneral) teacherTabGeneral.addEventListener('click', () => setTeacherTab('general'));
+    if (teacherTabRecordings) teacherTabRecordings.addEventListener('click', () => setTeacherTab('recordings'));
+
+    if (teacherRecordingsPane) {
+      teacherRecordingsPane.querySelectorAll('[data-rectab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeRecTab = btn.dataset.rectab;
+          teacherRecordingsPane.querySelectorAll('[data-rectab]').forEach(b => b.classList.toggle('active', b === btn));
+          if (recFeedbackGroup) recFeedbackGroup.style.display = activeRecTab === 'feedback' ? '' : 'none';
+          renderRecordingsHub();
+        });
+      });
+    }
+    if (recSearchInput) recSearchInput.addEventListener('input', renderRecordingsHub);
+    if (recFeedbackGroup) recFeedbackGroup.addEventListener('change', renderRecordingsHub);
+
+    function getRecordingsHubItems() {
+      if (activeRecTab === 'phonemes') {
+        const units = ['a','e','i','o','u','b','c','d','f','g','h','j','k','l','m','n','p','r','s','t','v','w','x','y','z','th','th_voiced','sh','ch','qu','ck','wh','ou','ow','au','aw','oi','oy'];
+        return units.map(u => ({ key: `phoneme:${u}`, label: u === 'th_voiced' ? 'th (voiced)' : u, sub: 'Phoneme sound' }));
+      }
+      if (activeRecTab === 'prompts') {
+        return ALPHABET.map(ch => ({ key: `letter:${ch.toLowerCase()}`, label: `Letter ${ch}`, sub: `Which one is the ${ch}?` }));
+      }
+      if (activeRecTab === 'words') {
+        const all = new Set();
+        Object.keys(WORD_BANKS).forEach(k => getCompleteWordBankForKey(k).forEach(w => all.add(w)));
+        return Array.from(all).sort().map(w => ({ key: `word:${w.toLowerCase()}`, label: w, sub: 'Spoken word prompt' }));
+      }
+      // feedback
+      const grp = recFeedbackGroup ? recFeedbackGroup.value : 'all';
+      const list = [];
+      if (grp === 'all' || grp === 'correct') {
+        CORRECT_FEEDBACK.forEach((txt, i) => list.push({ key: `feedback:correct_${i}`, label: `Correct #${i + 1}`, sub: txt }));
+      }
+      if (grp === 'all' || grp === 'encourage') {
+        ENCOURAGING_FEEDBACK.forEach((txt, i) => list.push({ key: `feedback:encourage_${i}`, label: `Letter Try Again #${i + 1}`, sub: txt }));
+      }
+      if (grp === 'all' || grp === 'try_again') {
+        TRY_AGAIN_PROMPTS.forEach((txt, i) => list.push({ key: `feedback:try_again_${i}`, label: `Word Try Again #${i + 1}`, sub: txt }));
+      }
+      if (grp === 'all' || grp === 'special') {
+        list.push({ key: 'feedback:great_job', label: 'Finished Task', sub: 'All done. Good work.' });
+        list.push({ key: 'feedback:thats_sounds_like', label: 'Readback Intro', sub: 'That sounds like' });
+        list.push({ key: 'feedback:same_sound_other_spelling', label: 'Vowel Team Swap', sub: 'Right sound. Try the other spelling.' });
+      }
+      return list;
+    }
+
+    function renderRecordingsHub() {
+      if (!recHubList) return;
+      const q = (recSearchInput ? recSearchInput.value : '').trim().toLowerCase();
+      const stu = getActiveStudent();
+      const items = getRecordingsHubItems().filter(it => !q || it.label.toLowerCase().includes(q) || it.sub.toLowerCase().includes(q));
+      recHubList.innerHTML = '';
+
+      items.forEach(it => {
+        const takes = getCustomTakes(it.key);
+        const card = document.createElement('div');
+        card.style.cssText = 'background:#f8fafc; border:1.5px solid #e2e8f0; border-radius:14px; padding:10px; display:flex; flex-direction:column; gap:6px;';
+
+        const top = document.createElement('div');
+        top.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;';
+        top.innerHTML = `<div><strong>${it.label}</strong> <span style="font-size:0.78rem; color:var(--muted);">— ${it.sub}</span></div>`;
+
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'pill-btn active';
+        addBtn.style.cssText = 'padding:4px 10px; font-size:0.76rem;';
+        addBtn.textContent = takes.length ? '➕ Add Take' : '🎙️ Record';
+        addBtn.addEventListener('click', () => toggleRecordAudio(it.key, addBtn, null));
+        top.appendChild(addBtn);
+        card.appendChild(top);
+
+        if (takes.length > 0) {
+          const takesDiv = document.createElement('div');
+          takesDiv.style.cssText = 'display:flex; flex-direction:column; gap:4px;';
+          takes.forEach((src, tIdx) => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:6px; background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:5px 8px;';
+
+            const left = document.createElement('label');
+            left.style.cssText = 'display:flex; align-items:center; gap:6px; font-size:0.78rem; font-weight:700; cursor:pointer;';
+            const pinCb = document.createElement('input');
+            pinCb.type = 'checkbox';
+            const pinnedList = (stu.pinnedAudio && stu.pinnedAudio[it.key]) || [];
+            pinCb.checked = pinnedList.includes(tIdx);
+            pinCb.title = `Pin Take ${tIdx + 1} for ${stu.name}`;
+            pinCb.addEventListener('change', () => {
+              if (!stu.pinnedAudio) stu.pinnedAudio = {};
+              const cur = Array.isArray(stu.pinnedAudio[it.key]) ? [...stu.pinnedAudio[it.key]] : [];
+              if (pinCb.checked && !cur.includes(tIdx)) cur.push(tIdx);
+              if (!pinCb.checked) {
+                const pos = cur.indexOf(tIdx);
+                if (pos !== -1) cur.splice(pos, 1);
+              }
+              if (cur.length === 0) delete stu.pinnedAudio[it.key];
+              else stu.pinnedAudio[it.key] = cur;
+              syncActiveStudentState();
+            });
+            left.append(pinCb, document.createTextNode(`Take ${tIdx + 1} (Pin for ${stu.name})`));
+
+            const btns = document.createElement('div');
+            btns.style.cssText = 'display:flex; gap:4px;';
+            const pBtn = document.createElement('button');
+            pBtn.type = 'button'; pBtn.className = 'pill-btn'; pBtn.style.cssText = 'padding:2px 8px; font-size:0.74rem;';
+            pBtn.textContent = '▶';
+            pBtn.addEventListener('click', () => new Audio(src).play());
+
+            const rBtn = document.createElement('button');
+            rBtn.type = 'button'; rBtn.className = 'pill-btn'; rBtn.style.cssText = 'padding:2px 8px; font-size:0.74rem;';
+            rBtn.textContent = '🎙️ Swap';
+            rBtn.addEventListener('click', () => toggleRecordAudio(it.key, rBtn, tIdx));
+
+            const dBtn = document.createElement('button');
+            dBtn.type = 'button'; dBtn.className = 'pill-btn danger'; dBtn.style.cssText = 'padding:2px 8px; font-size:0.74rem;';
+            dBtn.textContent = '✖';
+            dBtn.addEventListener('click', () => {
+              const removedTake = takes[tIdx];
+              moveToRecycleBin('audio', `${it.label} (Take ${tIdx + 1})`, { key: it.key, dataUrl: removedTake });
+              const updated = [...takes];
+              updated.splice(tIdx, 1);
+              saveCustomTakes(it.key, updated);
+              renderRecordingsHub();
+            });
+
+            btns.append(pBtn, rBtn, dBtn);
+            row.append(left, btns);
+            takesDiv.appendChild(row);
+          });
+          card.appendChild(takesDiv);
+        }
+
+        recHubList.appendChild(card);
+      });
+    }
+
+    // --- Student Management Listeners ---
+    if (studentSelect) {
+      studentSelect.addEventListener('change', () => {
+        activeStudentIndex = Number(studentSelect.value) || 0;
+        saveStudentsToStorage();
+        applyStudentToUI(getActiveStudent());
+      });
+    }
+    if (addStudentBtn) {
+      addStudentBtn.addEventListener('click', () => {
+        const name = (newStudentInput.value || '').trim();
+        if (!name) return;
+        students.push(createDefaultStudent(name));
+        activeStudentIndex = students.length - 1;
+        newStudentInput.value = '';
+        saveStudentsToStorage();
+        renderStudentDropdown();
+        applyStudentToUI(getActiveStudent());
+        if (typeof window.savePlayerToCloud === 'function') window.savePlayerToCloud(getActiveStudent(), false);
+      });
+    }
+    if (removeStudentBtn) {
+      removeStudentBtn.addEventListener('click', () => {
+        if (students.length <= 1) return;
+        const removed = students.splice(activeStudentIndex, 1)[0];
+        moveToRecycleBin('student', removed.name, removed);
+        if (typeof window.deletePlayerFromCloud === 'function') window.deletePlayerFromCloud(removed.name);
+        activeStudentIndex = 0;
+        saveStudentsToStorage();
+        renderStudentDropdown();
+        applyStudentToUI(getActiveStudent());
+      });
+    }
+    if (resetScoreBtn) {
+      resetScoreBtn.addEventListener('click', () => {
+        const stu = getActiveStudent();
+        stu.points = 0;
+        stu.scoreResetAt = Date.now();
+        updatePointsBadge();
+        saveStudentsToStorage();
+        if (typeof window.savePlayerScoreToCloud === 'function') window.savePlayerScoreToCloud(stu.name, 0);
+      });
+    }
+
+    // --- Sound Toggle ---
+    if (soundToggleBtn) {
+      soundToggleBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        soundToggleBtn.textContent = soundEnabled ? '🔊 Sound' : '🔇 Muted';
+      });
+    }
+
+    // --- Missing Helper Functions (restored so app runs cleanly) ---
+    function renderUnitContent(el, unit) {
+      const upper = String(unit || '').toUpperCase();
+      el.innerHTML = '';
+      if (useMnemonics && upper.length === 1 && customMnemonicImages[upper]) {
+        const img = document.createElement('img');
+        img.src = customMnemonicImages[upper];
+        img.alt = upper;
+        img.className = 'mnemonic-img';
+        el.appendChild(img);
+        return;
+      }
+      el.textContent = useLowercase ? upper.toLowerCase() : upper;
+    }
+
+    function getCurrentTaskKey() {
+      if (currentMode === 'letter-id') return 'letter-id';
+      if (currentMode === 'cvc') return useDigraphs ? `cvc-${cvcLevel}-digraph` : `cvc-${cvcLevel}`;
+      return currentMode;
+    }
+
+    function isCurrentLevelShuffled() {
+      const key = getCurrentTaskKey();
+      return Boolean(shuffleByLevel && shuffleByLevel[key]);
+    }
+
+    function renderStudentDropdown() {
+      if (!studentSelect) return;
+      studentSelect.innerHTML = '';
+      students.forEach((stu, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = stu.name || `Student ${idx + 1}`;
+        if (idx === activeStudentIndex) opt.selected = true;
+        studentSelect.appendChild(opt);
+      });
+    }
+
+    function renderSuffixChips() {
+      if (!suffixChipsContainer) return;
+      suffixChipsContainer.innerHTML = '';
+      SUFFIX_LIST.forEach(suf => {
+        const chip = document.createElement('span');
+        chip.className = 'word-chip';
+        chip.textContent = `-${String(suf).toLowerCase()}`;
+        suffixChipsContainer.appendChild(chip);
+      });
+    }
+
+    function loadRecycleBinFromStorage() {
+      try {
+        const raw = localStorage.getItem(RECYCLE_BIN_STORAGE_KEY);
+        recycleBin = raw ? (JSON.parse(raw) || []) : [];
+      } catch (e) {
+        recycleBin = [];
+      }
+      const now = Date.now();
+      recycleBin = recycleBin.filter(item => item && (now - (item.deletedAt || 0)) < BIN_RETENTION_MS);
+      if (openBinBtn) openBinBtn.textContent = `🗑️ Recycle Bin (${recycleBin.length})`;
+    }
+
+    function moveToRecycleBin(type, label, data) {
+      recycleBin.push({ type, label, data, deletedAt: Date.now() });
+      try { localStorage.setItem(RECYCLE_BIN_STORAGE_KEY, JSON.stringify(recycleBin)); } catch (e) {}
+      if (openBinBtn) openBinBtn.textContent = `🗑️ Recycle Bin (${recycleBin.length})`;
+    }
+
+    function saveRecycleBinToStorage() {
+      try { localStorage.setItem(RECYCLE_BIN_STORAGE_KEY, JSON.stringify(recycleBin)); } catch (e) {}
+      if (openBinBtn) openBinBtn.textContent = `🗑️ Recycle Bin (${recycleBin.length})`;
+    }
+
+    function renderRecycleBinModal() {
+      if (!binItemsList) return;
+      loadRecycleBinFromStorage();
+      binItemsList.innerHTML = '';
+
+      if (recycleBin.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'text-align:center; padding:24px; color:var(--muted); font-weight:600;';
+        empty.textContent = 'The Recycle Bin is empty.';
+        binItemsList.appendChild(empty);
+        return;
+      }
+
+      const now = Date.now();
+      recycleBin.forEach((item, idx) => {
+        const msLeft = Math.max(0, BIN_RETENTION_MS - (now - (item.deletedAt || now)));
+        const daysLeft = Math.ceil(msLeft / (24 * 60 * 60 * 1000));
+        const row = document.createElement('div');
+        row.className = 'task-item';
+
+        const typeIcon = item.type === 'student' ? '👤' : (item.type === 'audio' ? '🎙️' : '📝');
+        const info = document.createElement('div');
+        info.innerHTML = `${typeIcon} <strong>${item.label}</strong> <span style="font-size:0.76rem; color:var(--muted);">(${daysLeft} day${daysLeft === 1 ? '' : 's'} left)</span>`;
+
+        const btns = document.createElement('div');
+        btns.style.cssText = 'display:flex; gap:6px; shrink:0;';
+
+        const restoreBtn = document.createElement('button');
+        restoreBtn.type = 'button';
+        restoreBtn.className = 'pill-btn active';
+        restoreBtn.style.cssText = 'padding:3px 10px; font-size:0.76rem;';
+        restoreBtn.textContent = '↺ Restore';
+        restoreBtn.addEventListener('click', () => {
+          if (item.type === 'student' && item.data) {
+            students.push(item.data);
+            activeStudentIndex = students.length - 1;
+            saveStudentsToStorage();
+            renderStudentDropdown();
+            applyStudentToUI(getActiveStudent());
+            if (typeof window.savePlayerToCloud === 'function') window.savePlayerToCloud(item.data, false);
+          } else if (item.type === 'audio' && item.data && item.data.key && item.data.dataUrl) {
+            const existingTakes = [...getCustomTakes(item.data.key)];
+            existingTakes.push(item.data.dataUrl);
+            saveCustomTakes(item.data.key, existingTakes);
+            if (teacherRecordingsPane && teacherRecordingsPane.style.display !== 'none') renderRecordingsHub();
+          }
+          recycleBin.splice(idx, 1);
+          saveRecycleBinToStorage();
+          renderRecycleBinModal();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'pill-btn danger';
+        delBtn.style.cssText = 'padding:3px 8px; font-size:0.76rem;';
+        delBtn.textContent = '✖';
+        delBtn.title = 'Delete permanently';
+        delBtn.addEventListener('click', () => {
+          recycleBin.splice(idx, 1);
+          saveRecycleBinToStorage();
+          renderRecycleBinModal();
+        });
+
+        btns.append(restoreBtn, delBtn);
+        row.append(info, btns);
+        binItemsList.appendChild(row);
+      });
+    }
+
+    if (openBinBtn) {
+      openBinBtn.addEventListener('click', () => {
+        renderRecycleBinModal();
+        binModal.classList.add('open');
+      });
+    }
+    if (closeBinBtn) closeBinBtn.addEventListener('click', () => binModal.classList.remove('open'));
+    if (doneBinBtn) doneBinBtn.addEventListener('click', () => binModal.classList.remove('open'));
+    if (emptyBinBtn) {
+      emptyBinBtn.addEventListener('click', () => {
+        recycleBin = [];
+        saveRecycleBinToStorage();
+        renderRecycleBinModal();
+      });
+    }
 
     window.addEventListener('load', () => {
       if ('speechSynthesis' in window) {
