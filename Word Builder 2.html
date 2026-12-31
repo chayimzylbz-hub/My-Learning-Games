@@ -533,6 +533,7 @@
           <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
             <input id="new-student-input" type="text" placeholder="New student name..." class="icon-btn" style="font-weight:600; cursor:text; min-width:170px;" />
             <button id="add-student-btn" class="pill-btn active" type="button">➕ Add Student</button>
+            <button id="open-daily-log-btn" class="pill-btn" type="button">📊 Daily Log</button>
             <button id="reset-score-btn" class="pill-btn danger" type="button">↺ Clear Points</button>
             <button id="remove-student-btn" class="pill-btn danger" type="button">✖ Remove Student</button>
           </div>
@@ -826,6 +827,25 @@
     </div>
   </div>
 
+  <!-- Student Daily Activity Log Modal -->
+  <div id="daily-log-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="daily-log-title" class="modal-title">📊 Daily Activity Log</h2>
+        <button id="close-daily-log-btn" class="icon-btn" type="button">✖</button>
+      </div>
+      <div style="font-size:0.84rem; color:var(--muted);">
+        Tracks daily Word Builder completions, accuracy, and points for the selected student (saved locally and synced to Firestore).
+      </div>
+      <div class="task-col" style="max-height:48vh; min-height:180px;">
+        <div id="daily-log-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button id="done-daily-log-btn" class="primary-btn" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Teacher PIN Modal -->
   <div id="pin-modal" class="modal-backdrop">
     <div class="modal small">
@@ -978,6 +998,27 @@
         } catch (err) {
           console.warn('Firestore delete failed:', err);
           setSyncBadge('sync-off', '⚠ Offline');
+        }
+      };
+
+      window.saveDailyLogToCloud = async function (studentName, dateKey, entry) {
+        if (!studentName || !dateKey || !entry) return;
+        try {
+          const docId = `${normalizeDocId(studentName)}__${dateKey}`;
+          await setDoc(doc(db, 'daily_activity', docId), {
+            studentName: studentName.trim(),
+            game: 'word_builder',
+            dateKey,
+            correctCount: Number(entry.correctCount) || 0,
+            attemptCount: Number(entry.attemptCount) || 0,
+            tasksCompleted: Number(entry.tasksCompleted) || 0,
+            pointsEarned: Number(entry.pointsEarned) || 0,
+            lastMode: entry.lastMode || '',
+            lastActiveAt: entry.lastActiveAt || Date.now(),
+            updatedAt: serverTimestamp()
+          }, { merge: true });
+        } catch (err) {
+          console.warn('Daily log cloud save failed:', err);
         }
       };
 
@@ -1136,6 +1177,12 @@
     const doneBinBtn = document.getElementById('done-bin-btn');
     const emptyBinBtn = document.getElementById('empty-bin-btn');
     const binItemsList = document.getElementById('bin-items-list');
+    const openDailyLogBtn = document.getElementById('open-daily-log-btn');
+    const dailyLogModal = document.getElementById('daily-log-modal');
+    const dailyLogTitle = document.getElementById('daily-log-title');
+    const closeDailyLogBtn = document.getElementById('close-daily-log-btn');
+    const doneDailyLogBtn = document.getElementById('done-daily-log-btn');
+    const dailyLogList = document.getElementById('daily-log-list');
 
     // Speech & Audio Helpers
     let preferredVoice = null;
@@ -1268,6 +1315,7 @@
     const DELETED_WORDS_STORAGE_KEY = 'cvc_builder_deleted_words_v1';
     const RECYCLE_BIN_STORAGE_KEY = 'cvc_builder_recycle_bin_v1';
     const BIN_RETENTION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+    const DAILY_LOG_STORAGE_KEY = 'cvc_builder_daily_logs_v1';
     const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
     const DIGRAPHS = ['TH', 'SH', 'CH', 'QU', 'CK', 'WH'];
     const ALL_STUDENT_LEVELS = ['cvc-1', 'cvc-2', 'cvc-3', 'digraph', 'ccvc', 'cvcc', 'ccvcc', 'cccvc', 'cccvcc', 'letter-id'];
@@ -1566,114 +1614,102 @@
       setTimeout(() => el.remove(), 1200);
     }
 
-    function getCurrentAudioKey() {
-      if (currentMode === 'letter-id') {
-        return `letter:${String(currentTargetLetter || 'a').trim().toLowerCase()}`;
-      }
-      return `word:${String(currentWord || 'cat').trim().toLowerCase()}`;
+    function getLocalDateKey(ts = Date.now()) {
+      const d = new Date(ts);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
     }
 
-    if (wordAudioFileInput) {
-      wordAudioFileInput.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file || !pendingAudioKey) return;
-        const key = pendingAudioKey;
-        pendingAudioKey = null;
-
-        const saveCompressedOrRaw = (dataUrl) => {
-          const takes = [...getCustomTakes(key)];
-          takes.push(dataUrl);
-          saveCustomTakes(key, takes);
-          feedbackEl.className = 'feedback ok';
-          feedbackEl.textContent = `Saved uploaded audio for ${key.replace(/^(word|letter|phoneme|feedback):/, '')}!`;
-          if (teacherRecordingsPane && teacherRecordingsPane.style.display !== 'none') renderRecordingsHub();
-          if (myWordsModal && myWordsModal.classList.contains('open')) renderMyWordsModal();
-          if (letterTaskModal && letterTaskModal.classList.contains('open')) renderLetterTaskModal();
-        };
-
-        // Try compressing uploaded audio to ~24 kbps Opus/WebM via MediaRecorder if supported
-        (async () => {
-          try {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx || typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) {
-              throw new Error('No client audio encoder');
-            }
-            const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t));
-            if (!mimeType) throw new Error('No supported mime');
-
-            const arrayBuf = await file.arrayBuffer();
-            const ctx = new AudioCtx();
-            const decoded = await ctx.decodeAudioData(arrayBuf);
-            const dest = ctx.createMediaStreamDestination();
-            const srcNode = ctx.createBufferSource();
-            srcNode.buffer = decoded;
-            srcNode.connect(dest);
-
-            const chunks = [];
-            const recorder = new MediaRecorder(dest.stream, { mimeType, audioBitsPerSecond: 24000 });
-            recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
-            const encodedBlob = await new Promise((resolve, reject) => {
-              recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || mimeType }));
-              recorder.onerror = reject;
-              recorder.start();
-              srcNode.start(0);
-              srcNode.onended = () => setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 80);
-            });
-            await ctx.close().catch(() => {});
-
-            if (encodedBlob && encodedBlob.size > 0 && encodedBlob.size < file.size) {
-              const reader = new FileReader();
-              reader.onload = () => saveCompressedOrRaw(reader.result);
-              reader.readAsDataURL(encodedBlob);
-              return;
-            }
-          } catch (err) {
-            // Fallback to direct data URL if browser can't re-encode that file
-          }
-          const reader = new FileReader();
-          reader.onload = () => saveCompressedOrRaw(reader.result);
-          reader.readAsDataURL(file);
-        })();
-      });
+    function loadDailyLogs() {
+      try {
+        const raw = localStorage.getItem(DAILY_LOG_STORAGE_KEY);
+        return raw ? (JSON.parse(raw) || {}) : {};
+      } catch (e) {
+        return {};
+      }
     }
 
-    function speakWord(word) {
-      const clean = String(word || '').trim().toLowerCase();
-      if (!soundEnabled || !clean) return;
-      if (activeAudio) {
-        activeAudio.pause();
-        activeAudio = null;
+    function recordDailyActivity(studentName, { correctDelta = 0, attemptDelta = 0, taskDelta = 0, pointsDelta = 0, modeLabel = '' } = {}) {
+      if (!studentName) return;
+      const norm = studentName.trim().toLowerCase();
+      const dateKey = getLocalDateKey();
+      const logs = loadDailyLogs();
+      if (!logs[norm]) logs[norm] = {};
+      const cur = logs[norm][dateKey] || {
+        correctCount: 0,
+        attemptCount: 0,
+        tasksCompleted: 0,
+        pointsEarned: 0,
+        lastMode: '',
+        lastActiveAt: Date.now()
+      };
+      cur.correctCount += Number(correctDelta) || 0;
+      cur.attemptCount += Number(attemptDelta) || 0;
+      cur.tasksCompleted += Number(taskDelta) || 0;
+      cur.pointsEarned += Number(pointsDelta) || 0;
+      if (modeLabel) cur.lastMode = modeLabel;
+      cur.lastActiveAt = Date.now();
+      logs[norm][dateKey] = cur;
+      try { localStorage.setItem(DAILY_LOG_STORAGE_KEY, JSON.stringify(logs)); } catch (e) {}
+      if (typeof window.saveDailyLogToCloud === 'function') {
+        window.saveDailyLogToCloud(studentName, dateKey, cur);
       }
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      const cloudKey = `word:${clean}`;
-      if (customCloudAudio[cloudKey]) {
-        const audio = new Audio(customCloudAudio[cloudKey]);
-        activeAudio = audio;
-        audio.play().catch(() => {
-          if (activeAudio === audio) {
-            activeAudio = null;
-            speakText(clean, 0.85);
-          }
-        });
+    }
+
+    function renderDailyLogModal() {
+      if (!dailyLogList) return;
+      const stu = getActiveStudent();
+      const norm = String(stu.name || '').trim().toLowerCase();
+      if (dailyLogTitle) dailyLogTitle.textContent = `📊 Daily Activity Log — ${stu.name}`;
+      const logs = loadDailyLogs();
+      const byDate = logs[norm] || {};
+      const dates = Object.keys(byDate).sort((a, b) => b.localeCompare(a));
+      dailyLogList.innerHTML = '';
+
+      if (dates.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'text-align:center; padding:24px; color:var(--muted); font-weight:600;';
+        empty.textContent = 'No Word Builder activity recorded for this student yet.';
+        dailyLogList.appendChild(empty);
         return;
       }
-      const basePath = `audio/${encodeURIComponent(clean)}`;
-      const src = pickRandomTakeUrl(basePath);
-      const audio = new Audio(src);
-      activeAudio = audio;
-      audio.onerror = () => {
-        if (activeAudio === audio) {
-          activeAudio = null;
-          speakText(clean, 0.85);
-        }
-      };
-      audio.play().catch(() => {
-        if (activeAudio === audio) {
-          activeAudio = null;
-          speakText(clean, 0.85);
-        }
+
+      dates.forEach(dateKey => {
+        const entry = byDate[dateKey];
+        const attempts = Number(entry.attemptCount) || 0;
+        const correct = Number(entry.correctCount) || 0;
+        const pct = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
+        const timeStr = entry.lastActiveAt
+          ? new Date(entry.lastActiveAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+          : '';
+        const row = document.createElement('div');
+        row.className = 'task-item';
+        row.style.cssText = 'flex-direction:column; align-items:flex-start; gap:3px;';
+        row.innerHTML = `
+          <div style="display:flex; justify-content:space-between; width:100%; gap:8px;">
+            <strong>${dateKey}</strong>
+            <span style="font-size:0.78rem; color:var(--muted);">${entry.lastMode || 'Word Builder'}${timeStr ? ` • ${timeStr}` : ''}</span>
+          </div>
+          <div style="font-size:0.84rem; color:#334155;">
+            <strong>${entry.tasksCompleted || 0}</strong> task${(entry.tasksCompleted || 0) === 1 ? '' : 's'} completed •
+            <strong>${correct} / ${attempts}</strong> correct (${pct}%) •
+            <strong>+${entry.pointsEarned || 0}</strong> pts
+          </div>
+        `;
+        dailyLogList.appendChild(row);
       });
     }
+
+    if (openDailyLogBtn) {
+      openDailyLogBtn.addEventListener('click', () => {
+        renderDailyLogModal();
+        dailyLogModal.classList.add('open');
+      });
+    }
+    if (closeDailyLogBtn) closeDailyLogBtn.addEventListener('click', () => dailyLogModal.classList.remove('open'));
+    if (doneDailyLogBtn) doneDailyLogBtn.addEventListener('click', () => dailyLogModal.classList.remove('open'));
 
     function playCorrectDing() {
       if (!soundEnabled) return;
@@ -2566,15 +2602,16 @@
       if (currentIndex >= currentQueue.length) {
         const withinSitting = (Date.now() - taskStartedAt) <= TASK_SITTING_WINDOW_MS;
         let bonus = 0;
+        const stu = getActiveStudent();
         if (withinSitting) {
           bonus = TASK_BONUS_PTS;
-          const stu = getActiveStudent();
           stu.points = (stu.points || 0) + bonus;
           updatePointsBadge();
           saveStudentsToStorage();
           if (typeof window.savePlayerScoreToCloud === 'function') window.savePlayerScoreToCloud(stu.name, stu.points);
           showPointPopup(`+${bonus} BONUS!`, 'pts-bonus');
         }
+        recordDailyActivity(stu.name, { taskDelta: 1, pointsDelta: bonus, modeLabel: modeDisplay.textContent });
         showRoundCompleteScreen(bonus);
         playFeedbackMp3('great_job', 'All done. Good work.');
         return;
@@ -2621,6 +2658,7 @@
               updatePointsBadge();
               saveStudentsToStorage();
               if (typeof window.savePlayerScoreToCloud === 'function') window.savePlayerScoreToCloud(stu.name, stu.points);
+              recordDailyActivity(stu.name, { correctDelta: 1, attemptDelta: 1, pointsDelta: pts, modeLabel: modeDisplay.textContent });
               showPointPopup(`+${pts} pt${pts === 1 ? '' : 's'}!`, pts === 2 ? 'pts-2' : 'pts-1');
               const cIdx = pickRandomIndex(CORRECT_FEEDBACK);
               feedbackEl.className = 'feedback ok';
@@ -2631,6 +2669,7 @@
               });
             } else {
               currentWordHadError = true;
+              recordDailyActivity(getActiveStudent().name, { attemptDelta: 1, modeLabel: modeDisplay.textContent });
               btn.classList.add('choice-wrong');
               const eIdx = pickRandomIndex(ENCOURAGING_FEEDBACK);
               feedbackEl.className = 'feedback gentle';
@@ -2939,6 +2978,7 @@
           updatePointsBadge();
           saveStudentsToStorage();
           if (typeof window.savePlayerScoreToCloud === 'function') window.savePlayerScoreToCloud(stu.name, stu.points);
+          recordDailyActivity(stu.name, { correctDelta: 1, attemptDelta: 1, pointsDelta: pts, modeLabel: modeDisplay.textContent });
           showPointPopup(`+${pts} pt${pts === 1 ? '' : 's'}!`, pts === 2 ? 'pts-2' : 'pts-1');
           const cIdx = pickRandomIndex(CORRECT_FEEDBACK);
           feedbackEl.className = 'feedback ok';
@@ -2960,6 +3000,7 @@
           });
         } else {
           currentWordHadError = true;
+          recordDailyActivity(getActiveStudent().name, { attemptDelta: 1, modeLabel: modeDisplay.textContent });
           const builtUnits = placedUnits.map(p => (p ? p.unit : '')).filter(Boolean);
           const sessionId = ++speechSessionId;
           const tIdx = pickRandomIndex(TRY_AGAIN_PROMPTS);
