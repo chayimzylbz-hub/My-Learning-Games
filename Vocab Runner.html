@@ -1958,7 +1958,7 @@
                     <input type="checkbox" class="toggle-active-cb w-4 h-4 accent-emerald-600 shrink-0 cursor-pointer" ${isActive ? 'checked' : ''} />
                     <span class="text-[10px] font-bold text-slate-400 w-5 text-center shrink-0">${idx + 1}</span>
                     <div class="w-10 h-10 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-lg">
-                        ${c.img ? `<img src="${escapeHtml(c.img)}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
+                        ${c.img ? `<img src="${escapeHtml(c.img)}" loading="lazy" decoding="async" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
                     </div>
                     <div class="flex-1 min-w-0">
                         <div class="hebrew-font font-bold text-sm text-slate-900 truncate" dir="rtl">${escapeHtml(c.he)}</div>
@@ -2378,6 +2378,33 @@
             lines.slice(0, 4).forEach((line, i) => ctx.fillText(line, x, startY + i * lineHeight));
         }
 
+        const gateImagePreloadStarted = new Set();
+        function preloadDeckImages(cards) {
+            if (!Array.isArray(cards) || gateMode !== 'picture') return;
+            const urls = cards.map(c => (c && c.img ? String(c.img).trim() : '')).filter(u => /^https?:\/\//i.test(u) || u.startsWith('data:'));
+            const unique = Array.from(new Set(urls)).slice(0, 36);
+            unique.forEach((rawUrl, idx) => {
+                if (gateImageCache.has(rawUrl) || gateImagePreloadStarted.has(rawUrl)) return;
+                gateImagePreloadStarted.add(rawUrl);
+                setTimeout(() => {
+                    if (gateImageCache.has(rawUrl)) return;
+                    const img = new Image();
+                    img.decoding = 'async';
+                    if (!rawUrl.startsWith('data:')) img.crossOrigin = 'anonymous';
+                    img.onload = () => { gateImageCache.set(rawUrl, img); };
+                    img.onerror = () => {
+                        if (rawUrl.startsWith('data:')) return;
+                        const pImg = new Image();
+                        pImg.decoding = 'async';
+                        pImg.crossOrigin = 'anonymous';
+                        pImg.onload = () => { gateImageCache.set(rawUrl, pImg); };
+                        pImg.src = 'https://images.weserv.nl/?url=' + encodeURIComponent(rawUrl.replace(/^https?:\/\//i, '')) + '&w=512&output=jpg&q=75';
+                    };
+                    img.src = rawUrl;
+                }, idx * 90);
+            });
+        }
+
         function createGateMesh(item) {
             const group = new THREE.Group();
             const c = document.createElement('canvas'); c.width = 512; c.height = 512;
@@ -2422,17 +2449,39 @@
                     ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 52px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                     ctx.fillText('Loading...', 256, 256); tex.needsUpdate = true;
                     const isData = rawUrl.startsWith('data:');
+                    const proxiedUrl = !isData
+                        ? ('https://images.weserv.nl/?url=' + encodeURIComponent(rawUrl.replace(/^https?:\/\//i, '')) + '&w=512&output=jpg&q=75')
+                        : rawUrl;
                     const img = new Image();
-                    let attempt = 0, finished = false;
-                    const timer = setTimeout(() => { if (!finished) { finished = true; drawPlaceholder(); } }, 4000);
-                    const tryLoad = (url) => { if (!isData) img.crossOrigin = 'anonymous'; img.src = url; };
-                    img.onload = () => { if (finished) return; finished = true; clearTimeout(timer); gateImageCache.set(rawUrl, img); drawImageToGate(img); };
-                    img.onerror = () => {
-                        if (finished) return; attempt++;
-                        if (attempt === 1 && !isData) tryLoad('https://images.weserv.nl/?url=' + encodeURIComponent(rawUrl.replace(/^https?:\/\//i, '')));
-                        else { finished = true; clearTimeout(timer); drawPlaceholder(); }
+                    let phase = 0, finished = false;
+                    const timer = setTimeout(() => { if (!finished) { finished = true; drawPlaceholder(); } }, 4500);
+                    const startLoad = (url, useCors) => {
+                        img.onload = null; img.onerror = null;
+                        if (useCors && !isData) img.crossOrigin = 'anonymous';
+                        else img.removeAttribute('crossorigin');
+                        img.onload = () => {
+                            if (finished) return;
+                            finished = true; clearTimeout(timer);
+                            gateImageCache.set(rawUrl, img);
+                            drawImageToGate(img);
+                        };
+                        img.onerror = () => {
+                            if (finished) return;
+                            phase++;
+                            if (phase === 1 && !isData) {
+                                // Fast CDN-resized/compressed proxy (avoids huge raw phone/host files on mobile)
+                                startLoad(proxiedUrl, true);
+                            } else if (phase === 2 && !isData) {
+                                // Direct without CORS for display-only fallback
+                                startLoad(rawUrl, false);
+                            } else {
+                                finished = true; clearTimeout(timer); drawPlaceholder();
+                            }
+                        };
+                        img.src = url;
                     };
-                    tryLoad(rawUrl);
+                    // Try direct CORS first; if slow/blocked on host, proxy/resize via weserv
+                    startLoad(rawUrl, true);
                 }
             }
             const board = new THREE.Mesh(new THREE.BoxGeometry(2.55, 2.55, 0.25), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 }));
@@ -2750,6 +2799,7 @@
             player.position.set(LANE_X[1], 0, 0); player.visible = true;
             startScreen.classList.add('hidden'); pauseScreen.classList.add('hidden'); gameoverScreen.classList.add('hidden');
             hud.classList.remove('hidden'); touchControls.classList.remove('hidden');
+            preloadDeckImages(deck);
             updateHUD(); spawnNextWave(); if (!isMusicMuted) startMusic();
         }
         function pauseGame() {
@@ -3223,7 +3273,7 @@
             stagedBatchCards.forEach(c => {
                 const item = document.createElement('div');
                 item.className = 'flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg p-1.5';
-                item.innerHTML = `<div class="w-9 h-9 rounded-md bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center text-sm">${c.img ? `<img src="${escapeHtml(c.img)}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}</div><div class="flex-1 min-w-0"><div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${escapeHtml(c.he)}</div><div class="text-[11px] text-slate-500 truncate">${escapeHtml(c.en || '(No translation)')}</div></div>`;
+                item.innerHTML = `<div class="w-9 h-9 rounded-md bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center text-sm">${c.img ? `<img src="${escapeHtml(c.img)}" loading="lazy" decoding="async" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}</div><div class="flex-1 min-w-0"><div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${escapeHtml(c.he)}</div><div class="text-[11px] text-slate-500 truncate">${escapeHtml(c.en || '(No translation)')}</div></div>`;
                 batchPreviewList.appendChild(item);
             });
             batchPreviewPanel.classList.remove('hidden');
