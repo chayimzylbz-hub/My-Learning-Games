@@ -1343,7 +1343,7 @@
                     const filteredCloud = cloudPlayers.filter(p => !trashIds.has(playerDocId(p.name)));
                     if (filteredCloud.length > 0) {
                         const localById = new Map(players.map(lp => [playerDocId(lp.name), lp]));
-                        players = filteredCloud.map(cp => {
+                        const mergedCloud = filteredCloud.map(cp => {
                             const docId = playerDocId(cp.name);
                             const localP = localById.get(docId);
                             const hasQueuedWrite = pendingCloudQueue.some(op => op.kind === 'player' && op.id === docId);
@@ -1357,7 +1357,7 @@
                             const cloudUpdated = Number(cp.updatedAt) || 0;
                             const useLocalMeta = localP && (hasQueuedWrite || localUpdated > cloudUpdated);
 
-                            const target = useLocalMeta ? localP : cp;
+                            const target = useLocalMeta ? { ...localP } : { ...cp };
                             target.decks = mergedDecks;
                             target.deletedCardIds = mergedTombstones;
                             target.activeDeckId = mergedDecks.some(d => d.id === target.activeDeckId)
@@ -1375,9 +1375,21 @@
                             target.cards = activeDeckT ? activeDeckT.cards : [];
                             return target;
                         });
+                        // Keep any local-only players that haven't appeared in cloud yet (unless queued for deletion)
+                        const cloudIds = new Set(mergedCloud.map(p => playerDocId(p.name)));
+                        const pendingDeleteIds = new Set(
+                            pendingCloudQueue.filter(op => op.kind === 'delete_player').map(op => op.id)
+                        );
+                        players.forEach(lp => {
+                            const id = playerDocId(lp.name);
+                            if (!cloudIds.has(id) && !trashIds.has(id) && !pendingDeleteIds.has(id) && getTotalCardsAcrossDecks(lp) > 0) {
+                                mergedCloud.push(lp);
+                            }
+                        });
+                        players = mergedCloud;
                         applyCustomPlayerOrder();
                         if (currentPlayerName && !players.some(p => p.name === currentPlayerName)) {
-                            currentPlayerName = '';
+                            currentPlayerName = players[0]?.name || '';
                             persistSelectedFlag(false);
                         }
                         try {
@@ -1918,7 +1930,7 @@
                 row.innerHTML = `
                     <input type="checkbox" class="copy-card-cb w-4 h-4 accent-sky-600 shrink-0" data-idx="${idx}" />
                     <div class="w-8 h-8 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-sm">
-                        ${card.img ? `<img src="${escapeHtml(card.img)}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
+                        ${card.img ? `<img src="${escapeHtml(card.img)}" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
                     </div>
                     <div class="flex-1 min-w-0">
                         <div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${escapeHtml(card.he)}</div>
@@ -1958,7 +1970,7 @@
                     <input type="checkbox" class="toggle-active-cb w-4 h-4 accent-emerald-600 shrink-0 cursor-pointer" ${isActive ? 'checked' : ''} />
                     <span class="text-[10px] font-bold text-slate-400 w-5 text-center shrink-0">${idx + 1}</span>
                     <div class="w-10 h-10 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-lg">
-                        ${c.img ? `<img src="${escapeHtml(c.img)}" loading="lazy" decoding="async" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
+                        ${c.img ? `<img src="${escapeHtml(c.img)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
                     </div>
                     <div class="flex-1 min-w-0">
                         <div class="hebrew-font font-bold text-sm text-slate-900 truncate" dir="rtl">${escapeHtml(c.he)}</div>
@@ -2009,7 +2021,7 @@
                     trow.className = 'flex items-center gap-2 bg-rose-50/70 border border-rose-200 rounded-xl p-2';
                     trow.innerHTML = `
                         <div class="w-9 h-9 rounded-lg bg-white overflow-hidden shrink-0 flex items-center justify-center text-sm border border-rose-100">
-                            ${dc.img ? `<img src="${escapeHtml(dc.img)}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
+                            ${dc.img ? `<img src="${escapeHtml(dc.img)}" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
                         </div>
                         <div class="flex-1 min-w-0">
                             <div class="hebrew-font font-bold text-sm text-slate-800 truncate" dir="rtl">${escapeHtml(dc.he)}</div>
@@ -2454,7 +2466,14 @@
                         : rawUrl;
                     const img = new Image();
                     let phase = 0, finished = false;
-                    const timer = setTimeout(() => { if (!finished) { finished = true; drawPlaceholder(); } }, 4500);
+                    const timer = setTimeout(() => {
+                        if (!finished && !isData && phase < 2) {
+                            phase = 1;
+                            startLoad(proxiedUrl, true);
+                        } else if (!finished) {
+                            finished = true; drawPlaceholder();
+                        }
+                    }, 3500);
                     const startLoad = (url, useCors) => {
                         img.onload = null; img.onerror = null;
                         if (useCors && !isData) img.crossOrigin = 'anonymous';
@@ -2469,10 +2488,8 @@
                             if (finished) return;
                             phase++;
                             if (phase === 1 && !isData) {
-                                // Fast CDN-resized/compressed proxy (avoids huge raw phone/host files on mobile)
                                 startLoad(proxiedUrl, true);
                             } else if (phase === 2 && !isData) {
-                                // Direct without CORS for display-only fallback
                                 startLoad(rawUrl, false);
                             } else {
                                 finished = true; clearTimeout(timer); drawPlaceholder();
@@ -2480,7 +2497,7 @@
                         };
                         img.src = url;
                     };
-                    // Try direct CORS first; if slow/blocked on host, proxy/resize via weserv
+                    // Try direct without CORS first if incognito/host is picky, or CORS first for canvas
                     startLoad(rawUrl, true);
                 }
             }
@@ -3273,7 +3290,7 @@
             stagedBatchCards.forEach(c => {
                 const item = document.createElement('div');
                 item.className = 'flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg p-1.5';
-                item.innerHTML = `<div class="w-9 h-9 rounded-md bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center text-sm">${c.img ? `<img src="${escapeHtml(c.img)}" loading="lazy" decoding="async" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}</div><div class="flex-1 min-w-0"><div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${escapeHtml(c.he)}</div><div class="text-[11px] text-slate-500 truncate">${escapeHtml(c.en || '(No translation)')}</div></div>`;
+                item.innerHTML = `<div class="w-9 h-9 rounded-md bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center text-sm">${c.img ? `<img src="${escapeHtml(c.img)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}</div><div class="flex-1 min-w-0"><div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${escapeHtml(c.he)}</div><div class="text-[11px] text-slate-500 truncate">${escapeHtml(c.en || '(No translation)')}</div></div>`;
                 batchPreviewList.appendChild(item);
             });
             batchPreviewPanel.classList.remove('hidden');
