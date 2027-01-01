@@ -1298,7 +1298,7 @@
         if (onEnd) onEnd();
       };
       // Safety net: if a clip stalls or never fires onended, still advance to the next word
-      safetyTimer = setTimeout(done, 1800);
+      safetyTimer = setTimeout(done, 5000);
       audio.onended = done;
       audio.onerror = () => {
         if (finished) return;
