@@ -863,7 +863,7 @@
             return Array.isArray(arr) ? arr.map((c, idx) => {
                 let img = String(c.img || '').trim();
                 if (img.startsWith('data:') && img.length > 120000) {
-                    console.warn(`Stripping oversized data image (${img.length} chars) from card "${c.he || ''}"`);
+                    console.warn('Stripped oversized data image for card:', c.he, 'length:', img.length);
                     img = '';
                 }
                 return {
@@ -986,8 +986,8 @@
                 removeQueuedCloudOp('player', docId);
                 setSyncStatus('☁️ Backed up to cloud');
             } catch (err) {
+                showFeedback('⚠️ Cloud save failed: ' + (err && err.message ? err.message : 'offline/size limit'), 'border-rose-400');
                 enqueueCloudOp({ kind: 'player', id: docId, payload: safePlayer });
-                showFeedback('⚠️ Cloud save failed: ' + (err.message || 'Check connection/size'), 'border-rose-400');
             }
         }
         async function deletePlayerFromCloud(name) {
@@ -1212,6 +1212,7 @@
                                 bestDistance: Number(p.bestDistance) || 0,
                                 points: Number(p.points) || 0,
                                 keys: Number(p.keys) || 0,
+                                updatedAt: Number(p.updatedAt) || 0,
                                 activeDeckId: p.activeDeckId || null,
                                 decks: Array.isArray(p.decks) ? p.decks.map(dk => ({
                                     id: String(dk.id || ('deck_' + Math.random().toString(36).slice(2, 6))),
