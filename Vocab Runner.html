@@ -1097,8 +1097,10 @@
                     if (filteredCloud.length > 0) {
                         const localById = new Map(players.map(lp => [playerDocId(lp.name), lp]));
                         players = filteredCloud.map(cp => {
-                            const localP = localById.get(playerDocId(cp.name));
-                            if (localP && (Number(localP.updatedAt) || 0) > (Number(cp.updatedAt) || 0)) {
+                            const docId = playerDocId(cp.name);
+                            const localP = localById.get(docId);
+                            const hasQueuedWrite = pendingCloudQueue.some(op => op.kind === 'player' && op.id === docId);
+                            if (localP && (hasQueuedWrite || (Number(localP.updatedAt) || 0) > (Number(cp.updatedAt) || 0))) {
                                 return localP;
                             }
                             return cp;
@@ -1260,7 +1262,7 @@
             }
         }
 
-        function savePlayers(targetPlayer = null) {
+        function savePlayers(targetPlayer = null, immediate = false) {
             players.forEach(p => syncActiveDeckFromCards(p));
             const toSync = targetPlayer ? [targetPlayer] : [getCurrentPlayer()];
             toSync.forEach(p => { if (p) p.updatedAt = Date.now(); });
@@ -1273,10 +1275,15 @@
                 showFeedback('⚠️ Browser storage is full! Try removing or compressing images.', 'border-rose-400');
             }
             clearTimeout(cloudSaveTimer);
-            cloudSaveTimer = setTimeout(() => {
+            if (immediate) {
                 toSync.forEach(p => { if (p) savePlayerToCloud(p); });
                 flushCloudQueue();
-            }, 120);
+            } else {
+                cloudSaveTimer = setTimeout(() => {
+                    toSync.forEach(p => { if (p) savePlayerToCloud(p); });
+                    flushCloudQueue();
+                }, 120);
+            }
         }
 
         function getCurrentPlayer() {
@@ -1699,8 +1706,9 @@
                     p.cards = p.cards.filter(x => x.id !== c.id);
                     syncActiveDeckFromCards(p);
                     if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
+                    p.deletedCards = p.deletedCards.filter(x => x.id !== c.id);
                     p.deletedCards.unshift({ ...c, deletedAt: Date.now() });
-                    savePlayers(p);
+                    savePlayers(p, true);
                     renderManageCards();
                     renderPlayerList();
                     showFeedback('♻️ Card moved to Recycling Bin', 'border-amber-400');
@@ -1732,11 +1740,11 @@
                         delete restored.deletedAt;
                         p.cards.push(restored);
                         syncActiveDeckFromCards(p);
-                        savePlayers(p); renderManageCards(); renderPlayerList();
+                        savePlayers(p, true); renderManageCards(); renderPlayerList();
                     });
                     trow.querySelector('.perm-del-card-btn').addEventListener('click', () => {
                         p.deletedCards.splice(idx, 1);
-                        savePlayers(p); renderManageCards();
+                        savePlayers(p, true); renderManageCards();
                     });
                     manageCardTrashList.appendChild(trow);
                 });
@@ -3170,7 +3178,7 @@
             p.cards.forEach(c => p.deletedCards.unshift({ ...c, deletedAt: Date.now() }));
             activeDeck.cards = [];
             p.cards = activeDeck.cards;
-            savePlayers(p); renderManageCards(); renderPlayerList();
+            savePlayers(p, true); renderManageCards(); renderPlayerList();
             showFeedback(`♻️ Cleared "${activeDeck.name}" (cards moved to Recycling Bin)`, 'border-amber-400');
         });
 
