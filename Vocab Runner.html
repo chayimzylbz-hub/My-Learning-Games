@@ -250,7 +250,10 @@
                                     <button id="add-deck-btn" type="button" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shrink-0">+ Create</button>
                                 </div>
                             </div>
-                            <button id="compress-existing-images-btn" type="button" class="w-full py-1.5 bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-800 font-bold text-[11px] rounded-xl transition">🗜️ Compress Existing Images</button>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                <button id="compress-existing-images-btn" type="button" class="w-full py-1.5 bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-800 font-bold text-[11px] rounded-xl transition">🗜️ Compress Existing Images</button>
+                                <button id="clear-base64-images-btn" type="button" class="w-full py-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 font-bold text-[11px] rounded-xl transition">🧹 Clear Base64 Images</button>
+                            </div>
                         </div>
                     </div>
 
@@ -491,6 +494,45 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+        // --- Top-Level HUD, Gameplay, Audio & Entity State Declarations ---
+        let score = 0;
+        let lives = 3;
+        let correctStreak = 0;
+        let keyStreak = 0;
+        let heartStreak = 0;
+        let waveCount = 1;
+        let waveSpawnPending = false;
+        let distanceTraveled = 0;
+        let announcedNewDistRecord = false;
+        let baseSpeed = 16;
+        let speed = 16;
+        let isRunning = false;
+        let isPaused = false;
+        let isCountingDown = false;
+        let countdownTimer = null;
+
+        let currentLane = 1;
+        let playerY = 0;
+        let velocityY = 0;
+        let isJumping = false;
+        let duckTimer = 0;
+        let invulnTimer = 0;
+        let runCycle = 0;
+        let lastStepPhase = -1;
+        let currentTargetLane = 1;
+        let currentTargetWord = null;
+
+        let activeGates = [];
+        let activeObstacles = [];
+        let activeKeys = [];
+
+        let audioCtx = null;
+        let musicInterval = null;
+        let musicStep = 0;
+        let selectedTrack = 0;
+        let isMusicMuted = false;
+        let isSfxEnabled = true;
+
         // --- Cloud Sync Setup ---
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
         const DEFAULT_FIREBASE_CONFIG = {
@@ -513,6 +555,24 @@
         }
 
         const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+        const RESTORE_LOCK_MS = 2 * 60 * 1000; // 2-minute race-lock window after restore
+        const localRestoredIds = new Map(); // cardId -> restoredAt timestamp
+
+        function lockRestoredCardId(cardId, ts = Date.now()) {
+            if (!cardId) return;
+            localRestoredIds.set(String(cardId), Number(ts) || Date.now());
+        }
+        function getRestoredLockTs(cardId) {
+            if (!cardId) return 0;
+            const ts = localRestoredIds.get(String(cardId));
+            if (!ts) return 0;
+            if ((Date.now() - ts) > RESTORE_LOCK_MS) {
+                localRestoredIds.delete(String(cardId));
+                return 0;
+            }
+            return ts;
+        }
+
         function pruneExpiredDeletedCards(list) {
             if (!Array.isArray(list)) return [];
             const now = Date.now();
@@ -526,7 +586,7 @@
             const now = Date.now();
             for (const [cardId, ts] of Object.entries(rawMap)) {
                 const numTs = Number(ts) || 0;
-                if (cardId && numTs > 0 && (now - numTs) < SEVEN_DAYS_MS) {
+                if (cardId && numTs > 0 && (now - numTs) < SEVEN_DAYS_MS && !getRestoredLockTs(cardId)) {
                     out[String(cardId)] = numTs;
                 }
             }
@@ -535,10 +595,9 @@
         function ensurePlayerTombstones(p) {
             if (!p) return;
             p.deletedCardIds = normalizeDeletedCardIds(p.deletedCardIds);
-            // Seed tombstones from existing deletedCards if any are missing
             if (Array.isArray(p.deletedCards)) {
                 p.deletedCards.forEach(dc => {
-                    if (dc && dc.id) {
+                    if (dc && dc.id && !getRestoredLockTs(dc.id)) {
                         const ts = Number(dc.deletedAt) || Date.now();
                         if (!p.deletedCardIds[dc.id] || ts > p.deletedCardIds[dc.id]) {
                             p.deletedCardIds[dc.id] = ts;
@@ -552,6 +611,7 @@
             const mapB = normalizeDeletedCardIds(b);
             const merged = { ...mapA };
             for (const [id, ts] of Object.entries(mapB)) {
+                if (getRestoredLockTs(id)) continue;
                 if (!merged[id] || ts > merged[id]) merged[id] = ts;
             }
             return merged;
@@ -563,11 +623,12 @@
                 const cards = Array.isArray(dk.cards) ? dk.cards : [];
                 const filtered = cards.filter(c => {
                     if (!c || !c.id) return false;
+                    const lockTs = getRestoredLockTs(c.id);
+                    if (lockTs) return true;
                     const tombTs = tombstones[c.id];
                     if (!tombTs) return true;
-                    const cardUpdatedAt = Number(c.updatedAt) || 0;
-                    // Keep only if the card was explicitly re-added/edited AFTER the tombstone
-                    return cardUpdatedAt > tombTs;
+                    const cardTs = Math.max(Number(c.updatedAt) || 0, Number(c.restoredAt) || 0);
+                    return cardTs > tombTs;
                 });
                 return { ...dk, cards: filtered };
             });
@@ -724,6 +785,7 @@
         const renameDeckBtn = document.getElementById('rename-deck-btn');
         const deleteDeckBtn = document.getElementById('delete-deck-btn');
         const compressExistingImagesBtn = document.getElementById('compress-existing-images-btn');
+        const clearBase64ImagesBtn = document.getElementById('clear-base64-images-btn');
         const copySourceStudentSelect = document.getElementById('copy-source-student-select');
         const copySourceDeckSelect = document.getElementById('copy-source-deck-select');
         const copySourceControls = document.getElementById('copy-source-controls');
@@ -804,44 +866,6 @@
         let isFlushingCloudQueue = false;
         let cloudSaveTimer = null;
         let dailyActivityMap = {};
-
-        // --- Core Game State & Audio Variables ---
-        let isRunning = false;
-        let isPaused = false;
-        let isCountingDown = false;
-        let countdownTimer = null;
-        let score = 0;
-        let lives = 3;
-        let correctStreak = 0;
-        let keyStreak = 0;
-        let heartStreak = 0;
-        let waveCount = 1;
-        let waveSpawnPending = false;
-        let baseSpeed = 16;
-        let speed = 16;
-        let distanceTraveled = 0;
-        let announcedNewDistRecord = false;
-        let currentLane = 1;
-        let playerY = 0;
-        let velocityY = 0;
-        let isJumping = false;
-        let duckTimer = 0;
-        let invulnTimer = 0;
-        let runCycle = 0;
-        let lastStepPhase = -1;
-        let currentTargetLane = 1;
-        let currentTargetWord = null;
-        let activeGates = [];
-        let activeObstacles = [];
-        let activeKeys = [];
-
-        // --- Audio State Variables ---
-        let audioCtx = null;
-        let musicInterval = null;
-        let musicStep = 0;
-        let selectedTrack = 0;
-        let isMusicMuted = false;
-        let isSfxEnabled = true;
 
         // --- Single Clean Top-Level Feedback Banner ---
         function showFeedback(text, colorClass = 'border-emerald-400', durationMs = 1800) {
@@ -955,10 +979,9 @@
             return Array.isArray(arr) ? arr.map((c, idx) => {
                 let img = String(c.img || '').trim();
                 if (img.startsWith('data:') && img.length > 90000) {
-                    console.warn('Stripped oversized data image for card:', c.he, 'length:', img.length);
                     img = '';
                 }
-                return {
+                const card = {
                     id: c.id || ('c_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
                     he: String(c.he || '').trim(),
                     en: String(c.en || '').trim(),
@@ -966,6 +989,9 @@
                     active: c.active !== false,
                     updatedAt: Number(c.updatedAt) || 0
                 };
+                if (c.restoredAt) card.restoredAt = Number(c.restoredAt) || 0;
+                if (c.deckId) card.deckId = String(c.deckId);
+                return card;
             }).filter(c => c.he) : [];
         }
 
@@ -976,13 +1002,15 @@
             const decks = playerObj.decks.map(d => ({
                 id: String(d.id || ('deck_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))),
                 name: String(d.name || 'Default Deck').trim(),
+                updatedAt: Number(d.updatedAt) || Number(playerObj.updatedAt) || Date.now(),
                 cards: sanitizeCardsList(d.cards).filter(c => {
+                    if (getRestoredLockTs(c.id)) return true;
                     const ts = tombstones[c.id];
-                    return !ts || (Number(c.updatedAt) || 0) > ts;
+                    const cardTs = Math.max(Number(c.updatedAt) || 0, Number(c.restoredAt) || 0);
+                    return !ts || cardTs > ts;
                 })
             }));
             const activeDeckId = decks.some(d => d.id === playerObj.activeDeckId) ? playerObj.activeDeckId : decks[0].id;
-            // Strip base64 data images from recycling bin cards; keep https URLs intact
             const deletedCards = pruneExpiredDeletedCards(playerObj.deletedCards).map((c, idx) => {
                 let img = String(c.img || '').trim();
                 if (img.startsWith('data:')) img = '';
@@ -992,7 +1020,8 @@
                     en: String(c.en || '').trim(),
                     img,
                     active: c.active !== false,
-                    deletedAt: Number(c.deletedAt) || Date.now()
+                    deletedAt: Number(c.deletedAt) || Date.now(),
+                    deckId: c.deckId ? String(c.deckId) : activeDeckId
                 };
             });
             return {
@@ -1068,26 +1097,33 @@
             setSyncStatus(pendingCloudQueue.length === 0 ? '☁️ Backed up to cloud' : `⏳ Offline queued (${pendingCloudQueue.length})`);
         }
 
-        async function savePlayerToCloud(playerObj) {
-            if (!playerObj) return;
+        // Dedicated non-debounced direct cloud write path with error surfacing
+        async function writePlayerDirectToCloud(playerObj, reasonLabel = 'Cloud save') {
+            if (!playerObj) return false;
             const safePlayer = sanitizePlayerForCloud(playerObj);
             const docId = playerDocId(safePlayer.name);
             if (!cloudReady || !cloudUser || !db) {
                 enqueueCloudOp({ kind: 'player', id: docId, payload: safePlayer });
-                return;
+                return false;
             }
             setSyncStatus('☁️ Saving...');
             try {
                 await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'players', docId), safePlayer);
                 removeQueuedCloudOp('player', docId);
                 setSyncStatus('☁️ Backed up to cloud');
+                return true;
             } catch (err) {
                 const errMsg = (err && (err.message || err.code)) ? (err.message || err.code) : String(err);
-                console.error('Firestore savePlayerToCloud error:', err);
+                console.error(`Firestore ${reasonLabel} error:`, err);
                 setSyncStatus(`⚠️ Sync failed: ${errMsg}`);
-                showFeedback(`⚠️ Cloud save failed: ${errMsg}`, 'border-rose-400', 8000);
+                showFeedback(`⚠️ ${reasonLabel} failed: ${errMsg}`, 'border-rose-400', 8000);
                 enqueueCloudOp({ kind: 'player', id: docId, payload: safePlayer });
+                return false;
             }
+        }
+
+        async function savePlayerToCloud(playerObj) {
+            return writePlayerDirectToCloud(playerObj, 'Cloud save');
         }
         async function deletePlayerFromCloud(name) {
             const docId = playerDocId(name);
@@ -1136,6 +1172,59 @@
             } catch (e) { enqueueCloudOp({ kind: 'pin', id: 'teacher', payload }); }
         }
 
+        function mergeDecksWithRestoreLock(localDecks, cloudDecks, mergedTombstones) {
+            const localMap = new Map((Array.isArray(localDecks) ? localDecks : []).map(d => [d.id, d]));
+            const cloudMap = new Map((Array.isArray(cloudDecks) ? cloudDecks : []).map(d => [d.id, d]));
+            const allIds = new Set([...cloudMap.keys(), ...localMap.keys()]);
+            const merged = [];
+
+            for (const deckId of allIds) {
+                const cd = cloudMap.get(deckId);
+                const ld = localMap.get(deckId);
+                if (!cd && ld) {
+                    merged.push(ld);
+                    continue;
+                }
+                if (cd && !ld) {
+                    merged.push(cd);
+                    continue;
+                }
+                const deckUpdated = Math.max(Number(cd.updatedAt) || 0, Number(ld.updatedAt) || 0);
+                const baseDeck = (Number(ld.updatedAt) || 0) > (Number(cd.updatedAt) || 0) ? ld : cd;
+                const cardsById = new Map();
+
+                for (const c of (cd.cards || [])) {
+                    cardsById.set(c.id, { ...c });
+                }
+                for (const c of (ld.cards || [])) {
+                    const existing = cardsById.get(c.id);
+                    const lockTs = getRestoredLockTs(c.id);
+                    const cTs = Math.max(Number(c.updatedAt) || 0, Number(c.restoredAt) || 0);
+                    const eTs = existing ? Math.max(Number(existing.updatedAt) || 0, Number(existing.restoredAt) || 0) : 0;
+                    if (lockTs || !existing || cTs >= eTs) {
+                        cardsById.set(c.id, { ...c });
+                    }
+                }
+
+                const filteredCards = Array.from(cardsById.values()).filter(c => {
+                    if (!c || !c.id) return false;
+                    if (getRestoredLockTs(c.id)) return true;
+                    const tombTs = mergedTombstones[c.id];
+                    if (!tombTs) return true;
+                    const cardTs = Math.max(Number(c.updatedAt) || 0, Number(c.restoredAt) || 0);
+                    return cardTs > tombTs;
+                });
+
+                merged.push({
+                    ...baseDeck,
+                    id: deckId,
+                    updatedAt: deckUpdated,
+                    cards: filteredCards
+                });
+            }
+            return merged;
+        }
+
         async function initCloudSync() {
             const firebaseConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
                 ? JSON.parse(__firebase_config)
@@ -1179,6 +1268,7 @@
                             const rawDecks = Array.isArray(data.decks) ? data.decks.map(dk => ({
                                 id: String(dk.id || ('deck_' + Math.random().toString(36).slice(2, 6))),
                                 name: String(dk.name || 'Default Deck').trim(),
+                                updatedAt: Number(dk.updatedAt) || Number(data.updatedAt) || 0,
                                 cards: sanitizeCardsList(dk.cards)
                             })) : null;
                             const pObj = {
@@ -1207,19 +1297,33 @@
                             const localP = localById.get(docId);
                             const hasQueuedWrite = pendingCloudQueue.some(op => op.kind === 'player' && op.id === docId);
                             const mergedTombstones = mergeDeletedCardIds(localP?.deletedCardIds, cp.deletedCardIds);
-                            cp.deletedCardIds = mergedTombstones;
-                            cp.decks = applyTombstonesToDecks(cp.decks, mergedTombstones);
-                            const activeDeckC = cp.decks.find(dk => dk.id === cp.activeDeckId) || cp.decks[0];
-                            cp.cards = activeDeckC ? activeDeckC.cards : [];
 
-                            if (localP && (hasQueuedWrite || (Number(localP.updatedAt) || 0) > (Number(cp.updatedAt) || 0))) {
-                                localP.deletedCardIds = mergedTombstones;
-                                localP.decks = applyTombstonesToDecks(localP.decks, mergedTombstones);
-                                const activeDeckL = localP.decks.find(dk => dk.id === localP.activeDeckId) || localP.decks[0];
-                                localP.cards = activeDeckL ? activeDeckL.cards : [];
-                                return localP;
-                            }
-                            return cp;
+                            const mergedDecks = localP
+                                ? mergeDecksWithRestoreLock(localP.decks, cp.decks, mergedTombstones)
+                                : applyTombstonesToDecks(cp.decks, mergedTombstones);
+
+                            const localUpdated = Number(localP?.updatedAt) || 0;
+                            const cloudUpdated = Number(cp.updatedAt) || 0;
+                            const useLocalMeta = localP && (hasQueuedWrite || localUpdated > cloudUpdated);
+
+                            const target = useLocalMeta ? localP : cp;
+                            target.decks = mergedDecks;
+                            target.deletedCardIds = mergedTombstones;
+                            target.activeDeckId = mergedDecks.some(d => d.id === target.activeDeckId)
+                                ? target.activeDeckId
+                                : (mergedDecks[0]?.id || cp.activeDeckId);
+
+                            // Remove any locally restored card IDs from deletedCards
+                            const restoredSet = new Set();
+                            mergedDecks.forEach(d => (d.cards || []).forEach(c => {
+                                if (getRestoredLockTs(c.id)) restoredSet.add(c.id);
+                            }));
+                            const baseDeleted = useLocalMeta ? (localP.deletedCards || []) : (cp.deletedCards || []);
+                            target.deletedCards = pruneExpiredDeletedCards(baseDeleted).filter(dc => !restoredSet.has(dc.id));
+
+                            const activeDeckT = mergedDecks.find(dk => dk.id === target.activeDeckId) || mergedDecks[0];
+                            target.cards = activeDeckT ? activeDeckT.cards : [];
+                            return target;
                         });
                         if (!players.some(p => p.name === currentPlayerName)) currentPlayerName = players[0].name;
                         try {
@@ -1330,6 +1434,7 @@
                                 decks: Array.isArray(p.decks) ? p.decks.map(dk => ({
                                     id: String(dk.id || ('deck_' + Math.random().toString(36).slice(2, 6))),
                                     name: String(dk.name || 'Default Deck').trim(),
+                                    updatedAt: Number(dk.updatedAt) || Number(p.updatedAt) || 0,
                                     cards: sanitizeCardsList(dk.cards)
                                 })) : null,
                                 cards: sanitizeCardsList(p.cards),
@@ -1386,7 +1491,13 @@
             players.forEach(p => syncActiveDeckFromCards(p));
             const toSync = targetPlayer ? [targetPlayer] : [getCurrentPlayer()];
             const now = Date.now();
-            toSync.forEach(p => { if (p) p.updatedAt = now; });
+            toSync.forEach(p => {
+                if (p) {
+                    p.updatedAt = now;
+                    const ad = getActiveDeck(p);
+                    if (ad) ad.updatedAt = now;
+                }
+            });
             try {
                 localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
                 localStorage.setItem(STORAGE_TRASH_KEY, JSON.stringify(trashPlayers));
@@ -1397,11 +1508,11 @@
             }
             clearTimeout(cloudSaveTimer);
             if (immediate) {
-                toSync.forEach(p => { if (p) savePlayerToCloud(p); });
+                toSync.forEach(p => { if (p) writePlayerDirectToCloud(p, 'Immediate save'); });
                 flushCloudQueue();
             } else {
                 cloudSaveTimer = setTimeout(() => {
-                    toSync.forEach(p => { if (p) savePlayerToCloud(p); });
+                    toSync.forEach(p => { if (p) writePlayerDirectToCloud(p, 'Cloud save'); });
                     flushCloudQueue();
                 }, 120);
             }
@@ -1819,14 +1930,16 @@
                 });
                 row.querySelector('.del-card-btn').addEventListener('click', () => {
                     const now = Date.now();
+                    localRestoredIds.delete(String(c.id));
                     ensurePlayerTombstones(p);
                     p.deletedCardIds[c.id] = now;
                     activeDeck.cards = (activeDeck.cards || []).filter(x => x.id !== c.id);
+                    activeDeck.updatedAt = now;
                     p.cards = activeDeck.cards.slice();
                     if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
                     p.deletedCards = p.deletedCards.filter(x => x.id !== c.id);
                     const binImg = String(c.img || '').trim().startsWith('data:') ? '' : String(c.img || '').trim();
-                    p.deletedCards.unshift({ ...c, img: binImg, deletedAt: now });
+                    p.deletedCards.unshift({ ...c, img: binImg, deletedAt: now, deckId: activeDeck.id });
                     p.updatedAt = now;
                     savePlayers(p, true);
                     renderManageCards();
@@ -1855,24 +1968,50 @@
                         </div>
                         <button class="restore-card-btn px-2 py-1 bg-emerald-500 hover:bg-emerald-400 text-white rounded-lg text-[11px] font-bold">♻️ Restore</button>
                         <button class="perm-del-card-btn px-2 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[11px] font-bold">✕</button>`;
-                    trow.querySelector('.restore-card-btn').addEventListener('click', () => {
+                    trow.querySelector('.restore-card-btn').addEventListener('click', async () => {
                         const now = Date.now();
                         const restored = p.deletedCards.splice(idx, 1)[0];
+                        if (!restored) return;
                         delete restored.deletedAt;
                         restored.updatedAt = now;
+                        restored.restoredAt = now;
+                        restored.active = restored.active !== false;
+
+                        // Remove tombstone and lock restore ID against racing snapshots
                         ensurePlayerTombstones(p);
-                        delete p.deletedCardIds[restored.id];
-                        activeDeck.cards = Array.isArray(activeDeck.cards) ? activeDeck.cards : [];
-                        activeDeck.cards.push(restored);
-                        p.cards = activeDeck.cards.slice();
+                        delete p.deletedCardIds[String(restored.id)];
+                        lockRestoredCardId(restored.id, now);
+
+                        // Choose target deck (matching deckId if present, else activeDeck, else first deck)
+                        const targetDeck = p.decks.find(d => d.id === restored.deckId) || activeDeck || p.decks[0];
+                        targetDeck.cards = (Array.isArray(targetDeck.cards) ? targetDeck.cards : []).filter(x => x.id !== restored.id);
+                        targetDeck.cards.push(restored);
+                        targetDeck.updatedAt = now;
+
+                        if (targetDeck.id === p.activeDeckId) {
+                            p.cards = targetDeck.cards.slice();
+                        }
                         p.updatedAt = now;
-                        savePlayers(p, true); renderManageCards(); renderPlayerList();
-                        showFeedback('♻️ Card restored to deck', 'border-emerald-400');
+
+                        try {
+                            localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
+                            localStorage.setItem(STORAGE_TRASH_KEY, JSON.stringify(trashPlayers));
+                        } catch (e) {}
+
+                        renderManageCards();
+                        renderPlayerList();
+                        const ok = await writePlayerDirectToCloud(p, 'Restore card');
+                        if (ok) {
+                            showFeedback(`♻️ Restored "${restored.he}" to "${targetDeck.name}"`, 'border-emerald-400');
+                        }
                     });
                     trow.querySelector('.perm-del-card-btn').addEventListener('click', () => {
                         const removed = p.deletedCards.splice(idx, 1)[0];
-                        ensurePlayerTombstones(p);
-                        if (removed && removed.id) p.deletedCardIds[removed.id] = Date.now();
+                        if (removed && removed.id) {
+                            localRestoredIds.delete(String(removed.id));
+                            ensurePlayerTombstones(p);
+                            p.deletedCardIds[removed.id] = Date.now();
+                        }
                         p.updatedAt = Date.now();
                         savePlayers(p, true); renderManageCards();
                     });
@@ -3129,8 +3268,9 @@
             }
             const p = getManagedPlayer();
             ensurePlayerDecks(p);
-            const newId = 'deck_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-            p.decks.push({ id: newId, name, cards: [] });
+            const now = Date.now();
+            const newId = 'deck_' + now + '_' + Math.random().toString(36).slice(2, 6);
+            p.decks.push({ id: newId, name, updatedAt: now, cards: [] });
             p.activeDeckId = newId;
             p.cards = p.decks[p.decks.length - 1].cards;
             newDeckInput.value = '';
@@ -3154,6 +3294,7 @@
                 return;
             }
             activeDeck.name = newName;
+            activeDeck.updatedAt = Date.now();
             savePlayers(p, true);
             renderManageCards();
             renderPlayerList();
@@ -3179,9 +3320,10 @@
             if (removedCards.length > 0) {
                 if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
                 removedCards.forEach(c => {
+                    localRestoredIds.delete(String(c.id));
                     p.deletedCardIds[c.id] = now;
                     const binImg = String(c.img || '').trim().startsWith('data:') ? '' : String(c.img || '').trim();
-                    p.deletedCards.unshift({ ...c, img: binImg, deletedAt: now });
+                    p.deletedCards.unshift({ ...c, img: binImg, deletedAt: now, deckId: activeDeck.id });
                 });
             }
             p.decks = p.decks.filter(d => d.id !== activeDeck.id);
@@ -3196,6 +3338,8 @@
 
         // One-time Compress Existing Images button
         compressExistingImagesBtn?.addEventListener('click', async () => {
+            const p = getManagedPlayer();
+            ensurePlayerDecks(p);
             let compressedCount = 0;
             let bytesSaved = 0;
             const loadImg = (src) => new Promise((resolve) => {
@@ -3206,31 +3350,62 @@
             });
             compressExistingImagesBtn.disabled = true;
             compressExistingImagesBtn.textContent = '⏳ Compressing...';
-            for (const pl of players) {
-                ensurePlayerDecks(pl);
-                for (const d of pl.decks) {
-                    for (const c of (d.cards || [])) {
-                        if (c.img && c.img.startsWith('data:image/') && c.img.length > 50000) {
-                            const im = await loadImg(c.img);
-                            if (im) {
-                                const before = c.img.length;
-                                const afterUrl = compressImageElementToJpeg(im);
-                                if (afterUrl.length < before) {
-                                    bytesSaved += (before - afterUrl.length);
-                                    c.img = afterUrl;
-                                    c.updatedAt = Date.now();
-                                    compressedCount++;
-                                }
+            for (const d of p.decks) {
+                for (const c of (d.cards || [])) {
+                    if (c.img && c.img.startsWith('data:image/') && c.img.length > 50000) {
+                        const im = await loadImg(c.img);
+                        if (im) {
+                            const before = c.img.length;
+                            const afterUrl = compressImageElementToJpeg(im);
+                            if (afterUrl.length < before) {
+                                bytesSaved += (before - afterUrl.length);
+                                c.img = afterUrl;
+                                c.updatedAt = Date.now();
+                                compressedCount++;
                             }
                         }
                     }
                 }
             }
-            savePlayers(null, true);
+            savePlayers(p, true);
             renderManageCards();
             compressExistingImagesBtn.disabled = false;
             compressExistingImagesBtn.textContent = '🗜️ Compress Existing Images';
-            showFeedback(`🗜️ Compressed ${compressedCount} image(s), saved ~${Math.round(bytesSaved / 1024)} KB!`, 'border-emerald-400');
+            showFeedback(`🗜️ Compressed ${compressedCount} image(s) for ${p.name}, saved ~${Math.round(bytesSaved / 1024)} KB!`, 'border-emerald-400');
+        });
+
+        // Clear Base64 Images button (keeps https:// URLs, words, decks, and recycling bin structure)
+        clearBase64ImagesBtn?.addEventListener('click', async () => {
+            const p = getManagedPlayer();
+            ensurePlayerDecks(p);
+            const now = Date.now();
+            let clearedCount = 0;
+            for (const d of p.decks) {
+                for (const c of (d.cards || [])) {
+                    if (c.img && String(c.img).trim().startsWith('data:')) {
+                        gateImageCache.delete(String(c.img).trim());
+                        c.img = '';
+                        c.updatedAt = now;
+                        clearedCount++;
+                    }
+                }
+                d.updatedAt = now;
+            }
+            if (Array.isArray(p.deletedCards)) {
+                for (const dc of p.deletedCards) {
+                    if (dc.img && String(dc.img).trim().startsWith('data:')) {
+                        dc.img = '';
+                        clearedCount++;
+                    }
+                }
+            }
+            p.updatedAt = now;
+            try {
+                localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
+            } catch (e) {}
+            renderManageCards();
+            await writePlayerDirectToCloud(p, 'Clear Base64 Images');
+            showFeedback(`🧹 Cleared ${clearedCount} base64 image(s) for ${p.name} (URLs & words kept)`, 'border-emerald-400');
         });
 
         // Reorder Cards Modal wiring
@@ -3252,6 +3427,7 @@
             const p = getManagedPlayer();
             const activeDeck = getActiveDeck(p);
             activeDeck.cards = reorderDraftCards.slice();
+            activeDeck.updatedAt = Date.now();
             p.cards = activeDeck.cards;
             savePlayers(p, true);
             renderManageCards();
@@ -3291,6 +3467,7 @@
                 };
             }).filter(Boolean);
             activeDeck.cards = [...(Array.isArray(activeDeck.cards) ? activeDeck.cards : []), ...copies];
+            activeDeck.updatedAt = now;
             targetPlayer.cards = activeDeck.cards;
             savePlayers(targetPlayer, true);
             renderManageCards();
@@ -3319,11 +3496,13 @@
             ensurePlayerTombstones(p);
             if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
             (activeDeck.cards || []).forEach(c => {
+                localRestoredIds.delete(String(c.id));
                 p.deletedCardIds[c.id] = now;
                 const binImg = String(c.img || '').trim().startsWith('data:') ? '' : String(c.img || '').trim();
-                p.deletedCards.unshift({ ...c, img: binImg, deletedAt: now });
+                p.deletedCards.unshift({ ...c, img: binImg, deletedAt: now, deckId: activeDeck.id });
             });
             activeDeck.cards = [];
+            activeDeck.updatedAt = now;
             p.cards = [];
             p.updatedAt = now;
             savePlayers(p, true); renderManageCards(); renderPlayerList();
@@ -3353,6 +3532,7 @@
             const img = (uploadedImgData || cardImgInput.value.trim() || (cardImgPreview && !cardImgPreview.classList.contains('hidden') && cardImgPreview.src.startsWith('data:') ? cardImgPreview.src : ''));
             if (!he) return;
             const p = getManagedPlayer();
+            const activeDeck = getActiveDeck(p);
             const now = Date.now();
             ensurePlayerTombstones(p);
             if (editingCardId) {
@@ -3362,11 +3542,13 @@
                     if (oldImg && oldImg !== img) gateImageCache.delete(oldImg);
                     target.he = he; target.en = en; target.img = img; target.updatedAt = now;
                     delete p.deletedCardIds[target.id];
+                    lockRestoredCardId(target.id, now);
                 }
             } else {
                 const newId = 'c_' + now + '_' + Math.random().toString(36).slice(2, 6);
                 p.cards.push({ id: newId, he, en, img, active: true, updatedAt: now });
             }
+            activeDeck.updatedAt = now;
             p.updatedAt = now;
             syncActiveDeckFromCards(p);
             resetCardForm();
@@ -3498,6 +3680,7 @@
             } else {
                 activeDeck.cards = [...(Array.isArray(activeDeck.cards) ? activeDeck.cards : []), ...withIds];
             }
+            activeDeck.updatedAt = now;
             p.cards = activeDeck.cards;
             p.updatedAt = now;
             const importedCount = withIds.length;
