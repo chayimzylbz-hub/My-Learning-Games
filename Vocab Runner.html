@@ -1055,7 +1055,11 @@
                         cloudUser = cred.user;
                     }
                 } catch (authErr) {
-                    cloudUser = { uid: 'direct' };
+                    console.warn('Firebase auth failed:', authErr);
+                    cloudUser = null;
+                    cloudReady = false;
+                    setSyncStatus('⚠️ Offline — sign-in blocked (local only)');
+                    return;
                 }
                 cloudReady = true;
                 setSyncStatus('☁️ Connected — syncing...');
@@ -1672,7 +1676,7 @@
                     <button class="del-card-btn px-2 py-1 bg-rose-100 text-rose-800 rounded-lg text-[11px] font-bold">Del</button>`;
                 row.querySelector('.toggle-active-cb').addEventListener('change', (e) => {
                     c.active = e.target.checked;
-                    savePlayers(); renderManageCards(); renderPlayerList();
+                    savePlayers(p); renderManageCards(); renderPlayerList();
                 });
                 row.querySelector('.edit-card-btn').addEventListener('click', () => {
                     editingCardId = c.id; uploadedImgData = '';
@@ -1694,9 +1698,7 @@
                     syncActiveDeckFromCards(p);
                     if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
                     p.deletedCards.unshift({ ...c, deletedAt: Date.now() });
-                    clearTimeout(cloudSaveTimer);
-                    savePlayers();
-                    savePlayerToCloud(p);
+                    savePlayers(p);
                     renderManageCards();
                     renderPlayerList();
                     showFeedback('♻️ Card moved to Recycling Bin', 'border-amber-400');
@@ -1728,7 +1730,11 @@
                         delete restored.deletedAt;
                         p.cards.push(restored);
                         syncActiveDeckFromCards(p);
-                        savePlayers(); renderManageCards(); renderPlayerList();
+                        savePlayers(p); renderManageCards(); renderPlayerList();
+                    });
+                    trow.querySelector('.perm-del-card-btn').addEventListener('click', () => {
+                        p.deletedCards.splice(idx, 1);
+                        savePlayers(p); renderManageCards();
                     });
                     trow.querySelector('.perm-del-card-btn').addEventListener('click', () => {
                         p.deletedCards.splice(idx, 1);
@@ -2968,7 +2974,7 @@
                 p.activeDeckId = chosen.id;
                 p.cards = chosen.cards;
                 resetCardForm();
-                savePlayers();
+                savePlayers(p);
                 renderManageCards();
                 renderPlayerList();
             }
@@ -2993,7 +2999,7 @@
             p.cards = p.decks[p.decks.length - 1].cards;
             newDeckInput.value = '';
             resetCardForm();
-            savePlayers();
+            savePlayers(p);
             renderManageCards();
             renderPlayerList();
             showFeedback(`📚 Created deck "${name}" for ${p.name}`, 'border-indigo-400');
@@ -3012,7 +3018,7 @@
                 return;
             }
             activeDeck.name = newName;
-            savePlayers();
+            savePlayers(p);
             renderManageCards();
             renderPlayerList();
             showFeedback(`✏️ Renamed deck to "${newName}"`, 'border-indigo-400');
@@ -3040,7 +3046,7 @@
             p.activeDeckId = p.decks[0].id;
             p.cards = p.decks[0].cards;
             resetCardForm();
-            savePlayers();
+            savePlayers(p);
             renderManageCards();
             renderPlayerList();
             showFeedback(`🗑️ Deleted deck "${activeDeck.name}"${removedCards.length ? ' (cards moved to Recycling Bin)' : ''}`, 'border-amber-400');
@@ -3104,7 +3110,7 @@
             const activeDeck = getActiveDeck(p);
             activeDeck.cards = reorderDraftCards.slice();
             p.cards = activeDeck.cards;
-            savePlayers();
+            savePlayers(p);
             renderManageCards();
             renderPlayerList();
             reorderModal?.classList.add('hidden');
@@ -3141,9 +3147,7 @@
             }).filter(Boolean);
             activeDeck.cards = [...(Array.isArray(activeDeck.cards) ? activeDeck.cards : []), ...copies];
             targetPlayer.cards = activeDeck.cards;
-            clearTimeout(cloudSaveTimer);
-            savePlayers();
-            savePlayerToCloud(targetPlayer);
+            savePlayers(targetPlayer);
             renderManageCards();
             renderPlayerList();
             showFeedback(`✅ Copied ${copies.length} independent card(s) into "${activeDeck.name}"!`, 'border-sky-400');
@@ -3153,13 +3157,13 @@
             const p = getManagedPlayer();
             p.cards.forEach(c => c.active = true);
             syncActiveDeckFromCards(p);
-            savePlayers(); renderManageCards(); renderPlayerList();
+            savePlayers(p); renderManageCards(); renderPlayerList();
         });
         deselectAllCardsBtn?.addEventListener('click', () => {
             const p = getManagedPlayer();
             p.cards.forEach(c => c.active = false);
             syncActiveDeckFromCards(p);
-            savePlayers(); renderManageCards(); renderPlayerList();
+            savePlayers(p); renderManageCards(); renderPlayerList();
         });
         document.getElementById('reset-deck-btn')?.addEventListener('click', () => {
             const p = getManagedPlayer();
@@ -3168,7 +3172,7 @@
             p.cards.forEach(c => p.deletedCards.unshift({ ...c, deletedAt: Date.now() }));
             activeDeck.cards = [];
             p.cards = activeDeck.cards;
-            savePlayers(); renderManageCards(); renderPlayerList();
+            savePlayers(p); renderManageCards(); renderPlayerList();
             showFeedback(`♻️ Cleared "${activeDeck.name}" (cards moved to Recycling Bin)`, 'border-amber-400');
         });
 
@@ -3207,9 +3211,7 @@
             }
             syncActiveDeckFromCards(p);
             resetCardForm();
-            clearTimeout(cloudSaveTimer);
-            savePlayers();
-            savePlayerToCloud(p);
+            savePlayers(p);
             renderManageCards();
             renderPlayerList();
             if (cardPasteZone) cardPasteZone.textContent = '📋 Click here & press Ctrl+V / Cmd+V to paste an image from Google';
@@ -3342,7 +3344,7 @@
             batchInput.value = '';
             batchPreviewPanel.classList.add('hidden');
             updateBatchCount();
-            savePlayers();
+            savePlayers(p);
             renderManageCards();
             renderPlayerList();
             showFeedback(`✅ Imported ${importedCount} card(s) into "${activeDeck.name}"!`, 'border-emerald-400');
