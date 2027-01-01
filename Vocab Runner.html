@@ -1397,6 +1397,7 @@
             cardFormTitle.textContent = '➕ Add Single Card';
             cardCancelEditBtn.classList.add('hidden');
             cardHeInput.value = ''; cardEnInput.value = ''; cardImgInput.value = '';
+            if (cardFileInput) cardFileInput.value = '';
             cardImgPreview.classList.add('hidden'); cardImgPreview.src = '';
         }
 
@@ -1416,6 +1417,7 @@
 
         function processImageFileToCard(file) {
             if (!file) return;
+            if (cardPasteZone) cardPasteZone.textContent = '⏳ Processing image...';
             const reader = new FileReader();
             reader.onload = ev => {
                 const img = new Image();
@@ -1424,8 +1426,18 @@
                     cardImgInput.value = '';
                     cardImgPreview.src = uploadedImgData;
                     cardImgPreview.classList.remove('hidden');
+                    if (cardPasteZone) {
+                        cardPasteZone.textContent = `✅ Image ready (${Math.round(uploadedImgData.length / 1024)} KB)! Click Save Card.`;
+                    }
+                };
+                img.onerror = () => {
+                    uploadedImgData = '';
+                    if (cardPasteZone) cardPasteZone.textContent = '⚠️ Could not read that image file. Try another photo.';
                 };
                 img.src = ev.target.result;
+            };
+            reader.onerror = () => {
+                if (cardPasteZone) cardPasteZone.textContent = '⚠️ Could not load that image file.';
             };
             reader.readAsDataURL(file);
         }
@@ -3147,7 +3159,7 @@
         cardSaveBtn?.addEventListener('click', () => {
             const he = cardHeInput.value.trim();
             const en = cardEnInput.value.trim();
-            const img = (uploadedImgData || cardImgInput.value.trim());
+            const img = (uploadedImgData || cardImgInput.value.trim() || (cardImgPreview && !cardImgPreview.classList.contains('hidden') && cardImgPreview.src.startsWith('data:') ? cardImgPreview.src : ''));
             if (!he) return;
             const p = getManagedPlayer();
             if (editingCardId) {
@@ -3166,6 +3178,7 @@
             savePlayerToCloud(p);
             renderManageCards();
             renderPlayerList();
+            if (cardPasteZone) cardPasteZone.textContent = '📋 Click here & press Ctrl+V / Cmd+V to paste an image from Google';
             showFeedback('✅ Card saved!', 'border-emerald-400');
         });
 
