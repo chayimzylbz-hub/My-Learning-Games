@@ -518,37 +518,6 @@
             const now = Date.now();
             return list.filter(c => c && c.he && (now - (Number(c.deletedAt) || now)) < SEVEN_DAYS_MS);
         }
-        function deduplicateDeletedCards(list) {
-            const pruned = pruneExpiredDeletedCards(list);
-            const byId = new Map();
-            for (const c of pruned) {
-                const key = String(c.id || '').trim() || `${c.he}:::${c.en || ''}`;
-                const existing = byId.get(key);
-                if (!existing || (Number(c.deletedAt) || 0) >= (Number(existing.deletedAt) || 0)) {
-                    byId.set(key, { ...c, deletedAt: Number(c.deletedAt) || Date.now() });
-                }
-            }
-            return Array.from(byId.values()).sort((a, b) => (Number(b.deletedAt) || 0) - (Number(a.deletedAt) || 0));
-        }
-        function moveCardToBin(player, card) {
-            if (!player || !card) return;
-            ensurePlayerDecks(player);
-            const activeDeck = getActiveDeck(player);
-            const targetId = String(card.id || '');
-            const filterOut = (arr) => (Array.isArray(arr) ? arr : []).filter(c => {
-                if (!c) return false;
-                if (targetId && String(c.id || '') === targetId) return false;
-                return true;
-            });
-            activeDeck.cards = filterOut(activeDeck.cards);
-            player.cards = activeDeck.cards;
-            const currentBin = deduplicateDeletedCards(player.deletedCards).filter(c => {
-                if (!c) return false;
-                if (targetId && String(c.id || '') === targetId) return false;
-                return true;
-            });
-            player.deletedCards = [{ ...card, id: card.id || ('c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)), deletedAt: Date.now() }, ...currentBin];
-        }
 
         // --- Multi-Deck Helpers ---
         function ensurePlayerDecks(p) {
@@ -914,7 +883,7 @@
             }));
             const activeDeckId = decks.some(d => d.id === playerObj.activeDeckId) ? playerObj.activeDeckId : decks[0].id;
             const activeDeck = decks.find(d => d.id === activeDeckId) || decks[0];
-            const deletedCards = deduplicateDeletedCards(playerObj.deletedCards).map((c, idx) => {
+            const deletedCards = pruneExpiredDeletedCards(playerObj.deletedCards).map((c, idx) => {
                 let img = String(c.img || '').trim();
                 if (img.startsWith('data:') && img.length > 220000) img = '';
                 return {
@@ -926,12 +895,6 @@
                     deletedAt: Number(c.deletedAt) || Date.now()
                 };
             });
-            const deletedIds = new Set(deletedCards.map(c => String(c.id || '')).filter(Boolean));
-            const cleanDecks = decks.map(d => ({
-                ...d,
-                cards: (d.cards || []).filter(c => !deletedIds.has(String(c.id || '')))
-            }));
-            const cleanActiveDeck = cleanDecks.find(d => d.id === activeDeckId) || cleanDecks[0];
             return {
                 name: String(playerObj.name || 'Player').trim(),
                 highScore: Number(playerObj.highScore) || 0,
@@ -942,8 +905,8 @@
                 totalCorrect: Number(playerObj.totalCorrect) || 0,
                 updatedAt: Date.now(),
                 activeDeckId,
-                decks: cleanDecks,
-                cards: cleanActiveDeck.cards,
+                decks,
+                cards: activeDeck.cards,
                 deletedCards
             };
         }
@@ -990,10 +953,7 @@
                         await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'daily_activity', op.id), op.payload);
                     }
                     removeQueuedCloudOp(op.kind, op.id);
-                } catch (err) {
-                    console.warn('Retry flush failed for op:', op.kind, err);
-                    break;
-                }
+                } catch (err) { console.warn('Retry flush failed for op:', op.kind, err); }
             }
             isFlushingCloudQueue = false;
             setSyncStatus(pendingCloudQueue.length === 0 ? '☁️ Backed up to cloud' : `⏳ Offline queued (${pendingCloudQueue.length})`);
@@ -1092,16 +1052,9 @@
                 flushCloudQueue();
 
                 const playersCol = collection(db, 'artifacts', appId, 'public', 'data', 'players');
-                onSnapshot(playersCol, { includeMetadataChanges: true }, (snapshot) => {
-                    const pendingDocIds = new Set(
-                        pendingCloudQueue
-                            .filter(op => op.kind === 'player' || op.kind === 'delete_player')
-                            .map(op => op.id)
-                    );
+                onSnapshot(playersCol, (snapshot) => {
                     const cloudPlayers = [];
                     snapshot.forEach(d => {
-                        if (d.metadata && d.metadata.hasPendingWrites) return;
-                        if (pendingDocIds.has(d.id)) return;
                         const data = d.data();
                         if (data && data.name) {
                             const pObj = {
@@ -1110,9 +1063,6 @@
                                 bestDistance: Number(data.bestDistance) || 0,
                                 points: Number(data.points) || 0,
                                 keys: Number(data.keys) || 0,
-                                bestStreak: Number(data.bestStreak) || 0,
-                                totalCorrect: Number(data.totalCorrect) || 0,
-                                updatedAt: Number(data.updatedAt) || 0,
                                 activeDeckId: data.activeDeckId || null,
                                 decks: Array.isArray(data.decks) ? data.decks.map(dk => ({
                                     id: String(dk.id || ('deck_' + Math.random().toString(36).slice(2, 6))),
@@ -1120,36 +1070,16 @@
                                     cards: sanitizeCardsList(dk.cards)
                                 })) : null,
                                 cards: sanitizeCardsList(data.cards),
-                                deletedCards: deduplicateDeletedCards(Array.isArray(data.deletedCards) ? data.deletedCards : [])
+                                deletedCards: pruneExpiredDeletedCards(Array.isArray(data.deletedCards) ? data.deletedCards : [])
                             };
                             ensurePlayerDecks(pObj);
                             cloudPlayers.push(pObj);
                         }
                     });
                     const trashIds = new Set(trashPlayers.map(tp => playerDocId(tp.name)));
-                    const pendingDeletes = new Set(
-                        pendingCloudQueue.filter(op => op.kind === 'delete_player').map(op => op.id)
-                    );
-                    const filteredCloud = cloudPlayers.filter(p => {
-                        const pid = playerDocId(p.name);
-                        return !trashIds.has(pid) && !pendingDeletes.has(pid);
-                    });
+                    const filteredCloud = cloudPlayers.filter(p => !trashIds.has(playerDocId(p.name)));
                     if (filteredCloud.length > 0) {
-                        const localById = new Map(players.map(p => [playerDocId(p.name), p]));
-                        const merged = filteredCloud.map(cp => {
-                            const pid = playerDocId(cp.name);
-                            const lp = localById.get(pid);
-                            if (lp && (Number(lp.updatedAt) || 0) > (Number(cp.updatedAt) || 0) && pendingDocIds.has(pid)) {
-                                return lp;
-                            }
-                            return cp;
-                        });
-                        localById.forEach((lp, pid) => {
-                            if (pendingDocIds.has(pid) && !pendingDeletes.has(pid) && !merged.some(m => playerDocId(m.name) === pid)) {
-                                merged.push(lp);
-                            }
-                        });
-                        players = merged;
+                        players = filteredCloud;
                         if (!players.some(p => p.name === currentPlayerName)) currentPlayerName = players[0].name;
                         try {
                             localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
@@ -1161,18 +1091,8 @@
                             renderManagePlayers(); populateStudentSelect(); renderManageCards();
                         }
                     }
-                    const fromCache = snapshot.metadata && snapshot.metadata.fromCache;
-                    if (pendingCloudQueue.length > 0) {
-                        setSyncStatus(`⏳ Offline queued (${pendingCloudQueue.length})`);
-                    } else if (fromCache) {
-                        setSyncStatus('⚠️ Cached (checking connection...)');
-                    } else {
-                        setSyncStatus('☁️ Synced across devices');
-                    }
-                }, (err) => {
-                    console.warn('Players sync error:', err);
-                    setSyncStatus(pendingCloudQueue.length > 0 ? `⏳ Offline queued (${pendingCloudQueue.length})` : '⚠️ Sync paused (offline)');
-                });
+                    setSyncStatus('☁️ Synced across devices');
+                }, () => setSyncStatus('⚠️ Sync paused (offline)'));
 
                 const trashCol = collection(db, 'artifacts', appId, 'public', 'data', 'trash');
                 onSnapshot(trashCol, (snapshot) => {
@@ -1266,7 +1186,7 @@
                                     cards: sanitizeCardsList(dk.cards)
                                 })) : null,
                                 cards: sanitizeCardsList(p.cards),
-                                deletedCards: deduplicateDeletedCards(Array.isArray(p.deletedCards) ? p.deletedCards : [])
+                                deletedCards: pruneExpiredDeletedCards(Array.isArray(p.deletedCards) ? p.deletedCards : [])
                             };
                             ensurePlayerDecks(pObj);
                             return pObj;
@@ -1703,7 +1623,7 @@
             if (renameDeckInput) {
                 renameDeckInput.value = getActiveDeck(p).name;
             }
-            p.deletedCards = deduplicateDeletedCards(p.deletedCards);
+            p.deletedCards = pruneExpiredDeletedCards(p.deletedCards);
             const activeCount = getActiveCardsForPlayer(p).length;
             manageCardCount.textContent = p.cards.length;
             if (manageActiveCount) manageActiveCount.textContent = `${activeCount} active`;
@@ -1744,11 +1664,11 @@
                     setTimeout(() => cardHeInput.focus(), 180);
                 });
                 row.querySelector('.del-card-btn').addEventListener('click', () => {
-                    moveCardToBin(p, c);
-                    savePlayers();
-                    savePlayerToCloud(p);
-                    renderManageCards();
-                    renderPlayerList();
+                    p.cards = p.cards.filter(x => x.id !== c.id);
+                    syncActiveDeckFromCards(p);
+                    if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
+                    p.deletedCards.unshift({ ...c, deletedAt: Date.now() });
+                    savePlayers(); renderManageCards(); renderPlayerList();
                 });
                 manageCardsList.appendChild(row);
             });
@@ -1773,25 +1693,15 @@
                         <button class="restore-card-btn px-2 py-1 bg-emerald-500 hover:bg-emerald-400 text-white rounded-lg text-[11px] font-bold">♻️ Restore</button>
                         <button class="perm-del-card-btn px-2 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[11px] font-bold">✕</button>`;
                     trow.querySelector('.restore-card-btn').addEventListener('click', () => {
-                        const targetId = String(dc.id || '');
-                        p.deletedCards = deduplicateDeletedCards(p.deletedCards).filter(x => String(x.id || '') !== targetId);
-                        const restored = { ...dc };
+                        const restored = p.deletedCards.splice(idx, 1)[0];
                         delete restored.deletedAt;
-                        if (!p.cards.some(x => String(x.id || '') === targetId)) {
-                            p.cards.push(restored);
-                        }
+                        p.cards.push(restored);
                         syncActiveDeckFromCards(p);
-                        savePlayers();
-                        savePlayerToCloud(p);
-                        renderManageCards();
-                        renderPlayerList();
+                        savePlayers(); renderManageCards(); renderPlayerList();
                     });
                     trow.querySelector('.perm-del-card-btn').addEventListener('click', () => {
-                        const targetId = String(dc.id || '');
-                        p.deletedCards = deduplicateDeletedCards(p.deletedCards).filter(x => String(x.id || '') !== targetId);
-                        savePlayers();
-                        savePlayerToCloud(p);
-                        renderManageCards();
+                        p.deletedCards.splice(idx, 1);
+                        savePlayers(); renderManageCards();
                     });
                     manageCardTrashList.appendChild(trow);
                 });
@@ -3422,25 +3332,6 @@
             pinSaveMsg.className = 'text-xs font-bold text-center text-emerald-600';
             pinSaveMsg.textContent = '✅ PIN updated!';
         });
-
-        window.addEventListener('online', () => {
-            if (cloudReady && cloudUser && db) {
-                flushCloudQueue();
-            } else {
-                initCloudSync();
-            }
-        });
-        window.addEventListener('offline', () => {
-            setSyncStatus(pendingCloudQueue.length > 0 ? `⏳ Offline queued (${pendingCloudQueue.length})` : '⚠️ Offline (local changes saved)');
-        });
-        if (syncStatusEl) {
-            syncStatusEl.style.cursor = 'pointer';
-            syncStatusEl.title = 'Click to retry cloud sync';
-            syncStatusEl.addEventListener('click', () => {
-                if (cloudReady && cloudUser && db) flushCloudQueue();
-                else initCloudSync();
-            });
-        }
 
         loadState();
         loadCloudQueue();
