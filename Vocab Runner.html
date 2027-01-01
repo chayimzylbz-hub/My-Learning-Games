@@ -862,7 +862,10 @@
         function sanitizeCardsList(arr) {
             return Array.isArray(arr) ? arr.map((c, idx) => {
                 let img = String(c.img || '').trim();
-                if (img.startsWith('data:') && img.length > 150000) img = '';
+                if (img.startsWith('data:') && img.length > 120000) {
+                    console.warn(`Stripping oversized data image (${img.length} chars) from card "${c.he || ''}"`);
+                    img = '';
+                }
                 return {
                     id: c.id || ('c_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
                     he: String(c.he || '').trim(),
@@ -984,6 +987,7 @@
                 setSyncStatus('☁️ Backed up to cloud');
             } catch (err) {
                 enqueueCloudOp({ kind: 'player', id: docId, payload: safePlayer });
+                showFeedback('⚠️ Cloud save failed: ' + (err.message || 'Check connection/size'), 'border-rose-400');
             }
         }
         async function deletePlayerFromCloud(name) {
@@ -1441,15 +1445,15 @@
         }
 
         function compressImageElementToJpeg(img) {
-            const max = 400;
+            const max = 300;
             const scale = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
             const c = document.createElement('canvas');
             c.width = Math.max(1, Math.round((img.width || 1) * scale));
             c.height = Math.max(1, Math.round((img.height || 1) * scale));
             c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-            let dataUrl = c.toDataURL('image/jpeg', 0.72);
-            if (dataUrl.length > 200000) {
-                dataUrl = c.toDataURL('image/jpeg', 0.55);
+            let dataUrl = c.toDataURL('image/jpeg', 0.6);
+            if (dataUrl.length > 90000) {
+                dataUrl = c.toDataURL('image/jpeg', 0.45);
             }
             return dataUrl;
         }
@@ -3217,7 +3221,7 @@
             }
             syncActiveDeckFromCards(p);
             resetCardForm();
-            savePlayers(p);
+            savePlayers(p, true);
             renderManageCards();
             renderPlayerList();
             if (cardPasteZone) cardPasteZone.textContent = '📋 Click here & press Ctrl+V / Cmd+V to paste an image from Google';
