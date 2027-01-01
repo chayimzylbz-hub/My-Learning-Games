@@ -1022,6 +1022,24 @@
         }
       };
 
+      // Live listener so Daily Activity Log shows at-home progress from other devices
+      onSnapshot(collection(db, 'daily_activity'), (logSnap) => {
+        const cloudLogs = {};
+        logSnap.forEach(d => {
+          const data = d.data();
+          if (!data || !data.studentName || !data.dateKey) return;
+          if (data.game && data.game !== 'word_builder') return;
+          const norm = data.studentName.trim().toLowerCase();
+          if (!cloudLogs[norm]) cloudLogs[norm] = {};
+          cloudLogs[norm][data.dateKey] = data;
+        });
+        if (typeof window.mergeCloudDailyLogs === 'function') {
+          window.mergeCloudDailyLogs(cloudLogs);
+        }
+      }, (err) => {
+        console.warn('Daily activity listener error:', err);
+      });
+
       // Sync custom & deleted word-bank organization to Firestore so updates never wipe it
       window.saveWordBanksToCloud = async function (imported, deleted) {
         try {
@@ -1190,6 +1208,30 @@
     let pendingPromptTimer = null;
     let pendingSpeakTimer = null;
     let speechSessionId = 0;
+    let audioUnlocked = false;
+    function unlockMobileAudio() {
+      if (audioUnlocked) return;
+      audioUnlocked = true;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+          const buf = ctx.createBuffer(1, 1, 22050);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.start(0);
+        }
+      } catch (e) {}
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.getVoices();
+        }
+      } catch (e) {}
+    }
+    document.addEventListener('touchstart', unlockMobileAudio, { once: true, passive: true });
+    document.addEventListener('pointerdown', unlockMobileAudio, { once: true, passive: true });
     const AUDIO_CACHE_BUST = Date.now();
     const takeCache = {};
     function pickRandomTakeUrl(basePathWithoutExt) {
@@ -1227,31 +1269,8 @@
     }
 
     function speakText(text, rate = 0.88, onEnd = null) {
-      if (!soundEnabled || !('speechSynthesis' in window)) {
-        if (onEnd) onEnd();
-        return;
-      }
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.rate = rate;
-      if (!preferredVoice) preferredVoice = pickPreferredVoice();
-      if (preferredVoice) utter.voice = preferredVoice;
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        if (onEnd) onEnd();
-      };
-      if (onEnd) {
-        utter.onend = finish;
-        utter.onerror = finish;
-        setTimeout(finish, 1200);
-      }
-      try {
-        window.speechSynthesis.speak(utter);
-      } catch (e) {
-        finish();
-      }
+      // Browser TTS ("the woman's voice") is disabled so only your recorded audio plays.
+      if (onEnd) onEnd();
     }
 
     function playFeedbackMp3(fileKey, fallbackText, onEnd = null) {
@@ -1325,10 +1344,10 @@
     const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
     const CORRECT_FEEDBACK = [
-      'Awesome job!', 'You got it!', 'Way to go!', 'Super star!', 'Fantastic!',
-      'Hooray, that is right!', 'Nice work!', 'You nailed it!', 'Brilliant!', 'Spot on!',
-      'Spectacular!', 'High five!', 'Rock solid!', 'Terrific!', 'Bravo!',
-      'Sharp ears!', 'Boom, got it!', 'Champion!', 'Marvelous!', 'You crushed it!'
+      'Nice work.', 'That is correct.', 'Well done.', 'You got it.', 'Good job.',
+      'Right answer.', 'Spot on.', 'Clean work.', 'You nailed it.', 'Correct.',
+      'Solid job.', 'Very good.', 'Sharp ears.', 'Exactly right.', 'Nice job.',
+      'Way to go.', 'Great work.', 'You solved it.', 'Right on.', 'All set.'
     ];
 
     const ENCOURAGING_FEEDBACK = [
@@ -1656,6 +1675,9 @@
       if (typeof window.saveDailyLogToCloud === 'function') {
         window.saveDailyLogToCloud(studentName, dateKey, cur);
       }
+      if (dailyLogModal && dailyLogModal.classList.contains('open')) {
+        renderDailyLogModal();
+      }
     }
 
     function renderDailyLogModal() {
@@ -1711,119 +1733,6 @@
     if (closeDailyLogBtn) closeDailyLogBtn.addEventListener('click', () => dailyLogModal.classList.remove('open'));
     if (doneDailyLogBtn) doneDailyLogBtn.addEventListener('click', () => dailyLogModal.classList.remove('open'));
 
-    function playCorrectDing() {
-      if (!soundEnabled) return;
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, now);
-        osc.frequency.exponentialRampToValueAtTime(1320, now + 0.08);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.36);
-      } catch (e) {}
-    }
-
-    function playRoundCompleteChime() {
-      if (!soundEnabled) return;
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const now = ctx.currentTime;
-        // Uplifting 3-note major chord chime (C5 -> E5 -> G5 -> C6)
-        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'triangle';
-          const start = now + i * 0.1;
-          osc.frequency.setValueAtTime(freq, start);
-          gain.gain.setValueAtTime(0.001, start);
-          gain.gain.exponentialRampToValueAtTime(0.2, start + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(start);
-          osc.stop(start + 0.48);
-        });
-      } catch (e) {}
-    }
-
-    function showRoundCompleteScreen(bonusPts = 0) {
-      isTaskFinished = true;
-      document.querySelectorAll('.tile.dragging').forEach(el => el.remove());
-      playRoundCompleteChime();
-
-      // Clear the finished word so nothing lingers on the board
-      slotsRow.innerHTML = '';
-      slotsRow.style.display = 'none';
-      trayArea.innerHTML = '';
-      trayArea.style.display = 'none';
-
-      // Show a clean trophy card in place of the word picture
-      wordPicCard.innerHTML = '<span class="word-pic-emoji">🏆</span>';
-      feedbackEl.className = 'feedback ok';
-      feedbackEl.textContent = bonusPts > 0
-        ? `Round Complete! +${bonusPts} bonus pts for finishing in one sitting.`
-        : 'Round Complete! Ready for the next set?';
-
-      if (beginTaskBtn) beginTaskBtn.classList.add('hidden');
-      if (endRoundBtn) {
-        endRoundBtn.classList.add('hidden');
-        endRoundBtn.style.display = 'none';
-      }
-      hearWordBtn.classList.add('hidden');
-      checkWordBtn.classList.add('hidden');
-      nextWordBtn.classList.add('hidden');
-      playAgainBtn.classList.remove('hidden');
-    }
-
-    function showReadyToBeginScreen() {
-      hasTaskStarted = false;
-      isTaskFinished = false;
-      speechSessionId++;
-      if (activeAudio) {
-        activeAudio.pause();
-        activeAudio = null;
-      }
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      document.querySelectorAll('.tile.dragging').forEach(el => el.remove());
-
-      const stu = getActiveStudent();
-      const count = currentQueue.length || Math.max(1, Number(taskSize) || 10);
-      progressDisplay.textContent = currentMode === 'letter-id'
-        ? `${count} Letter${count === 1 ? '' : 's'} Ready`
-        : `${count} Word${count === 1 ? '' : 's'} Ready`;
-      wordPicCard.innerHTML = '<span class="word-pic-emoji">🎯</span>';
-      feedbackEl.className = 'feedback';
-      feedbackEl.textContent = `Working with ${stu.name} on ${modeDisplay.textContent}. Tap Begin when ready.`;
-
-      slotsRow.innerHTML = '';
-      slotsRow.style.display = 'none';
-      trayArea.innerHTML = '';
-      trayArea.style.display = 'none';
-
-      if (beginTaskBtn) beginTaskBtn.classList.remove('hidden');
-      if (endRoundBtn) {
-        endRoundBtn.classList.add('hidden');
-        endRoundBtn.style.display = 'none';
-      }
-      hearWordBtn.classList.add('hidden');
-      checkWordBtn.classList.add('hidden');
-      nextWordBtn.classList.add('hidden');
-      playAgainBtn.classList.add('hidden');
-    }
-
-    // Storage helpers
     function loadImageCache() {
       try {
         const raw = localStorage.getItem(IMAGE_CACHE_KEY);
@@ -1868,6 +1777,31 @@
       }
       if (myWordsModal && myWordsModal.classList.contains('open')) renderMyWordsModal();
       rebuildQueue();
+    };
+
+    window.mergeCloudCustomAudio = function (cloudMap) {
+      if (!cloudMap || typeof cloudMap !== 'object') return;
+      customCloudAudio = { ...customCloudAudio, ...cloudMap };
+      if (teacherRecordingsPane && teacherRecordingsPane.style.display !== 'none') {
+        renderRecordingsHub();
+      }
+    };
+
+    window.mergeCloudDailyLogs = function (cloudLogs) {
+      if (!cloudLogs || typeof cloudLogs !== 'object') return;
+      const local = loadDailyLogs();
+      Object.keys(cloudLogs).forEach(norm => {
+        if (!local[norm]) local[norm] = {};
+        Object.keys(cloudLogs[norm]).forEach(dateKey => {
+          const c = cloudLogs[norm][dateKey];
+          const l = local[norm][dateKey];
+          if (!l || (Number(c.lastActiveAt) || 0) >= (Number(l.lastActiveAt) || 0)) {
+            local[norm][dateKey] = c;
+          }
+        });
+      });
+      try { localStorage.setItem(DAILY_LOG_STORAGE_KEY, JSON.stringify(local)); } catch (e) {}
+      if (dailyLogModal && dailyLogModal.classList.contains('open')) renderDailyLogModal();
     };
 
     function loadStudentsFromStorage() {
@@ -2129,11 +2063,13 @@
     function getWordBankForCurrent() {
       if (vowelTeamOnly) return getEnabledVowelTeamWords();
       const key = getCurrentTaskKey();
+      const bankKey = (currentMode === 'cvc' && useDigraphs) ? 'digraph' : key;
+      const deleted = new Set(deletedWordsByLevel[bankKey] || deletedWordsByLevel[key] || []);
       const base = (currentMode === 'cvc' && useDigraphs)
         ? [...WORD_BANKS['digraph']]
         : (WORD_BANKS[key] ? [...WORD_BANKS[key]] : [...WORD_BANKS['cvc-1']]);
-      const imported = customImportedWords[key] || [];
-      let all = Array.from(new Set([...base, ...imported]));
+      const imported = customImportedWords[bankKey] || customImportedWords[key] || [];
+      let all = Array.from(new Set([...base, ...imported])).filter(w => !deleted.has(w));
       if (currentMode === 'cvc' && useDigraphs) {
         const dFiltered = all.filter(w => {
           for (const d of activeDigraphs) {
@@ -2365,45 +2301,66 @@
       hearWordBtn.textContent = currentMode === 'letter-id' ? '🔊 Hear Letter' : '🔊 Hear Word';
     }
 
-    function applyStudentToUI(stu) {
-      currentMode = stu.mode === 'digraph' ? 'cvc' : (stu.mode || 'cvc');
-      cvcLevel = stu.cvcLevel || 1;
-      activeVowels = new Set(Array.isArray(stu.activeVowels) && stu.activeVowels.length ? stu.activeVowels : ['A', 'E', 'I', 'O', 'U']);
-      useLowercase = stu.useLowercase !== false;
-      useMnemonics = Boolean(stu.useMnemonics);
-      useDigraphs = stu.mode === 'digraph' ? true : Boolean(stu.useDigraphs);
-      activeDigraphs = new Set(Array.isArray(stu.activeDigraphs) && stu.activeDigraphs.length ? stu.activeDigraphs : ['TH', 'SH', 'CH', 'QU']);
-      activeVowelTeams = stu.activeVowelTeams && typeof stu.activeVowelTeams === 'object'
-        ? { ouow: Boolean(stu.activeVowelTeams.ouow), auaw: Boolean(stu.activeVowelTeams.auaw), oioy: Boolean(stu.activeVowelTeams.oioy) }
-        : { ouow: false, auaw: false, oioy: false };
-      vowelTeamOnly = Boolean(stu.vowelTeamOnly);
-      vowelTeamFillMode = Boolean(stu.vowelTeamFillMode);
-      visibleStudentLevels = new Set(Array.isArray(stu.visibleStudentLevels) && stu.visibleStudentLevels.length ? stu.visibleStudentLevels : ALL_STUDENT_LEVELS);
-      showStudentSuffixToggle = stu.showStudentSuffixToggle !== false;
-      selectedStudentLevels = new Set(Array.isArray(stu.selectedStudentLevels) && stu.selectedStudentLevels.length ? stu.selectedStudentLevels : [currentMode === 'cvc' ? (useDigraphs ? 'digraph' : `cvc-${cvcLevel}`) : currentMode]);
-      for (const lvl of Array.from(selectedStudentLevels)) {
-        if (!visibleStudentLevels.has(lvl)) selectedStudentLevels.delete(lvl);
+    function speakWord(word, onEnd = null) {
+      const clean = String(word || '').trim().toLowerCase();
+      if (!soundEnabled || !clean) {
+        if (onEnd) onEnd();
+        return;
       }
-      if (selectedStudentLevels.size === 0) {
-        const firstVisible = Array.from(visibleStudentLevels)[0] || 'cvc-1';
-        selectedStudentLevels.add(firstVisible);
-        if (firstVisible === 'cvc-1' || firstVisible === 'cvc-2' || firstVisible === 'cvc-3') {
-          currentMode = 'cvc'; cvcLevel = Number(firstVisible.split('-')[1]); useDigraphs = false;
-        } else if (firstVisible === 'digraph') {
-          currentMode = 'cvc'; useDigraphs = true;
-        } else currentMode = firstVisible;
+      if (activeAudio) {
+        activeAudio.pause();
+        activeAudio = null;
       }
-      useSuffixMode = Boolean(stu.useSuffixMode);
-      letterChoicesCount = Math.min(5, Math.max(2, Number(stu.letterChoicesCount) || 3));
-      letterShuffle = Boolean(stu.letterShuffle);
-      shuffleByLevel = stu.shuffleByLevel && typeof stu.shuffleByLevel === 'object' ? { ...stu.shuffleByLevel } : {};
-      customLetterQueue = Array.isArray(stu.customLetterQueue) ? [...stu.customLetterQueue] : [];
-      taskSize = Math.max(1, Number(stu.taskSize) || 10);
-      if (taskSizeInput) taskSizeInput.value = String(taskSize);
-      updatePointsBadge();
-      updateModeUI();
-      rebuildQueue();
-      showReadyToBeginScreen();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+      const customKey = `word:${clean}`;
+      const customTakes = getCustomTakes(customKey);
+      const customSrc = customTakes.length ? pickStudentPinnedOrRandomTake(customKey, customTakes) : null;
+      const basePath = `audio/${encodeURIComponent(clean)}`;
+      const wordsSubPath = `audio/words/${encodeURIComponent(clean)}`;
+      const src = customSrc || pickRandomTakeUrl(basePath);
+
+      const audio = new Audio(src);
+      activeAudio = audio;
+      let finished = false;
+      let safetyTimer = null;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        if (safetyTimer) clearTimeout(safetyTimer);
+        if (activeAudio === audio) activeAudio = null;
+        if (onEnd) onEnd();
+      };
+      safetyTimer = setTimeout(done, 2500);
+      audio.onended = done;
+      audio.onerror = () => {
+        if (finished) return;
+        if (!customSrc && src.indexOf('audio/words/') === -1) {
+          // Also check audio/words/<word>.mp3 in case word clips are stored in that subfolder
+          const retry = new Audio(pickRandomTakeUrl(wordsSubPath));
+          activeAudio = retry;
+          retry.onended = done;
+          retry.onerror = () => {
+            console.warn('No recording found for word:', clean);
+            if (feedbackEl) {
+              feedbackEl.className = 'feedback gentle';
+              feedbackEl.textContent = `No recording yet for "${clean}" — record it in Recordings Hub.`;
+            }
+            done();
+          };
+          retry.play().catch(done);
+          return;
+        }
+        console.warn('Audio failed to play for word:', clean);
+        done();
+      };
+      audio.play().catch(() => {
+        if (finished) return;
+        finished = true;
+        if (safetyTimer) clearTimeout(safetyTimer);
+        if (activeAudio === audio) activeAudio = null;
+        done();
+      });
     }
 
     function speakLetterPrompt(letter) {
@@ -2415,8 +2372,10 @@
       }
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       const cloudKey = `letter:${clean}`;
-      if (customCloudAudio[cloudKey]) {
-        const audio = new Audio(customCloudAudio[cloudKey]);
+      const customTakes = getCustomTakes(cloudKey);
+      const customSrc = customTakes.length ? pickStudentPinnedOrRandomTake(cloudKey, customTakes) : null;
+      if (customSrc) {
+        const audio = new Audio(customSrc);
         activeAudio = audio;
         audio.play().catch(() => {
           if (activeAudio === audio) {
@@ -2465,21 +2424,23 @@
         btn.addEventListener('click', () => {
           const sel = btn.dataset.slevel;
           if (!visibleStudentLevels.has(sel)) return;
+          selectedStudentLevels = new Set([sel]);
           if (sel === 'letter-id') {
-            selectedStudentLevels = new Set(['letter-id']);
             currentMode = 'letter-id';
+          } else if (sel === 'cvc-1' || sel === 'cvc-2' || sel === 'cvc-3') {
+            currentMode = 'cvc';
+            cvcLevel = Number(sel.split('-')[1]);
+            useDigraphs = false;
+          } else if (sel === 'digraph') {
+            currentMode = 'cvc';
+            useDigraphs = true;
           } else {
-            selectedStudentLevels.delete('letter-id');
-            if (selectedStudentLevels.has(sel)) { if (selectedStudentLevels.size > 1) selectedStudentLevels.delete(sel); }
-            else selectedStudentLevels.add(sel);
-            const first = Array.from(selectedStudentLevels)[0];
-            if (first === 'cvc-1' || first === 'cvc-2' || first === 'cvc-3') {
-              currentMode = 'cvc'; cvcLevel = Number(first.split('-')[1]); useDigraphs = false;
-            } else if (first === 'digraph') {
-              currentMode = 'cvc'; useDigraphs = true;
-            } else currentMode = first;
+            currentMode = sel;
           }
-          syncActiveStudentState(); updateModeUI(); rebuildQueue(); loadCurrentWord();
+          syncActiveStudentState();
+          updateModeUI();
+          rebuildQueue();
+          showReadyToBeginScreen();
         });
       });
     }
@@ -2663,9 +2624,18 @@
               const cIdx = pickRandomIndex(CORRECT_FEEDBACK);
               feedbackEl.className = 'feedback ok';
               feedbackEl.textContent = CORRECT_FEEDBACK[cIdx];
+              const letterAdvanceTimer = setTimeout(() => {
+                if (!isTaskFinished) {
+                  currentIndex++;
+                  loadCurrentWord();
+                }
+              }, 2600);
               playFeedbackMp3(`correct_${cIdx}`, CORRECT_FEEDBACK[cIdx], () => {
-                currentIndex++;
-                loadCurrentWord();
+                clearTimeout(letterAdvanceTimer);
+                if (!isTaskFinished) {
+                  currentIndex++;
+                  loadCurrentWord();
+                }
               });
             } else {
               currentWordHadError = true;
@@ -2984,13 +2954,13 @@
           feedbackEl.className = 'feedback ok';
           feedbackEl.textContent = CORRECT_FEEDBACK[cIdx];
           checkWordBtn.classList.add('hidden');
-          // Advance immediately on a short timer so mobile audio stalls never freeze the round
+          // Advance once feedback finishes (with a generous safety timer so long calm clips aren't cut off)
           const advanceTimer = setTimeout(() => {
             if (!isTaskFinished) {
               currentIndex++;
               loadCurrentWord();
             }
-          }, 1400);
+          }, 2600);
           playFeedbackMp3(`correct_${cIdx}`, CORRECT_FEEDBACK[cIdx], () => {
             clearTimeout(advanceTimer);
             if (!isTaskFinished) {
@@ -3027,6 +2997,7 @@
       else speakWord(currentWord);
     });
     if (beginTaskBtn) beginTaskBtn.addEventListener('click', () => {
+      unlockMobileAudio();
       hasTaskStarted = true;
       taskStartedAt = Date.now();
       loadCurrentWord();
@@ -3435,7 +3406,7 @@
         info.innerHTML = `${typeIcon} <strong>${item.label}</strong> <span style="font-size:0.76rem; color:var(--muted);">(${daysLeft} day${daysLeft === 1 ? '' : 's'} left)</span>`;
 
         const btns = document.createElement('div');
-        btns.style.cssText = 'display:flex; gap:6px; shrink:0;';
+        btns.style.cssText = 'display:flex; gap:6px; flex-shrink:0;';
 
         const restoreBtn = document.createElement('button');
         restoreBtn.type = 'button';
@@ -3495,22 +3466,279 @@
       });
     }
 
-    // --- Manage My Words Modal (Add, Remove, and Move Words Between Levels) ---
-    const MOVE_LEVEL_OPTIONS = [
-      { value: 'cvc-1', label: 'CVC L1' },
-      { value: 'cvc-2', label: 'CVC L2' },
-      { value: 'cvc-3', label: 'CVC L3' },
-      { value: 'digraph', label: 'Digraphs' },
-      { value: 'qu', label: 'QU' },
-      { value: 'ccvc', label: 'CCVC' },
-      { value: 'cvcc', label: 'CVCC' },
-      { value: 'ccvcc', label: 'CCVCC' },
-      { value: 'cccvc', label: 'CCCVC' },
-      { value: 'cccvcc', label: 'CCCVCC+' },
-      { value: 'vt-ouow', label: 'OU/OW' },
-      { value: 'vt-auaw', label: 'AU/AW' },
-      { value: 'vt-oioy', label: 'OI/OY' }
-    ];
+    // --- Teacher Mode Control Wiring (restored) ---
+    if (toggleCaseBtn) {
+      toggleCaseBtn.addEventListener('click', () => {
+        useLowercase = !useLowercase;
+        syncActiveStudentState();
+        updateModeUI();
+        loadCurrentWord();
+      });
+    }
+    if (taskSizeInput) {
+      taskSizeInput.addEventListener('change', () => {
+        taskSize = Math.min(100, Math.max(1, Number(taskSizeInput.value) || 10));
+        taskSizeInput.value = String(taskSize);
+        syncActiveStudentState();
+        rebuildQueue();
+        if (!hasTaskStarted) showReadyToBeginScreen();
+      });
+    }
+    if (modeSelector) {
+      modeSelector.querySelectorAll('[data-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentMode = btn.dataset.mode;
+          if (currentMode === 'cvc') {
+            selectedStudentLevels = new Set([useDigraphs ? 'digraph' : `cvc-${cvcLevel}`]);
+          } else {
+            selectedStudentLevels = new Set([currentMode]);
+          }
+          syncActiveStudentState();
+          updateModeUI();
+          rebuildQueue();
+          showReadyToBeginScreen();
+        });
+      });
+    }
+    if (cvcLevelRow) {
+      cvcLevelRow.querySelectorAll('[data-level]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentMode = 'cvc';
+          cvcLevel = Number(btn.dataset.level) || 1;
+          useDigraphs = false;
+          selectedStudentLevels = new Set([`cvc-${cvcLevel}`]);
+          syncActiveStudentState();
+          updateModeUI();
+          rebuildQueue();
+          showReadyToBeginScreen();
+        });
+      });
+    }
+    if (toggleDigraphBtn) {
+      toggleDigraphBtn.addEventListener('click', () => {
+        useDigraphs = !useDigraphs;
+        selectedStudentLevels = new Set([useDigraphs ? 'digraph' : `cvc-${cvcLevel}`]);
+        syncActiveStudentState();
+        updateModeUI();
+        rebuildQueue();
+        showReadyToBeginScreen();
+      });
+    }
+    if (vowelFilterRow) {
+      vowelFilterRow.querySelectorAll('[data-vowel]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const v = btn.dataset.vowel;
+          if (activeVowels.has(v)) {
+            if (activeVowels.size > 1) activeVowels.delete(v);
+          } else {
+            activeVowels.add(v);
+          }
+          syncActiveStudentState();
+          updateModeUI();
+          rebuildQueue();
+          if (hasTaskStarted) loadCurrentWord();
+        });
+      });
+    }
+    if (digraphFilterRow) {
+      digraphFilterRow.querySelectorAll('[data-digraph]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const d = btn.dataset.digraph;
+          if (activeDigraphs.has(d)) {
+            if (activeDigraphs.size > 1) activeDigraphs.delete(d);
+          } else {
+            activeDigraphs.add(d);
+          }
+          syncActiveStudentState();
+          updateModeUI();
+          rebuildQueue();
+          if (hasTaskStarted) loadCurrentWord();
+        });
+      });
+    }
+    if (letterIdRow) {
+      letterIdRow.querySelectorAll('[data-choices]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          letterChoicesCount = Math.min(5, Math.max(2, Number(btn.dataset.choices) || 3));
+          syncActiveStudentState();
+          updateModeUI();
+          if (hasTaskStarted && currentMode === 'letter-id') loadCurrentWord();
+        });
+      });
+    }
+    if (addSuffixBtn) {
+      addSuffixBtn.addEventListener('click', () => {
+        const raw = (customSuffixInput ? customSuffixInput.value : '').replace(/[^a-zA-Z]/g, '').toUpperCase();
+        if (!raw) return;
+        if (!SUFFIX_LIST.includes(raw)) SUFFIX_LIST.push(raw);
+        try { localStorage.setItem(SUFFIX_STORAGE_KEY, JSON.stringify(SUFFIX_LIST)); } catch (e) {}
+        if (customSuffixInput) customSuffixInput.value = '';
+        renderSuffixChips();
+      });
+    }
+
+    // --- Uploaded Audio File Handler (Recordings Hub 📁 Upload) ---
+    if (wordAudioFileInput) {
+      wordAudioFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !pendingAudioKey) return;
+        const key = pendingAudioKey;
+        pendingAudioKey = null;
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const dataUrl = reader.result;
+          const takes = [...getCustomTakes(key)];
+          takes.push(dataUrl);
+          saveCustomTakes(key, takes);
+          if (teacherRecordingsPane && teacherRecordingsPane.style.display !== 'none') {
+            renderRecordingsHub();
+          }
+          if (myWordsModal && myWordsModal.classList.contains('open')) {
+            renderMyWordsModal();
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function playCorrectDing() {
+      if (!soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(1320, now + 0.08);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      } catch (e) {}
+    }
+
+    function playRoundCompleteChime() {
+      if (!soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const start = now + i * 0.1;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.exponentialRampToValueAtTime(0.2, start + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.48);
+        });
+      } catch (e) {}
+    }
+
+    function showRoundCompleteScreen(bonusPts = 0) {
+      isTaskFinished = true;
+      document.querySelectorAll('.tile.dragging').forEach(el => el.remove());
+      playRoundCompleteChime();
+
+      slotsRow.innerHTML = '';
+      slotsRow.style.display = 'none';
+      trayArea.innerHTML = '';
+      trayArea.style.display = 'none';
+
+      wordPicCard.innerHTML = '<span class="word-pic-emoji">🏆</span>';
+      feedbackEl.className = 'feedback ok';
+      feedbackEl.textContent = bonusPts > 0
+        ? `Round Complete! +${bonusPts} bonus pts for finishing in one sitting.`
+        : 'Round Complete! Ready for the next set?';
+
+      if (beginTaskBtn) beginTaskBtn.classList.add('hidden');
+      if (endRoundBtn) {
+        endRoundBtn.classList.add('hidden');
+        endRoundBtn.style.display = 'none';
+      }
+      hearWordBtn.classList.add('hidden');
+      checkWordBtn.classList.add('hidden');
+      nextWordBtn.classList.add('hidden');
+      playAgainBtn.classList.remove('hidden');
+    }
+
+    function showReadyToBeginScreen() {
+      hasTaskStarted = false;
+      isTaskFinished = false;
+      speechSessionId++;
+      if (activeAudio) {
+        activeAudio.pause();
+        activeAudio = null;
+      }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      document.querySelectorAll('.tile.dragging').forEach(el => el.remove());
+
+      const stu = getActiveStudent();
+      const count = currentQueue.length || Math.max(1, Number(taskSize) || 10);
+      progressDisplay.textContent = currentMode === 'letter-id'
+        ? `${count} Letter${count === 1 ? '' : 's'} Ready`
+        : `${count} Word${count === 1 ? '' : 's'} Ready`;
+      wordPicCard.innerHTML = '<span class="word-pic-emoji">🎯</span>';
+      feedbackEl.className = 'feedback';
+      feedbackEl.textContent = `Working with ${stu.name} on ${modeDisplay.textContent}. Tap Begin when ready.`;
+
+      slotsRow.innerHTML = '';
+      slotsRow.style.display = 'none';
+      trayArea.innerHTML = '';
+      trayArea.style.display = 'none';
+
+      if (beginTaskBtn) beginTaskBtn.classList.remove('hidden');
+      if (endRoundBtn) {
+        endRoundBtn.classList.add('hidden');
+        endRoundBtn.style.display = 'none';
+      }
+      hearWordBtn.classList.add('hidden');
+      checkWordBtn.classList.add('hidden');
+      nextWordBtn.classList.add('hidden');
+      playAgainBtn.classList.add('hidden');
+    }
+
+    function applyStudentToUI(stu) {
+      if (!stu) return;
+      currentMode = stu.mode === 'digraph' ? 'cvc' : (stu.mode || 'cvc');
+      cvcLevel = Number(stu.cvcLevel) || 1;
+      activeVowels = new Set(Array.isArray(stu.activeVowels) && stu.activeVowels.length ? stu.activeVowels : ['A', 'E', 'I', 'O', 'U']);
+      useLowercase = stu.useLowercase !== false;
+      useMnemonics = Boolean(stu.useMnemonics);
+      useDigraphs = stu.mode === 'digraph' ? true : Boolean(stu.useDigraphs);
+      activeDigraphs = new Set(Array.isArray(stu.activeDigraphs) && stu.activeDigraphs.length ? stu.activeDigraphs : ['TH', 'SH', 'CH', 'QU']);
+      activeVowelTeams = stu.activeVowelTeams && typeof stu.activeVowelTeams === 'object'
+        ? { ouow: Boolean(stu.activeVowelTeams.ouow), auaw: Boolean(stu.activeVowelTeams.auaw), oioy: Boolean(stu.activeVowelTeams.oioy) }
+        : { ouow: false, auaw: false, oioy: false };
+      vowelTeamOnly = Boolean(stu.vowelTeamOnly);
+      vowelTeamFillMode = Boolean(stu.vowelTeamFillMode);
+      visibleStudentLevels = new Set(Array.isArray(stu.visibleStudentLevels) && stu.visibleStudentLevels.length ? stu.visibleStudentLevels : ALL_STUDENT_LEVELS);
+      showStudentSuffixToggle = stu.showStudentSuffixToggle !== false;
+      selectedStudentLevels = new Set(Array.isArray(stu.selectedStudentLevels) && stu.selectedStudentLevels.length ? stu.selectedStudentLevels : [currentMode === 'cvc' ? (useDigraphs ? 'digraph' : `cvc-${cvcLevel}`) : currentMode]);
+      useSuffixMode = Boolean(stu.useSuffixMode);
+      letterChoicesCount = Math.min(5, Math.max(2, Number(stu.letterChoicesCount) || 3));
+      letterShuffle = Boolean(stu.letterShuffle);
+      shuffleByLevel = stu.shuffleByLevel && typeof stu.shuffleByLevel === 'object' ? { ...stu.shuffleByLevel } : {};
+      customLetterQueue = Array.isArray(stu.customLetterQueue) ? [...stu.customLetterQueue] : [];
+      taskSize = Math.max(1, Number(stu.taskSize) || 10);
+      if (taskSizeInput) taskSizeInput.value = String(taskSize);
+      updatePointsBadge();
+      updateModeUI();
+      rebuildQueue();
+      showReadyToBeginScreen();
+    }
 
     function renderMyWordsModal() {
       if (!myWordsList || !myWordsLevelSelect) return;
@@ -3518,7 +3746,6 @@
       const words = getCompleteWordBankForKey(key);
       if (myWordsCountBadge) myWordsCountBadge.textContent = `${words.length} word${words.length === 1 ? '' : 's'}`;
       myWordsList.innerHTML = '';
-
       if (words.length === 0) {
         const empty = document.createElement('div');
         empty.style.cssText = 'color:var(--muted); font-weight:600; padding:16px;';
@@ -3526,52 +3753,13 @@
         myWordsList.appendChild(empty);
         return;
       }
-
       words.sort().forEach(word => {
         const chip = document.createElement('div');
         chip.className = 'task-item';
         chip.style.cssText = 'display:inline-flex; align-items:center; gap:6px; padding:5px 8px;';
-
         const label = document.createElement('span');
         label.textContent = word;
         label.style.fontWeight = '700';
-
-        const moveSelect = document.createElement('select');
-        moveSelect.className = 'icon-btn';
-        moveSelect.style.cssText = 'padding:2px 4px; font-size:0.72rem; border-radius:8px;';
-        moveSelect.title = `Move ${word} to another level`;
-        const placeholder = document.createElement('option');
-        placeholder.value = '';
-        placeholder.textContent = 'Move to...';
-        moveSelect.appendChild(placeholder);
-        MOVE_LEVEL_OPTIONS.forEach(opt => {
-          if (opt.value === key) return;
-          const o = document.createElement('option');
-          o.value = opt.value;
-          o.textContent = opt.label;
-          moveSelect.appendChild(o);
-        });
-        moveSelect.addEventListener('change', () => {
-          const targetKey = moveSelect.value;
-          if (!targetKey) return;
-          // Remove from current level
-          if (!Array.isArray(deletedWordsByLevel[key])) deletedWordsByLevel[key] = [];
-          if (!deletedWordsByLevel[key].includes(word)) deletedWordsByLevel[key].push(word);
-          if (Array.isArray(customImportedWords[key])) {
-            customImportedWords[key] = customImportedWords[key].filter(w => w !== word);
-          }
-          // Add to target level
-          if (!Array.isArray(customImportedWords[targetKey])) customImportedWords[targetKey] = [];
-          if (!customImportedWords[targetKey].includes(word)) customImportedWords[targetKey].push(word);
-          if (Array.isArray(deletedWordsByLevel[targetKey])) {
-            deletedWordsByLevel[targetKey] = deletedWordsByLevel[targetKey].filter(w => w !== word);
-          }
-          saveDeletedWordsToStorage();
-          saveCustomWordsToStorage();
-          renderMyWordsModal();
-          rebuildQueue();
-        });
-
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'pill-btn danger';
@@ -3589,33 +3777,76 @@
           renderMyWordsModal();
           rebuildQueue();
         });
-
-        chip.append(label, moveSelect, delBtn);
+        chip.append(label, delBtn);
         myWordsList.appendChild(chip);
+      });
+    }
+
+    function renderLetterTaskModal() {
+      if (!letterAvailableList || !letterSelectedList) return;
+      if (letterQueueCountBadge) {
+        letterQueueCountBadge.textContent = `${draftLetterQueue.length} queued`;
+      }
+      letterAvailableList.innerHTML = '';
+      ALPHABET.forEach(letter => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'word-chip';
+        btn.textContent = useLowercase ? letter.toLowerCase() : letter;
+        btn.addEventListener('click', () => {
+          draftLetterQueue.push(letter);
+          renderLetterTaskModal();
+        });
+        letterAvailableList.appendChild(btn);
+      });
+
+      letterSelectedList.innerHTML = '';
+      if (draftLetterQueue.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'color:var(--muted); font-weight:600; padding:12px; font-size:0.84rem;';
+        empty.textContent = 'No custom order set (defaults to A–Z). Click letters on the left to build a custom queue.';
+        letterSelectedList.appendChild(empty);
+        return;
+      }
+      draftLetterQueue.forEach((letter, idx) => {
+        const row = document.createElement('div');
+        row.className = 'task-item';
+        const label = document.createElement('span');
+        label.textContent = `${idx + 1}. ${useLowercase ? letter.toLowerCase() : letter}`;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'pill-btn danger';
+        delBtn.style.cssText = 'padding:2px 6px; font-size:0.72rem;';
+        delBtn.textContent = '✖';
+        delBtn.addEventListener('click', () => {
+          draftLetterQueue.splice(idx, 1);
+          renderLetterTaskModal();
+        });
+        row.append(label, delBtn);
+        letterSelectedList.appendChild(row);
       });
     }
 
     if (openMyWordsBtn) {
       openMyWordsBtn.addEventListener('click', () => {
-        if (myWordsLevelSelect) myWordsLevelSelect.value = getCurrentTaskKey();
         renderMyWordsModal();
-        myWordsModal.classList.add('open');
+        if (myWordsModal) myWordsModal.classList.add('open');
       });
     }
-    if (closeMyWordsBtn) closeMyWordsBtn.addEventListener('click', () => myWordsModal.classList.remove('open'));
-    if (doneMyWordsBtn) doneMyWordsBtn.addEventListener('click', () => myWordsModal.classList.remove('open'));
+    if (closeMyWordsBtn) closeMyWordsBtn.addEventListener('click', () => { if (myWordsModal) myWordsModal.classList.remove('open'); });
+    if (doneMyWordsBtn) doneMyWordsBtn.addEventListener('click', () => { if (myWordsModal) myWordsModal.classList.remove('open'); });
     if (myWordsLevelSelect) myWordsLevelSelect.addEventListener('change', renderMyWordsModal);
     if (myWordsAddBtn) {
       myWordsAddBtn.addEventListener('click', () => {
-        const key = myWordsLevelSelect ? myWordsLevelSelect.value : 'cvc-1';
-        const raw = (myWordsImportInput ? myWordsImportInput.value : '').trim();
-        if (!raw) return;
-        const newWords = raw.split(/[\s,]+/).map(w => w.replace(/[^a-zA-Z]/g, '').toUpperCase()).filter(Boolean);
+        const key = (myWordsLevelSelect && myWordsLevelSelect.value) || 'cvc-1';
+        const raw = (myWordsImportInput && myWordsImportInput.value) || '';
+        const newWords = raw.split(/[\s,;]+/).map(w => w.replace(/[^a-zA-Z]/g, '').toUpperCase()).filter(Boolean);
+        if (!newWords.length) return;
         if (!Array.isArray(customImportedWords[key])) customImportedWords[key] = [];
         newWords.forEach(w => {
           if (!customImportedWords[key].includes(w)) customImportedWords[key].push(w);
           if (Array.isArray(deletedWordsByLevel[key])) {
-            deletedWordsByLevel[key] = deletedWordsByLevel[key].filter(x => x !== w);
+            deletedWordsByLevel[key] = deletedWordsByLevel[key].filter(dw => dw !== w);
           }
         });
         if (myWordsImportInput) myWordsImportInput.value = '';
@@ -3623,6 +3854,123 @@
         saveDeletedWordsToStorage();
         renderMyWordsModal();
         rebuildQueue();
+      });
+    }
+
+    // --- Select & Order Words Modal Wiring ---
+    let draftWordQueue = [];
+    function renderWordTaskModal() {
+      if (!taskAvailableList || !taskSelectedList) return;
+      const filterMode = taskLevelFilter ? taskLevelFilter.value : 'all';
+      const available = new Set();
+      if (filterMode === 'current') {
+        getWordBankForCurrent().forEach(w => available.add(w));
+      } else {
+        Object.keys(WORD_BANKS).forEach(k => getCompleteWordBankForKey(k).forEach(w => available.add(w)));
+      }
+      const sorted = Array.from(available).sort();
+      if (inventoryCountBadge) inventoryCountBadge.textContent = `${sorted.length} words`;
+      if (queueCountBadge) queueCountBadge.textContent = `${draftWordQueue.length} queued`;
+
+      taskAvailableList.innerHTML = '';
+      sorted.forEach(word => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'task-item';
+        row.style.cssText = 'cursor:pointer; width:100%; text-align:left;';
+        row.textContent = useLowercase ? word.toLowerCase() : word;
+        row.addEventListener('click', () => {
+          draftWordQueue.push(word);
+          renderWordTaskModal();
+        });
+        taskAvailableList.appendChild(row);
+      });
+
+      taskSelectedList.innerHTML = '';
+      if (draftWordQueue.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'color:var(--muted); font-weight:600; padding:12px; font-size:0.84rem;';
+        empty.textContent = 'No custom order set. Click words on the left to build a queue.';
+        taskSelectedList.appendChild(empty);
+        return;
+      }
+      draftWordQueue.forEach((word, idx) => {
+        const row = document.createElement('div');
+        row.className = 'task-item';
+        const label = document.createElement('span');
+        label.textContent = `${idx + 1}. ${useLowercase ? word.toLowerCase() : word}`;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'pill-btn danger';
+        delBtn.style.cssText = 'padding:2px 6px; font-size:0.72rem;';
+        delBtn.textContent = '✖';
+        delBtn.addEventListener('click', () => {
+          draftWordQueue.splice(idx, 1);
+          renderWordTaskModal();
+        });
+        row.append(label, delBtn);
+        taskSelectedList.appendChild(row);
+      });
+    }
+
+    if (openTaskBtn) {
+      openTaskBtn.addEventListener('click', () => {
+        const stu = getActiveStudent();
+        const key = getCurrentTaskKey();
+        draftWordQueue = (stu.customTaskQueues && Array.isArray(stu.customTaskQueues[key]))
+          ? [...stu.customTaskQueues[key]]
+          : [];
+        renderWordTaskModal();
+        if (taskModal) taskModal.classList.add('open');
+      });
+    }
+    if (closeTaskBtn) closeTaskBtn.addEventListener('click', () => { if (taskModal) taskModal.classList.remove('open'); });
+    if (taskLevelFilter) taskLevelFilter.addEventListener('change', renderWordTaskModal);
+    if (clearTaskBtn) clearTaskBtn.addEventListener('click', () => { draftWordQueue = []; renderWordTaskModal(); });
+    if (startTaskBtn) {
+      startTaskBtn.addEventListener('click', () => {
+        const stu = getActiveStudent();
+        const key = getCurrentTaskKey();
+        if (!stu.customTaskQueues) stu.customTaskQueues = {};
+        if (draftWordQueue.length > 0) stu.customTaskQueues[key] = [...draftWordQueue];
+        else delete stu.customTaskQueues[key];
+        syncActiveStudentState();
+        if (taskModal) taskModal.classList.remove('open');
+        rebuildQueue();
+        hasTaskStarted = true;
+        loadCurrentWord();
+      });
+    }
+
+    // --- Download Master List & Word Image Upload ---
+    if (downloadMasterListBtn) {
+      downloadMasterListBtn.addEventListener('click', () => {
+        const exportObj = {};
+        Object.keys(WORD_BANKS).forEach(k => { exportObj[k] = getCompleteWordBankForKey(k); });
+        const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'word_builder_master_list.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      });
+    }
+    if (wordImageFileInput) {
+      wordImageFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !pendingImageWord) return;
+        const word = pendingImageWord.toUpperCase();
+        pendingImageWord = null;
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          generatedWordImages[word] = reader.result;
+          saveImageCache();
+          if (currentWord === word) renderWordImage(word);
+        };
+        reader.readAsDataURL(file);
       });
     }
 
