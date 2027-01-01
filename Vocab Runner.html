@@ -29,6 +29,11 @@
     <!-- 3D Three.js Game Canvas -->
     <div id="game-container"></div>
 
+    <!-- Global Feedback / Sync Banner (visible in menus & modals) -->
+    <div id="feedback-banner" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[80] bg-white/95 px-4 py-1.5 rounded-full shadow-xl border-2 border-emerald-400 text-xs sm:text-sm font-bold text-slate-800 max-w-[92vw] text-center pointer-events-none">
+        <span id="feedback-text"></span>
+    </div>
+
     <!-- Top HUD (Running Scene) -->
     <div id="hud" class="hidden fixed inset-x-0 top-0 p-2 sm:p-4 pointer-events-none z-20 flex flex-col gap-1.5 sm:gap-2 max-w-full overflow-x-hidden">
         <div class="flex flex-wrap items-center justify-between gap-1.5 w-full">
@@ -91,9 +96,6 @@
                 <span class="text-sky-300" title="Consecutive Correct for Blue Key">🔑 <span id="key-streak-display">0</span>/5</span>
                 <span class="text-slate-400">|</span>
                 <span>⚡ <span id="speed-display">16</span> m/s</span>
-            </div>
-            <div id="feedback-banner" class="hidden bg-white/95 px-4 py-1 rounded-full shadow-lg border-2 border-emerald-400 text-xs sm:text-sm font-bold text-slate-800">
-                <span id="feedback-text"></span>
             </div>
         </div>
     </div>
@@ -193,10 +195,11 @@
     <!-- Teacher Manage Modal -->
     <div id="manage-modal" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-50">
         <div class="bg-white rounded-3xl shadow-2xl p-4 sm:p-5 max-w-lg w-full border-4 border-indigo-500 max-h-[92dvh] flex flex-col">
-            <div class="flex items-center justify-between mb-3 shrink-0">
+            <div class="flex items-center justify-between mb-2 shrink-0">
                 <h2 class="text-xl font-bold text-slate-900">👩‍🏫 Teacher Manage</h2>
                 <button id="manage-close-btn" type="button" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl">✕ Close</button>
             </div>
+            <div id="manage-sync-status" class="text-[11px] font-bold text-slate-500 mb-2 shrink-0">💻 Local mode ready</div>
 
             <div class="flex gap-1.5 mb-3 shrink-0">
                 <button type="button" data-tab="players" class="manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white">👥 Players</button>
@@ -366,7 +369,7 @@
         </div>
     </div>
 
-    <!-- Reorder Cards Modal (Compact 5-per-row Drag & Drop + Multi-Select) -->
+    <!-- Reorder Cards Modal -->
     <div id="reorder-modal" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-[60]">
         <div class="bg-white rounded-3xl shadow-2xl p-4 sm:p-5 w-full max-w-5xl border-4 border-indigo-500 max-h-[92dvh] flex flex-col">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3 shrink-0">
@@ -384,7 +387,7 @@
         </div>
     </div>
 
-    <!-- Daily Activity Log Modal (Teacher Mode) -->
+    <!-- Daily Activity Log Modal -->
     <div id="daily-log-modal" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-[65]">
         <div class="bg-white rounded-3xl shadow-2xl p-4 sm:p-5 w-full max-w-lg border-4 border-indigo-500 max-h-[88dvh] flex flex-col">
             <div class="flex items-center justify-between gap-2 mb-3 shrink-0">
@@ -545,18 +548,20 @@
             measurementId: "G-H5Z3F55H7F"
         };
         const syncStatusEl = document.getElementById('cloud-sync-status');
+        const manageSyncStatusEl = document.getElementById('manage-sync-status');
         let db = null, auth = null, cloudUser = null, cloudReady = false;
 
         function setSyncStatus(text) {
             if (syncStatusEl) syncStatusEl.textContent = text;
+            if (manageSyncStatusEl) manageSyncStatusEl.textContent = text;
         }
         function playerDocId(name) {
             return encodeURIComponent(String(name || '').trim().toLowerCase());
         }
 
         const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-        const RESTORE_LOCK_MS = 2 * 60 * 1000; // 2-minute race-lock window after restore
-        const localRestoredIds = new Map(); // cardId -> restoredAt timestamp
+        const RESTORE_LOCK_MS = 2 * 60 * 1000;
+        const localRestoredIds = new Map();
 
         function lockRestoredCardId(cardId, ts = Date.now()) {
             if (!cardId) return;
@@ -572,14 +577,11 @@
             }
             return ts;
         }
-
         function pruneExpiredDeletedCards(list) {
             if (!Array.isArray(list)) return [];
             const now = Date.now();
             return list.filter(c => c && c.he && (now - (Number(c.deletedAt) || now)) < SEVEN_DAYS_MS);
         }
-
-        // --- Tombstone Helpers (deletedCardIds: { [cardId]: timestamp }) ---
         function normalizeDeletedCardIds(rawMap) {
             const out = {};
             if (!rawMap || typeof rawMap !== 'object') return out;
@@ -623,8 +625,7 @@
                 const cards = Array.isArray(dk.cards) ? dk.cards : [];
                 const filtered = cards.filter(c => {
                     if (!c || !c.id) return false;
-                    const lockTs = getRestoredLockTs(c.id);
-                    if (lockTs) return true;
+                    if (getRestoredLockTs(c.id)) return true;
                     const tombTs = tombstones[c.id];
                     if (!tombTs) return true;
                     const cardTs = Math.max(Number(c.updatedAt) || 0, Number(c.restoredAt) || 0);
@@ -664,16 +665,13 @@
         }
         function getActiveCardsForPlayer(p) {
             ensurePlayerDecks(p);
-            const all = Array.isArray(p?.cards) ? p.cards : [];
-            return all.filter(c => c.active !== false);
+            return (Array.isArray(p?.cards) ? p.cards : []).filter(c => c.active !== false);
         }
         function getRunCardsForPlayer(p) {
             ensurePlayerDecks(p);
             if (p.runDeckId === '__ALL__') {
                 const combined = [];
-                p.decks.forEach(d => {
-                    (d.cards || []).forEach(c => combined.push(c));
-                });
+                p.decks.forEach(d => (d.cards || []).forEach(c => combined.push(c)));
                 const activeCombined = combined.filter(c => c.active !== false);
                 return activeCombined.length >= 3 ? activeCombined : combined;
             }
@@ -691,7 +689,6 @@
             return p.decks.reduce((sum, d) => sum + (Array.isArray(d.cards) ? d.cards.filter(c => c.active !== false).length : 0), 0);
         }
 
-        const DEFAULT_VOCAB = [];
         const cloneDefaultDeck = () => [];
         const shuffleArray = (arr) => {
             const copy = arr.slice();
@@ -766,7 +763,6 @@
         const pauseSfxBtn = document.getElementById('pause-sfx-btn');
         if (isPreviewEnv) skipSpeedBtn.classList.remove('hidden');
 
-        // Manage / PIN DOM
         const pinModal = document.getElementById('pin-modal');
         const pinInput = document.getElementById('pin-input');
         const pinError = document.getElementById('pin-error');
@@ -867,11 +863,10 @@
         let cloudSaveTimer = null;
         let dailyActivityMap = {};
 
-        // --- Single Clean Top-Level Feedback Banner ---
-        function showFeedback(text, colorClass = 'border-emerald-400', durationMs = 1800) {
+        function showFeedback(text, colorClass = 'border-emerald-400', durationMs = 2400) {
             if (!feedbackBanner || !feedbackText) return;
             feedbackText.textContent = text;
-            feedbackBanner.className = `bg-white/95 px-4 py-1 rounded-full shadow-lg border-2 ${colorClass} text-xs sm:text-sm font-bold text-slate-800`;
+            feedbackBanner.className = `fixed top-3 left-1/2 -translate-x-1/2 z-[80] bg-white/95 px-4 py-1.5 rounded-full shadow-xl border-2 ${colorClass} text-xs sm:text-sm font-bold text-slate-800 max-w-[92vw] text-center pointer-events-none`;
             feedbackBanner.classList.remove('hidden');
             clearTimeout(feedbackBanner._t);
             feedbackBanner._t = setTimeout(() => feedbackBanner.classList.add('hidden'), durationMs);
@@ -978,9 +973,7 @@
         function sanitizeCardsList(arr) {
             return Array.isArray(arr) ? arr.map((c, idx) => {
                 let img = String(c.img || '').trim();
-                if (img.startsWith('data:') && img.length > 90000) {
-                    img = '';
-                }
+                if (img.startsWith('data:') && img.length > 90000) img = '';
                 const card = {
                     id: c.id || ('c_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
                     he: String(c.he || '').trim(),
@@ -1097,13 +1090,14 @@
             setSyncStatus(pendingCloudQueue.length === 0 ? '☁️ Backed up to cloud' : `⏳ Offline queued (${pendingCloudQueue.length})`);
         }
 
-        // Dedicated non-debounced direct cloud write path with error surfacing
         async function writePlayerDirectToCloud(playerObj, reasonLabel = 'Cloud save') {
             if (!playerObj) return false;
             const safePlayer = sanitizePlayerForCloud(playerObj);
             const docId = playerDocId(safePlayer.name);
+            const docPath = `artifacts/${appId}/public/data/players/${docId}`;
             if (!cloudReady || !cloudUser || !db) {
                 enqueueCloudOp({ kind: 'player', id: docId, payload: safePlayer });
+                showFeedback(`⏳ Queued offline (not signed into cloud yet)`, 'border-amber-400', 5000);
                 return false;
             }
             setSyncStatus('☁️ Saving...');
@@ -1113,10 +1107,11 @@
                 setSyncStatus('☁️ Backed up to cloud');
                 return true;
             } catch (err) {
+                const errCode = err && err.code ? err.code : '';
                 const errMsg = (err && (err.message || err.code)) ? (err.message || err.code) : String(err);
-                console.error(`Firestore ${reasonLabel} error:`, err);
-                setSyncStatus(`⚠️ Sync failed: ${errMsg}`);
-                showFeedback(`⚠️ ${reasonLabel} failed: ${errMsg}`, 'border-rose-400', 8000);
+                console.error(`Firestore ${reasonLabel} error at ${docPath}:`, errCode, err);
+                setSyncStatus(`⚠️ Sync failed (${errCode || 'error'})`);
+                showFeedback(`⚠️ ${reasonLabel} failed [${errCode || 'error'}]: ${errMsg}`, 'border-rose-400', 9000);
                 enqueueCloudOp({ kind: 'player', id: docId, payload: safePlayer });
                 return false;
             }
@@ -1181,29 +1176,19 @@
             for (const deckId of allIds) {
                 const cd = cloudMap.get(deckId);
                 const ld = localMap.get(deckId);
-                if (!cd && ld) {
-                    merged.push(ld);
-                    continue;
-                }
-                if (cd && !ld) {
-                    merged.push(cd);
-                    continue;
-                }
+                if (!cd && ld) { merged.push(ld); continue; }
+                if (cd && !ld) { merged.push(cd); continue; }
                 const deckUpdated = Math.max(Number(cd.updatedAt) || 0, Number(ld.updatedAt) || 0);
                 const baseDeck = (Number(ld.updatedAt) || 0) > (Number(cd.updatedAt) || 0) ? ld : cd;
                 const cardsById = new Map();
 
-                for (const c of (cd.cards || [])) {
-                    cardsById.set(c.id, { ...c });
-                }
+                for (const c of (cd.cards || [])) cardsById.set(c.id, { ...c });
                 for (const c of (ld.cards || [])) {
                     const existing = cardsById.get(c.id);
                     const lockTs = getRestoredLockTs(c.id);
                     const cTs = Math.max(Number(c.updatedAt) || 0, Number(c.restoredAt) || 0);
                     const eTs = existing ? Math.max(Number(existing.updatedAt) || 0, Number(existing.restoredAt) || 0) : 0;
-                    if (lockTs || !existing || cTs >= eTs) {
-                        cardsById.set(c.id, { ...c });
-                    }
+                    if (lockTs || !existing || cTs >= eTs) cardsById.set(c.id, { ...c });
                 }
 
                 const filteredCards = Array.from(cardsById.values()).filter(c => {
@@ -1215,12 +1200,7 @@
                     return cardTs > tombTs;
                 });
 
-                merged.push({
-                    ...baseDeck,
-                    id: deckId,
-                    updatedAt: deckUpdated,
-                    cards: filteredCards
-                });
+                merged.push({ ...baseDeck, id: deckId, updatedAt: deckUpdated, cards: filteredCards });
             }
             return merged;
         }
@@ -1250,7 +1230,7 @@
                     console.warn('Firebase auth failed:', authErr);
                     cloudUser = null;
                     cloudReady = false;
-                    setSyncStatus('⚠️ Offline — sign-in blocked (local only)');
+                    setSyncStatus(`⚠️ Auth failed (${authErr?.code || 'offline'})`);
                     return;
                 }
                 cloudReady = true;
@@ -1313,7 +1293,6 @@
                                 ? target.activeDeckId
                                 : (mergedDecks[0]?.id || cp.activeDeckId);
 
-                            // Remove any locally restored card IDs from deletedCards
                             const restoredSet = new Set();
                             mergedDecks.forEach(d => (d.cards || []).forEach(c => {
                                 if (getRestoredLockTs(c.id)) restoredSet.add(c.id);
@@ -1339,7 +1318,10 @@
                         }
                     }
                     setSyncStatus('☁️ Synced across devices');
-                }, () => setSyncStatus('⚠️ Sync paused (offline)'));
+                }, (err) => {
+                    console.error('Players snapshot error:', err?.code, err);
+                    setSyncStatus(`⚠️ Read failed (${err?.code || 'offline'})`);
+                });
 
                 const trashCol = collection(db, 'artifacts', appId, 'public', 'data', 'trash');
                 onSnapshot(trashCol, (snapshot) => {
@@ -1482,12 +1464,10 @@
                     const t = parseInt(savedTrack, 10);
                     if (!Number.isNaN(t) && t >= -1 && t < 10) { selectedTrack = t; isMusicMuted = t < 0; }
                 }
-            } catch (e) {
-                console.warn('loadState error:', e);
-            }
+            } catch (e) { console.warn('loadState error:', e); }
         }
 
-        function savePlayers(targetPlayer = null, immediate = false) {
+        async function savePlayers(targetPlayer = null, immediate = false) {
             players.forEach(p => syncActiveDeckFromCards(p));
             const toSync = targetPlayer ? [targetPlayer] : [getCurrentPlayer()];
             const now = Date.now();
@@ -1503,19 +1483,21 @@
                 localStorage.setItem(STORAGE_TRASH_KEY, JSON.stringify(trashPlayers));
                 localStorage.setItem(STORAGE_CURRENT_KEY, currentPlayerName);
             } catch (e) {
-                console.warn(e);
                 showFeedback('⚠️ Browser storage is full! Try removing or compressing images.', 'border-rose-400', 8000);
             }
             clearTimeout(cloudSaveTimer);
             if (immediate) {
-                toSync.forEach(p => { if (p) writePlayerDirectToCloud(p, 'Immediate save'); });
+                const results = await Promise.all(
+                    toSync.map(p => p ? writePlayerDirectToCloud(p, 'Immediate save') : Promise.resolve(true))
+                );
                 flushCloudQueue();
-            } else {
-                cloudSaveTimer = setTimeout(() => {
-                    toSync.forEach(p => { if (p) writePlayerDirectToCloud(p, 'Cloud save'); });
-                    flushCloudQueue();
-                }, 120);
+                return results.every(Boolean);
             }
+            cloudSaveTimer = setTimeout(() => {
+                toSync.forEach(p => { if (p) writePlayerDirectToCloud(p, 'Cloud save'); });
+                flushCloudQueue();
+            }, 120);
+            return true;
         }
 
         function getCurrentPlayer() {
@@ -1672,9 +1654,7 @@
             c.height = Math.max(1, Math.round((img.height || 1) * scale));
             c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
             let dataUrl = c.toDataURL('image/jpeg', 0.55);
-            if (dataUrl.length > 60000) {
-                dataUrl = c.toDataURL('image/jpeg', 0.4);
-            }
+            if (dataUrl.length > 60000) dataUrl = c.toDataURL('image/jpeg', 0.4);
             return dataUrl;
         }
 
@@ -1689,18 +1669,13 @@
                     cardImgInput.value = '';
                     cardImgPreview.src = uploadedImgData;
                     cardImgPreview.classList.remove('hidden');
-                    if (cardPasteZone) {
-                        cardPasteZone.textContent = `✅ Image ready (${Math.round(uploadedImgData.length / 1024)} KB)! Click Save Card.`;
-                    }
+                    if (cardPasteZone) cardPasteZone.textContent = `✅ Image ready (${Math.round(uploadedImgData.length / 1024)} KB)! Click Save Card.`;
                 };
                 img.onerror = () => {
                     uploadedImgData = '';
                     if (cardPasteZone) cardPasteZone.textContent = '⚠️ Could not read that image file. Try another photo.';
                 };
                 img.src = ev.target.result;
-            };
-            reader.onerror = () => {
-                if (cardPasteZone) cardPasteZone.textContent = '⚠️ Could not load that image file.';
             };
             reader.readAsDataURL(file);
         }
@@ -1725,41 +1700,32 @@
             }
         }
 
-        // --- Independent Copy Cards from Another Student ---
         function renderCopySourcePanel() {
             if (!copySourceStudentSelect || !copySourceCardsList) return;
             const targetPlayer = getManagedPlayer();
             const others = players.filter(pl => pl.name !== targetPlayer.name);
             const prevVal = copySourceStudentSelect.value;
             copySourceStudentSelect.innerHTML = '';
-
             if (others.length === 0) {
                 const opt = document.createElement('option');
-                opt.value = '';
-                opt.textContent = 'No other students available yet';
+                opt.value = ''; opt.textContent = 'No other students available yet';
                 copySourceStudentSelect.appendChild(opt);
                 copySourceCardsList.innerHTML = '';
                 copySourceControls?.classList.add('hidden');
                 copySelectedCardsBtn?.classList.add('hidden');
                 return;
             }
-
             const placeholderOpt = document.createElement('option');
-            placeholderOpt.value = '';
-            placeholderOpt.textContent = '— Select a student to view cards —';
+            placeholderOpt.value = ''; placeholderOpt.textContent = '— Select a student to view cards —';
             copySourceStudentSelect.appendChild(placeholderOpt);
-
             const allOpt = document.createElement('option');
-            allOpt.value = '__ALL__';
-            allOpt.textContent = 'All other students';
+            allOpt.value = '__ALL__'; allOpt.textContent = 'All other students';
             copySourceStudentSelect.appendChild(allOpt);
-
             others.forEach(pl => {
                 ensurePlayerDecks(pl);
                 const totalCards = pl.decks.reduce((sum, d) => sum + (Array.isArray(d.cards) ? d.cards.length : 0), 0);
                 const opt = document.createElement('option');
-                opt.value = pl.name;
-                opt.textContent = `${pl.name} (${totalCards} cards)`;
+                opt.value = pl.name; opt.textContent = `${pl.name} (${totalCards} cards)`;
                 copySourceStudentSelect.appendChild(opt);
             });
             copySourceStudentSelect.value = (prevVal === '__ALL__' || others.some(pl => pl.name === prevVal)) ? prevVal : '';
@@ -1779,20 +1745,14 @@
             const sources = srcVal === '__ALL__'
                 ? players.filter(pl => pl.name !== targetPlayer.name)
                 : players.filter(pl => pl.name === srcVal && pl.name !== targetPlayer.name);
-
             const prevDeckVal = copySourceDeckSelect.value;
             copySourceDeckSelect.innerHTML = '';
-
             const deckPlaceholderOpt = document.createElement('option');
-            deckPlaceholderOpt.value = '';
-            deckPlaceholderOpt.textContent = '— Choose a deck to view cards —';
+            deckPlaceholderOpt.value = ''; deckPlaceholderOpt.textContent = '— Choose a deck to view cards —';
             copySourceDeckSelect.appendChild(deckPlaceholderOpt);
-
             const allDecksOpt = document.createElement('option');
-            allDecksOpt.value = '__ALL__';
-            allDecksOpt.textContent = 'All decks';
+            allDecksOpt.value = '__ALL__'; allDecksOpt.textContent = 'All decks';
             copySourceDeckSelect.appendChild(allDecksOpt);
-
             sources.forEach(pl => {
                 ensurePlayerDecks(pl);
                 pl.decks.forEach(d => {
@@ -1804,7 +1764,6 @@
                     copySourceDeckSelect.appendChild(opt);
                 });
             });
-
             copySourceDeckSelect.value = Array.from(copySourceDeckSelect.options).some(o => o.value === prevDeckVal) ? prevDeckVal : '';
             copySourceDeckSelect.classList.remove('hidden');
             renderCopySourceCards();
@@ -1822,15 +1781,13 @@
             const srcVal = copySourceStudentSelect.value;
             if (!srcVal) {
                 copySourceCardsList.innerHTML = '<div class="text-[11px] font-bold text-sky-700/80 text-center py-2">Choose a student above to view their decks and cards.</div>';
-                copySourceControls?.classList.add('hidden');
-                copySelectedCardsBtn?.classList.add('hidden');
+                copySourceControls?.classList.add('hidden'); copySelectedCardsBtn?.classList.add('hidden');
                 return;
             }
             const deckFilter = copySourceDeckSelect ? copySourceDeckSelect.value : '';
             if (!deckFilter) {
                 copySourceCardsList.innerHTML = '<div class="text-[11px] font-bold text-sky-700/80 text-center py-2">Now choose a deck above to view its cards.</div>';
-                copySourceControls?.classList.add('hidden');
-                copySelectedCardsBtn?.classList.add('hidden');
+                copySourceControls?.classList.add('hidden'); copySelectedCardsBtn?.classList.add('hidden');
                 return;
             }
             const sources = srcVal === '__ALL__'
@@ -1878,15 +1835,12 @@
                 manageDeckSelect.innerHTML = '';
                 p.decks.forEach(d => {
                     const opt = document.createElement('option');
-                    opt.value = d.id;
-                    opt.textContent = `${d.name} (${Array.isArray(d.cards) ? d.cards.length : 0} cards)`;
+                    opt.value = d.id; opt.textContent = `${d.name} (${Array.isArray(d.cards) ? d.cards.length : 0} cards)`;
                     manageDeckSelect.appendChild(opt);
                 });
                 manageDeckSelect.value = p.activeDeckId;
             }
-            if (renameDeckInput) {
-                renameDeckInput.value = activeDeck.name;
-            }
+            if (renameDeckInput) renameDeckInput.value = activeDeck.name;
             p.deletedCards = pruneExpiredDeletedCards(p.deletedCards);
             const activeCount = getActiveCardsForPlayer(p).length;
             manageCardCount.textContent = p.cards.length;
@@ -1897,7 +1851,7 @@
                 const row = document.createElement('div');
                 row.className = `flex items-center gap-2 border rounded-xl p-2 ${isActive ? 'bg-white border-emerald-300' : 'bg-slate-50 border-slate-200 opacity-75'}`;
                 row.innerHTML = `
-                    <input type="checkbox" class="toggle-active-cb w-4 h-4 accent-emerald-600 shrink-0 cursor-pointer" ${isActive ? 'checked' : ''} title="Include this card in student's run" />
+                    <input type="checkbox" class="toggle-active-cb w-4 h-4 accent-emerald-600 shrink-0 cursor-pointer" ${isActive ? 'checked' : ''} />
                     <span class="text-[10px] font-bold text-slate-400 w-5 text-center shrink-0">${idx + 1}</span>
                     <div class="w-10 h-10 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-lg">
                         ${c.img ? `<img src="${escapeHtml(c.img)}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
@@ -1909,8 +1863,7 @@
                     <button class="edit-card-btn px-2 py-1 bg-indigo-100 text-indigo-800 rounded-lg text-[11px] font-bold">Edit</button>
                     <button class="del-card-btn px-2 py-1 bg-rose-100 text-rose-800 rounded-lg text-[11px] font-bold">Del</button>`;
                 row.querySelector('.toggle-active-cb').addEventListener('change', (e) => {
-                    c.active = e.target.checked;
-                    c.updatedAt = Date.now();
+                    c.active = e.target.checked; c.updatedAt = Date.now();
                     savePlayers(p); renderManageCards(); renderPlayerList();
                 });
                 row.querySelector('.edit-card-btn').addEventListener('click', () => {
@@ -1920,12 +1873,6 @@
                     cardHeInput.value = c.he; cardEnInput.value = c.en; cardImgInput.value = c.img;
                     if (c.img) { cardImgPreview.src = c.img; cardImgPreview.classList.remove('hidden'); }
                     else { cardImgPreview.src = ''; cardImgPreview.classList.add('hidden'); }
-                    const formBox = cardFormTitle.closest('.bg-slate-50');
-                    if (formBox) {
-                        formBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        formBox.classList.add('ring-2', 'ring-indigo-500');
-                        setTimeout(() => formBox.classList.remove('ring-2', 'ring-indigo-500'), 1400);
-                    }
                     setTimeout(() => cardHeInput.focus(), 180);
                 });
                 row.querySelector('.del-card-btn').addEventListener('click', () => {
@@ -1941,9 +1888,7 @@
                     const binImg = String(c.img || '').trim().startsWith('data:') ? '' : String(c.img || '').trim();
                     p.deletedCards.unshift({ ...c, img: binImg, deletedAt: now, deckId: activeDeck.id });
                     p.updatedAt = now;
-                    savePlayers(p, true);
-                    renderManageCards();
-                    renderPlayerList();
+                    savePlayers(p, true); renderManageCards(); renderPlayerList();
                     showFeedback('♻️ Card moved to Recycling Bin', 'border-amber-400');
                 });
                 manageCardsList.appendChild(row);
@@ -1973,37 +1918,19 @@
                         const restored = p.deletedCards.splice(idx, 1)[0];
                         if (!restored) return;
                         delete restored.deletedAt;
-                        restored.updatedAt = now;
-                        restored.restoredAt = now;
-                        restored.active = restored.active !== false;
-
-                        // Remove tombstone and lock restore ID against racing snapshots
+                        restored.updatedAt = now; restored.restoredAt = now; restored.active = restored.active !== false;
                         ensurePlayerTombstones(p);
                         delete p.deletedCardIds[String(restored.id)];
                         lockRestoredCardId(restored.id, now);
-
-                        // Choose target deck (matching deckId if present, else activeDeck, else first deck)
                         const targetDeck = p.decks.find(d => d.id === restored.deckId) || activeDeck || p.decks[0];
                         targetDeck.cards = (Array.isArray(targetDeck.cards) ? targetDeck.cards : []).filter(x => x.id !== restored.id);
                         targetDeck.cards.push(restored);
                         targetDeck.updatedAt = now;
-
-                        if (targetDeck.id === p.activeDeckId) {
-                            p.cards = targetDeck.cards.slice();
-                        }
+                        if (targetDeck.id === p.activeDeckId) p.cards = targetDeck.cards.slice();
                         p.updatedAt = now;
-
-                        try {
-                            localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
-                            localStorage.setItem(STORAGE_TRASH_KEY, JSON.stringify(trashPlayers));
-                        } catch (e) {}
-
-                        renderManageCards();
-                        renderPlayerList();
-                        const ok = await writePlayerDirectToCloud(p, 'Restore card');
-                        if (ok) {
-                            showFeedback(`♻️ Restored "${restored.he}" to "${targetDeck.name}"`, 'border-emerald-400');
-                        }
+                        renderManageCards(); renderPlayerList();
+                        const ok = await savePlayers(p, true);
+                        if (ok) showFeedback(`♻️ Restored "${restored.he}" to "${targetDeck.name}"`, 'border-emerald-400');
                     });
                     trow.querySelector('.perm-del-card-btn').addEventListener('click', () => {
                         const removed = p.deletedCards.splice(idx, 1)[0];
@@ -2018,11 +1945,9 @@
                     manageCardTrashList.appendChild(trow);
                 });
             }
-
             renderCopySourcePanel();
         }
 
-        // --- Compact 5-per-row Reorder Cards Modal ---
         function renderReorderGrid() {
             if (!reorderCardsGrid) return;
             reorderCardsGrid.innerHTML = '';
@@ -2047,26 +1972,18 @@
                         <div class="text-[10px] text-slate-500 truncate">${escapeHtml(c.en || '(No translation)')}</div>
                     </div>`;
                 cardEl.querySelector('.reorder-cb').addEventListener('change', (e) => {
-                    if (e.target.checked) reorderSelectedIds.add(c.id);
-                    else reorderSelectedIds.delete(c.id);
+                    if (e.target.checked) reorderSelectedIds.add(c.id); else reorderSelectedIds.delete(c.id);
                     renderReorderGrid();
                 });
                 cardEl.addEventListener('dragstart', (e) => {
                     draggedCardId = c.id;
-                    if (!reorderSelectedIds.has(c.id)) {
-                        reorderSelectedIds.clear();
-                        reorderSelectedIds.add(c.id);
-                    }
-                    e.dataTransfer.effectAllowed = 'move';
-                    e.dataTransfer.setData('text/plain', c.id);
+                    if (!reorderSelectedIds.has(c.id)) { reorderSelectedIds.clear(); reorderSelectedIds.add(c.id); }
+                    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.id);
                     cardEl.classList.add('opacity-50');
                 });
                 cardEl.addEventListener('dragend', () => {
-                    draggedCardId = null;
-                    cardEl.classList.remove('opacity-50');
-                    reorderCardsGrid.querySelectorAll('[data-card-id]').forEach(el => {
-                        el.style.boxShadow = '';
-                    });
+                    draggedCardId = null; cardEl.classList.remove('opacity-50');
+                    reorderCardsGrid.querySelectorAll('[data-card-id]').forEach(el => { el.style.boxShadow = ''; });
                 });
                 cardEl.addEventListener('dragover', (e) => {
                     e.preventDefault();
@@ -2077,9 +1994,7 @@
                     cardEl.style.boxShadow = insertAfter ? '4px 0 0 0 #10b981' : '-4px 0 0 0 #10b981';
                     cardEl.dataset.insertAfter = insertAfter ? '1' : '0';
                 });
-                cardEl.addEventListener('dragleave', () => {
-                    cardEl.style.boxShadow = '';
-                });
+                cardEl.addEventListener('dragleave', () => { cardEl.style.boxShadow = ''; });
                 cardEl.addEventListener('drop', (e) => {
                     e.preventDefault();
                     const insertAfter = cardEl.dataset.insertAfter === '1';
@@ -2100,7 +2015,7 @@
             });
         }
 
-        // --- Audio Synthesizer (10 Tracks) ---
+        // --- Audio Synthesizer ---
         const musicTracks = [
             { tempo: 190, bass: [110, 110, 130.8, 110, 146.8, 146.8, 164.8, 130.8], lead: [440, 0, 523.2, 587.3, 659.2, 0, 587.3, 523.2, 440, 0, 392, 440, 523.2, 0, 440, 0], bassType: 'sawtooth', leadType: 'triangle' },
             { tempo: 175, bass: [146.8, 146.8, 155.6, 146.8, 146.8, 146.8, 174.6, 155.6], lead: [293.7, 311.1, 370.0, 392.0, 440.0, 392.0, 370.0, 311.1, 293.7, 0, 311.1, 370.0, 293.7, 0, 220, 0], bassType: 'triangle', leadType: 'sawtooth' },
@@ -2249,7 +2164,6 @@
             });
         }
 
-        // Player Character
         const player = new THREE.Group();
         const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 });
         const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
@@ -2279,21 +2193,15 @@
         armR.add(armRMesh, handR); player.add(armR);
         scene.add(player);
 
-        // --- Old-Fashioned Metallic Blue Key ---
         function createBlueKeyMesh() {
             const group = new THREE.Group();
-            const keyMat = new THREE.MeshStandardMaterial({
-                color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.55, metalness: 0.85, roughness: 0.2
-            });
+            const keyMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.55, metalness: 0.85, roughness: 0.2 });
             const bow = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.13, 12, 24), keyMat); bow.position.y = 0.62;
             const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.16, 12), keyMat); collar.position.y = 0.12;
             const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 1.0, 12), keyMat); shaft.position.y = -0.38;
             const tooth1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.11), keyMat); tooth1.position.set(0.16, -0.72, 0);
             const tooth2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.11), keyMat); tooth2.position.set(0.13, -0.50, 0);
-            const halo = new THREE.Mesh(
-                new THREE.RingGeometry(0.88, 1.0, 28),
-                new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
-            );
+            const halo = new THREE.Mesh(new THREE.RingGeometry(0.88, 1.0, 28), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.75 }));
             group.add(bow, collar, shaft, tooth1, tooth2, halo);
             return group;
         }
@@ -2303,11 +2211,8 @@
             const maxZ = Math.max(88, speed * 3.8);
             const minGateBuffer = 30;
             const minObsBuffer = 24;
-
             const isPositionClear = (candidateZ, lane) => {
-                if (activeGates.some(g => Math.abs(g.mesh.position.z - candidateZ) < minGateBuffer)) {
-                    return false;
-                }
+                if (activeGates.some(g => Math.abs(g.mesh.position.z - candidateZ) < minGateBuffer)) return false;
                 for (const obs of activeObstacles) {
                     const obsZ = obs.mesh.position.z;
                     const halfL = obs.type === 'train' ? (obs.length / 2 + (obs.hasRamp ? 6 : 2)) : 6;
@@ -2317,25 +2222,16 @@
                 }
                 return true;
             };
-
             let chosenZ = -(minZ + Math.random() * (maxZ - minZ));
             let chosenLane = Math.floor(Math.random() * 3);
             let foundClearSpot = false;
-
             for (let attempt = 0; attempt < 30; attempt++) {
                 const candidateZ = -(minZ + Math.random() * (maxZ - minZ));
-                const laneOrder = shuffleArray([0, 1, 2]);
-                for (const lane of laneOrder) {
-                    if (isPositionClear(candidateZ, lane)) {
-                        chosenZ = candidateZ;
-                        chosenLane = lane;
-                        foundClearSpot = true;
-                        break;
-                    }
+                for (const lane of shuffleArray([0, 1, 2])) {
+                    if (isPositionClear(candidateZ, lane)) { chosenZ = candidateZ; chosenLane = lane; foundClearSpot = true; break; }
                 }
                 if (foundClearSpot) break;
             }
-
             if (!foundClearSpot) {
                 let furthestZ = -maxZ;
                 activeObstacles.forEach(obs => {
@@ -2344,23 +2240,17 @@
                 });
                 chosenZ = furthestZ - minObsBuffer;
                 const blockedLanes = new Set();
-                activeObstacles.forEach(obs => {
-                    if (Math.abs(obs.mesh.position.z - chosenZ) < minObsBuffer + 10) blockedLanes.add(obs.lane);
-                });
+                activeObstacles.forEach(obs => { if (Math.abs(obs.mesh.position.z - chosenZ) < minObsBuffer + 10) blockedLanes.add(obs.lane); });
                 const clearLanes = [0, 1, 2].filter(l => !blockedLanes.has(l));
                 chosenLane = clearLanes.length > 0 ? clearLanes[Math.floor(Math.random() * clearLanes.length)] : 1;
             }
-
             let baseY = 2.0 + Math.random() * 0.9;
             activeObstacles.forEach(obs => {
                 if (obs.lane === chosenLane && obs.type === 'train') {
                     const halfL = obs.length / 2 + (obs.hasRamp ? 5.5 : 1.5);
-                    if (Math.abs(obs.mesh.position.z - chosenZ) < halfL + 4) {
-                        baseY = Math.max(baseY, obs.height + 1.85);
-                    }
+                    if (Math.abs(obs.mesh.position.z - chosenZ) < halfL + 4) baseY = Math.max(baseY, obs.height + 1.85);
                 }
             });
-
             const keyMesh = createBlueKeyMesh();
             keyMesh.scale.setScalar(1.25);
             keyMesh.position.set(LANE_X[chosenLane], baseY, chosenZ);
@@ -2369,9 +2259,7 @@
             showFeedback('🔑 5 IN A ROW! Grab the BLUE KEY ahead! 🏃‍♂️', 'border-sky-400');
         }
 
-        // --- Gate Image Cache & Spawners ---
         const gateImageCache = new Map();
-
         function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
             const words = String(text).split(/\s+/);
             const lines = [];
@@ -2392,7 +2280,6 @@
             const ctx = c.getContext('2d');
             const drawFrame = () => { ctx.strokeStyle = '#4f46e5'; ctx.lineWidth = 28; ctx.strokeRect(14, 14, 484, 484); };
             const tex = new THREE.CanvasTexture(c);
-
             const drawImageToGate = (img) => {
                 ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512);
                 const pad = 28, box = 512 - pad * 2, ratio = Math.max(box / img.width, box / img.height);
@@ -2400,7 +2287,6 @@
                 ctx.save(); ctx.beginPath(); ctx.rect(pad, pad, box, box); ctx.clip(); ctx.drawImage(img, x, y, w, h); ctx.restore();
                 drawFrame(); tex.needsUpdate = true;
             };
-
             if (gateMode === 'english') {
                 ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512); drawFrame();
                 const enText = (item.en && !/^https?:\/\//i.test(item.en)) ? item.en : '(No translation)';
@@ -2422,54 +2308,29 @@
                     tex.needsUpdate = true;
                 };
                 const rawUrl = (item.img || '').trim();
-                if (!rawUrl || (!/^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith('data:'))) {
-                    drawPlaceholder();
-                } else if (gateImageCache.has(rawUrl)) {
+                if (!rawUrl || (!/^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith('data:'))) drawPlaceholder();
+                else if (gateImageCache.has(rawUrl)) {
                     const cached = gateImageCache.get(rawUrl);
                     if (cached && cached.complete && cached.naturalWidth > 0) drawImageToGate(cached);
                     else drawPlaceholder();
                 } else {
                     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512); drawFrame();
                     ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 52px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                    ctx.fillText('Loading...', 256, 256);
-                    tex.needsUpdate = true;
-
+                    ctx.fillText('Loading...', 256, 256); tex.needsUpdate = true;
                     const isData = rawUrl.startsWith('data:');
                     const img = new Image();
-                    let attempt = 0;
-                    let finished = false;
-                    const timer = setTimeout(() => {
-                        if (!finished) {
-                            finished = true;
-                            drawPlaceholder();
-                        }
-                    }, 4000);
-                    const tryLoad = (url) => {
-                        if (!isData) img.crossOrigin = 'anonymous';
-                        img.src = url;
-                    };
-                    img.onload = () => {
-                        if (finished) return;
-                        finished = true;
-                        clearTimeout(timer);
-                        gateImageCache.set(rawUrl, img);
-                        drawImageToGate(img);
-                    };
+                    let attempt = 0, finished = false;
+                    const timer = setTimeout(() => { if (!finished) { finished = true; drawPlaceholder(); } }, 4000);
+                    const tryLoad = (url) => { if (!isData) img.crossOrigin = 'anonymous'; img.src = url; };
+                    img.onload = () => { if (finished) return; finished = true; clearTimeout(timer); gateImageCache.set(rawUrl, img); drawImageToGate(img); };
                     img.onerror = () => {
-                        if (finished) return;
-                        attempt++;
-                        if (attempt === 1 && !isData) {
-                            tryLoad('https://images.weserv.nl/?url=' + encodeURIComponent(rawUrl.replace(/^https?:\/\//i, '')));
-                        } else {
-                            finished = true;
-                            clearTimeout(timer);
-                            drawPlaceholder();
-                        }
+                        if (finished) return; attempt++;
+                        if (attempt === 1 && !isData) tryLoad('https://images.weserv.nl/?url=' + encodeURIComponent(rawUrl.replace(/^https?:\/\//i, '')));
+                        else { finished = true; clearTimeout(timer); drawPlaceholder(); }
                     };
                     tryLoad(rawUrl);
                 }
             }
-
             const board = new THREE.Mesh(new THREE.BoxGeometry(2.55, 2.55, 0.25), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 }));
             board.position.y = 2.65; group.add(board);
             const postMat = new THREE.MeshStandardMaterial({ color: 0x4f46e5 });
@@ -2545,23 +2406,18 @@
         function spawnNextWave() {
             const p = getCurrentPlayer();
             const deck = getRunCardsForPlayer(p);
-            if (!deck || deck.length < 3) {
-                endGame();
-                return;
-            }
+            if (!deck || deck.length < 3) { endGame(); return; }
             baseSpeed = 16 + (waveCount - 1) * 0.9;
             speed = baseSpeed;
             const speedExcess = Math.max(0, baseSpeed - 16);
             const gateZ = -Math.max(88, baseSpeed * Math.max(3.0, 3.5 - speedExcess * 0.015));
             scene.fog.density = Math.max(0.0012, 0.0085 - speedExcess * 0.00012);
             const gateScale = Math.min(1.55, 1.0 + speedExcess * 0.015);
-
             const options = shuffleArray(deck).slice(0, 3);
             currentTargetLane = Math.floor(Math.random() * 3);
             currentTargetWord = options[currentTargetLane];
             wordDisplay.textContent = currentTargetWord.he;
             promptSubtitle.textContent = gateMode === 'picture' ? 'Find the Picture' : 'Find the English';
-
             for (let i = 0; i < 3; i++) {
                 const gMesh = createGateMesh(options[i]);
                 gMesh.scale.setScalar(gateScale);
@@ -2569,7 +2425,6 @@
                 scene.add(gMesh);
                 activeGates.push({ mesh: gMesh, lane: i, isCorrect: i === currentTargetLane, resolved: false });
             }
-
             const lanes = shuffleArray([0, 1, 2]);
             const obsZ = -Math.max(36, baseSpeed * 1.9);
             const spawnObstacleInLane = (lane, type) => {
@@ -2584,11 +2439,7 @@
             const types = ['train', 'low', 'overhead', 'crate', 'laser', 'wall'];
             if (Math.random() < 0.5) {
                 const passable = ['train', 'low', 'overhead', 'crate', 'laser'];
-                const combo = [
-                    types[Math.floor(Math.random() * types.length)],
-                    passable[Math.floor(Math.random() * passable.length)],
-                    passable[Math.floor(Math.random() * passable.length)]
-                ];
+                const combo = [types[Math.floor(Math.random() * types.length)], passable[Math.floor(Math.random() * passable.length)], passable[Math.floor(Math.random() * passable.length)]];
                 for (let i = 0; i < 3; i++) spawnObstacleInLane(lanes[i], combo[i]);
             } else {
                 spawnObstacleInLane(lanes[0], types[Math.floor(Math.random() * types.length)]);
@@ -2602,7 +2453,6 @@
             activeKeys.forEach(k => disposeObject3D(k.mesh));
             activeGates = []; activeObstacles = []; activeKeys = [];
         }
-
         function disposeObject3D(obj) {
             if (!obj) return;
             scene.remove(obj);
@@ -2610,10 +2460,7 @@
                 if (child.geometry) child.geometry.dispose();
                 if (child.material) {
                     const mats = Array.isArray(child.material) ? child.material : [child.material];
-                    mats.forEach(m => {
-                        if (m.map) m.map.dispose();
-                        m.dispose();
-                    });
+                    mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
                 }
             });
         }
@@ -2669,7 +2516,6 @@
             renderer.setSize(window.innerWidth, window.innerHeight);
         });
 
-        // --- Animation Loop ---
         const clock = new THREE.Clock();
         function animate() {
             requestAnimationFrame(animate);
@@ -2677,30 +2523,23 @@
             if (isRunning && !isPaused && !isCountingDown) {
                 if (invulnTimer > 0) { invulnTimer = Math.max(0, invulnTimer - dt); player.visible = Math.floor(invulnTimer * 18) % 2 === 0; if (invulnTimer === 0) player.visible = true; }
                 else if (!player.visible) player.visible = true;
-
                 distanceTraveled += speed * dt;
                 const curDist = Math.floor(distanceTraveled);
                 distanceDisplay.textContent = curDist;
                 const curP = getCurrentPlayer();
                 if (curDist > (curP.bestDistance || 0)) {
-                    if (!announcedNewDistRecord && (curP.bestDistance || 0) > 0) {
-                        announcedNewDistRecord = true; sfx.correct();
-                        showFeedback('🎉🏆 NEW DISTANCE RECORD! KEEP GOING! 🚀', 'border-amber-400');
-                    }
+                    if (!announcedNewDistRecord && (curP.bestDistance || 0) > 0) { announcedNewDistRecord = true; sfx.correct(); showFeedback('🎉🏆 NEW DISTANCE RECORD! KEEP GOING! 🚀', 'border-amber-400'); }
                     curP.bestDistance = curDist;
                 }
                 if (bestDistanceDisplay) bestDistanceDisplay.textContent = curP.bestDistance || 0;
                 speedDisplay.textContent = Math.round(speed);
-
                 ties.forEach(t => { t.position.z += speed * dt; if (t.position.z > 14) t.position.z -= 260; });
                 sceneryProps.forEach(p => { p.position.z += speed * dt; if (p.position.z > 18) p.position.z -= 280; });
                 hills.forEach(h => { h.position.z += speed * dt * 0.65; if (h.position.z > 24) h.position.z -= 280; });
                 clouds.forEach(c => { c.position.z += speed * dt * 0.18; if (c.position.z > 25) c.position.z -= 308; });
-
                 player.position.x += (LANE_X[currentLane] - player.position.x) * Math.min(1, dt * 14);
                 player.scale.y = duckTimer > 0 ? 0.55 : 1.0;
                 if (duckTimer > 0) duckTimer -= dt;
-
                 let groundY = 0;
                 activeObstacles.forEach(obs => {
                     if (obs.type === 'train' && obs.lane === currentLane) {
@@ -2708,57 +2547,38 @@
                         if (obs.hasRamp && z >= -halfL - rampLen && z <= -halfL) {
                             groundY = Math.max(groundY, Math.min(1, Math.max(0, (z - (-halfL - rampLen)) / rampLen)) * obs.height);
                             obs.climbedRamp = true;
-                        } else if (z > -halfL && z < halfL && (playerY >= obs.height - 1.25 || obs.climbedRamp)) {
-                            groundY = Math.max(groundY, obs.height);
-                        }
+                        } else if (z > -halfL && z < halfL && (playerY >= obs.height - 1.25 || obs.climbedRamp)) groundY = Math.max(groundY, obs.height);
                     }
                 });
-
                 if (isJumping || playerY > groundY) {
                     velocityY -= 38 * dt; playerY += velocityY * dt;
                     if (playerY <= groundY) { playerY = groundY; velocityY = 0; isJumping = false; }
                 } else playerY = groundY;
                 player.position.y = playerY;
-
                 runCycle += dt * (speed * 0.55);
                 legL.rotation.x = Math.sin(runCycle) * 0.65; legR.rotation.x = -Math.sin(runCycle) * 0.65;
                 armL.rotation.x = -Math.sin(runCycle) * 0.55; armR.rotation.x = Math.sin(runCycle) * 0.55;
                 const stepPhase = Math.floor(runCycle / Math.PI);
                 if (stepPhase !== lastStepPhase) { lastStepPhase = stepPhase; if (!isJumping && duckTimer <= 0) sfx.footstep(); }
-
                 for (let i = activeKeys.length - 1; i >= 0; i--) {
                     const k = activeKeys[i];
-                    k.mesh.position.z += speed * dt;
-                    k.mesh.rotation.y += dt * 2.8;
+                    k.mesh.position.z += speed * dt; k.mesh.rotation.y += dt * 2.8;
                     k.mesh.position.y = k.baseY + Math.sin(clock.elapsedTime * 5 + i) * 0.25;
                     if (!k.collected && k.lane === currentLane && Math.abs(k.mesh.position.z) < 1.8) {
-                        k.collected = true;
-                        const p = getCurrentPlayer();
-                        p.keys = (p.keys || 0) + 1;
-                        savePlayers(); sfx.keyPickup(); updateHUD();
-                        showFeedback('🔑 +1 BLUE KEY COLLECTED! 🎉', 'border-sky-400');
-                        disposeObject3D(k.mesh); activeKeys.splice(i, 1);
-                        continue;
+                        k.collected = true; const p = getCurrentPlayer(); p.keys = (p.keys || 0) + 1;
+                        savePlayers(); sfx.keyPickup(); updateHUD(); showFeedback('🔑 +1 BLUE KEY COLLECTED! 🎉', 'border-sky-400');
+                        disposeObject3D(k.mesh); activeKeys.splice(i, 1); continue;
                     }
-                    if (k.mesh.position.z > 14) {
-                        disposeObject3D(k.mesh); activeKeys.splice(i, 1);
-                        showFeedback('Missed the Blue Key! Hit 5 in a row again.', 'border-amber-400');
-                    }
+                    if (k.mesh.position.z > 14) { disposeObject3D(k.mesh); activeKeys.splice(i, 1); showFeedback('Missed the Blue Key! Hit 5 in a row again.', 'border-amber-400'); }
                 }
-
                 for (let i = activeObstacles.length - 1; i >= 0; i--) {
-                    const obs = activeObstacles[i];
-                    obs.mesh.position.z += speed * dt;
+                    const obs = activeObstacles[i]; obs.mesh.position.z += speed * dt;
                     if (obs.lane === currentLane && !obs.hit && invulnTimer <= 0) {
                         const z = obs.mesh.position.z;
                         if (obs.type === 'train') {
                             const halfL = obs.length / 2, rampLen = 4.6;
-                            const onRampApproach = obs.hasRamp && z >= -halfL - rampLen && z <= -halfL + 0.5;
-                            const onRoof = playerY >= obs.height - 1.1;
-                            if (!onRampApproach && !onRoof && !obs.climbedRamp && z > -halfL && z < halfL) {
-                                obs.hit = true;
-                                sfx.bang();
-                                registerMistake('Use the ramp or switch lanes! 🚆');
+                            if (!(obs.hasRamp && z >= -halfL - rampLen && z <= -halfL + 0.5) && !(playerY >= obs.height - 1.1) && !obs.climbedRamp && z > -halfL && z < halfL) {
+                                obs.hit = true; sfx.bang(); registerMistake('Use the ramp or switch lanes! 🚆');
                             }
                         } else if ((obs.type === 'low' || obs.type === 'crate') && Math.abs(z) < 0.9 && playerY < 1.0) { obs.hit = true; sfx.bang(); registerMistake('Jump over barriers! ⬆️'); }
                         else if ((obs.type === 'overhead' || obs.type === 'laser') && Math.abs(z) < 0.9 && duckTimer <= 0) { obs.hit = true; sfx.bang(); registerMistake('Duck/Roll under barriers! ⬇️'); }
@@ -2767,49 +2587,32 @@
                     if (!isRunning) break;
                     if (obs.mesh.position.z > 30) { disposeObject3D(obs.mesh); activeObstacles.splice(i, 1); }
                 }
-
                 if (isRunning) {
                     let waveResolved = false;
                     for (let i = activeGates.length - 1; i >= 0; i--) {
-                        const gate = activeGates[i];
-                        const prevZ = gate.mesh.position.z;
+                        const gate = activeGates[i], prevZ = gate.mesh.position.z;
                         gate.mesh.position.z += speed * dt;
-                        const curZ = gate.mesh.position.z;
-                        const crossedPlayer = (prevZ < 0.8 && curZ >= -0.8);
-                        if (!gate.resolved && crossedPlayer && gate.lane === currentLane) {
-                            activeGates.forEach(g => g.resolved = true);
-                            waveResolved = true;
+                        if (!gate.resolved && (prevZ < 0.8 && gate.mesh.position.z >= -0.8) && gate.lane === currentLane) {
+                            activeGates.forEach(g => g.resolved = true); waveResolved = true;
                             if (gate.isCorrect) {
-                                const p = getCurrentPlayer();
-                                score += 10; correctStreak++; keyStreak++; heartStreak++;
-                                let msg = `✅ ${currentTargetWord.he}!`;
-                                let pointsEarnedNow = 0;
+                                const p = getCurrentPlayer(); score += 10; correctStreak++; keyStreak++; heartStreak++;
+                                let msg = `✅ ${currentTargetWord.he}!`, pointsEarnedNow = 0;
                                 if (correctStreak >= 2) { correctStreak = 0; p.points = (p.points || 0) + 1; pointsEarnedNow = 1; msg += ' +1 🏅 Point!'; }
                                 recordDailyActivity(p.name, { correctDelta: 1, attemptDelta: 1, pointsDelta: pointsEarnedNow });
                                 if (keyStreak >= 5) { keyStreak = 0; spawnBlueKeyOnTrack(); }
                                 if (heartStreak >= 3) { heartStreak = 0; if (lives < 3) { lives++; msg += ' +1 ❤️'; } }
-                                sfx.correct(); updateHUD();
-                                showFeedback(msg, 'border-emerald-400');
+                                sfx.correct(); updateHUD(); showFeedback(msg, 'border-emerald-400');
                                 setTimeout(() => { if (isRunning) savePlayers(); }, 500);
                             } else {
-                                const p = getCurrentPlayer();
-                                recordDailyActivity(p.name, { correctDelta: 0, attemptDelta: 1, pointsDelta: 0 });
-                                sfx.miss();
-                                registerMistake(`Wrong gate! Look for: ${currentTargetWord.he}`);
+                                recordDailyActivity(getCurrentPlayer().name, { correctDelta: 0, attemptDelta: 1, pointsDelta: 0 });
+                                sfx.miss(); registerMistake(`Wrong gate! Look for: ${currentTargetWord.he}`);
                             }
                         }
-                        if (gate.mesh.position.z > 14) {
-                            disposeObject3D(gate.mesh);
-                            activeGates.splice(i, 1);
-                        }
+                        if (gate.mesh.position.z > 14) { disposeObject3D(gate.mesh); activeGates.splice(i, 1); }
                     }
                     if (isRunning && (waveResolved || activeGates.length === 0) && !waveSpawnPending) {
-                        waveSpawnPending = true;
-                        waveCount++;
-                        requestAnimationFrame(() => {
-                            waveSpawnPending = false;
-                            if (isRunning && !isPaused) spawnNextWave();
-                        });
+                        waveSpawnPending = true; waveCount++;
+                        requestAnimationFrame(() => { waveSpawnPending = false; if (isRunning && !isPaused) spawnNextWave(); });
                     }
                 }
             }
@@ -2817,205 +2620,94 @@
         }
 
         function startGame() {
-            const p = getCurrentPlayer();
-            const deck = getRunCardsForPlayer(p);
+            const p = getCurrentPlayer(), deck = getRunCardsForPlayer(p);
             if (!deck || deck.length < 3) {
                 startWarning.textContent = 'Add at least 3 vocabulary cards in Manage → Cards before starting!';
-                startWarning.classList.remove('hidden');
-                return;
+                startWarning.classList.remove('hidden'); return;
             }
-            startWarning.classList.add('hidden');
-            ensureAudio();
-            clearEntities();
-            waveSpawnPending = false;
-            isRunning = true;
-            isPaused = false;
-            isCountingDown = false;
-            score = 0;
-            lives = 3;
-            correctStreak = 0;
-            keyStreak = 0;
-            heartStreak = 0;
-            waveCount = 1;
-            baseSpeed = 16;
-            speed = 16;
-            distanceTraveled = 0;
-            announcedNewDistRecord = false;
-            currentLane = 1;
-            playerY = 0;
-            velocityY = 0;
-            isJumping = false;
-            duckTimer = 0;
-            invulnTimer = 0;
-            player.position.set(LANE_X[1], 0, 0);
-            player.visible = true;
-
-            startScreen.classList.add('hidden');
-            pauseScreen.classList.add('hidden');
-            gameoverScreen.classList.add('hidden');
-            hud.classList.remove('hidden');
-            touchControls.classList.remove('hidden');
-
-            updateHUD();
-            spawnNextWave();
-            if (!isMusicMuted) startMusic();
+            startWarning.classList.add('hidden'); ensureAudio(); clearEntities();
+            waveSpawnPending = false; isRunning = true; isPaused = false; isCountingDown = false;
+            score = 0; lives = 3; correctStreak = 0; keyStreak = 0; heartStreak = 0;
+            waveCount = 1; baseSpeed = 16; speed = 16; distanceTraveled = 0; announcedNewDistRecord = false;
+            currentLane = 1; playerY = 0; velocityY = 0; isJumping = false; duckTimer = 0; invulnTimer = 0;
+            player.position.set(LANE_X[1], 0, 0); player.visible = true;
+            startScreen.classList.add('hidden'); pauseScreen.classList.add('hidden'); gameoverScreen.classList.add('hidden');
+            hud.classList.remove('hidden'); touchControls.classList.remove('hidden');
+            updateHUD(); spawnNextWave(); if (!isMusicMuted) startMusic();
         }
-
         function pauseGame() {
             if (!isRunning || isPaused || isCountingDown) return;
-            isPaused = true;
-            stopMusic();
-            const p = getCurrentPlayer();
-            pauseKeys.textContent = p.keys || 0;
-            pauseBest.textContent = Math.max(p.highScore || 0, score);
-            pausePoints.textContent = p.points || 0;
-            pauseDistance.textContent = Math.floor(distanceTraveled);
-            pauseSpeed.textContent = Math.round(speed);
+            isPaused = true; stopMusic(); const p = getCurrentPlayer();
+            pauseKeys.textContent = p.keys || 0; pauseBest.textContent = Math.max(p.highScore || 0, score);
+            pausePoints.textContent = p.points || 0; pauseDistance.textContent = Math.floor(distanceTraveled); pauseSpeed.textContent = Math.round(speed);
             pauseScreen.classList.remove('hidden');
         }
-
         function resumeGame() {
             if (!isRunning || !isPaused) return;
-            pauseScreen.classList.add('hidden');
-            isCountingDown = true;
-            let count = 3;
-            countdownText.textContent = count;
-            countdownOverlay.classList.remove('hidden');
-            clearInterval(countdownTimer);
+            pauseScreen.classList.add('hidden'); isCountingDown = true; let count = 3;
+            countdownText.textContent = count; countdownOverlay.classList.remove('hidden'); clearInterval(countdownTimer);
             countdownTimer = setInterval(() => {
                 count--;
-                if (count <= 0) {
-                    clearInterval(countdownTimer);
-                    countdownOverlay.classList.add('hidden');
-                    isCountingDown = false;
-                    isPaused = false;
-                    clock.getDelta();
-                    if (!isMusicMuted) startMusic();
-                } else {
-                    countdownText.textContent = count;
-                }
+                if (count <= 0) { clearInterval(countdownTimer); countdownOverlay.classList.add('hidden'); isCountingDown = false; isPaused = false; clock.getDelta(); if (!isMusicMuted) startMusic(); }
+                else countdownText.textContent = count;
             }, 650);
         }
-
         function registerMistake(msg) {
-            correctStreak = 0;
-            keyStreak = 0;
-            heartStreak = 0;
-            lives--;
-            invulnTimer = 1.6;
-            showFeedback(msg || 'Ouch!', 'border-rose-400');
-            updateHUD();
-            if (lives <= 0) {
-                sfx.crash();
-                endGame();
-            }
+            correctStreak = 0; keyStreak = 0; heartStreak = 0; lives--; invulnTimer = 1.6;
+            showFeedback(msg || 'Ouch!', 'border-rose-400'); updateHUD();
+            if (lives <= 0) { sfx.crash(); endGame(); }
         }
-
         function endGame() {
-            isRunning = false;
-            isPaused = false;
-            isCountingDown = false;
-            clearInterval(countdownTimer);
-            stopMusic();
-            hud.classList.add('hidden');
-            touchControls.classList.add('hidden');
-            pauseScreen.classList.add('hidden');
-            countdownOverlay.classList.add('hidden');
-
-            const p = getCurrentPlayer();
-            const isNewHigh = score > (p.highScore || 0);
-            if (isNewHigh) p.highScore = score;
-            savePlayers();
-
-            finalPoints.textContent = p.points || 0;
-            finalBest.textContent = p.highScore || 0;
-            finalKeys.textContent = p.keys || 0;
+            isRunning = false; isPaused = false; isCountingDown = false; clearInterval(countdownTimer); stopMusic();
+            hud.classList.add('hidden'); touchControls.classList.add('hidden'); pauseScreen.classList.add('hidden'); countdownOverlay.classList.add('hidden');
+            const p = getCurrentPlayer(), isNewHigh = score > (p.highScore || 0);
+            if (isNewHigh) p.highScore = score; savePlayers();
+            finalPoints.textContent = p.points || 0; finalBest.textContent = p.highScore || 0; finalKeys.textContent = p.keys || 0;
             newHighscoreBadge.classList.toggle('hidden', !isNewHigh);
             keyContinueBtn.classList.toggle('hidden', (p.keys || 0) <= 0);
             previewContinueBtn.classList.toggle('hidden', !isPreviewEnv);
-            renderLeaderboard();
-            gameoverScreen.classList.remove('hidden');
+            renderLeaderboard(); gameoverScreen.classList.remove('hidden');
         }
 
         startBtn.addEventListener('click', startGame);
         pauseBtn.addEventListener('click', pauseGame);
         resumeBtn.addEventListener('click', resumeGame);
         quitToMenuBtn.addEventListener('click', () => {
-            isRunning = false; isPaused = false; stopMusic();
-            clearEntities();
-            hud.classList.add('hidden');
-            touchControls.classList.add('hidden');
-            pauseScreen.classList.add('hidden');
-            startScreen.classList.remove('hidden');
-            renderPlayerList();
+            isRunning = false; isPaused = false; stopMusic(); clearEntities();
+            hud.classList.add('hidden'); touchControls.classList.add('hidden'); pauseScreen.classList.add('hidden'); startScreen.classList.remove('hidden'); renderPlayerList();
         });
         restartBtn.addEventListener('click', startGame);
-        switchPlayerBtn.addEventListener('click', () => {
-            gameoverScreen.classList.add('hidden');
-            startScreen.classList.remove('hidden');
-            renderPlayerList();
-        });
+        switchPlayerBtn.addEventListener('click', () => { gameoverScreen.classList.add('hidden'); startScreen.classList.remove('hidden'); renderPlayerList(); });
         keyContinueBtn.addEventListener('click', () => {
-            const p = getCurrentPlayer();
-            if ((p.keys || 0) <= 0) return;
-            p.keys--;
-            savePlayers();
-            lives = 3;
-            invulnTimer = 2.0;
-            gameoverScreen.classList.add('hidden');
-            hud.classList.remove('hidden');
-            touchControls.classList.remove('hidden');
-            isRunning = true;
-            isPaused = false;
-            updateHUD();
-            if (!isMusicMuted) startMusic();
+            const p = getCurrentPlayer(); if ((p.keys || 0) <= 0) return; p.keys--; savePlayers();
+            lives = 3; invulnTimer = 2.0; gameoverScreen.classList.add('hidden'); hud.classList.remove('hidden'); touchControls.classList.remove('hidden');
+            isRunning = true; isPaused = false; updateHUD(); if (!isMusicMuted) startMusic();
         });
         previewContinueBtn.addEventListener('click', () => {
-            lives = 3;
-            invulnTimer = 2.0;
-            gameoverScreen.classList.add('hidden');
-            hud.classList.remove('hidden');
-            touchControls.classList.remove('hidden');
-            isRunning = true;
-            isPaused = false;
-            updateHUD();
-            if (!isMusicMuted) startMusic();
+            lives = 3; invulnTimer = 2.0; gameoverScreen.classList.add('hidden'); hud.classList.remove('hidden'); touchControls.classList.remove('hidden');
+            isRunning = true; isPaused = false; updateHUD(); if (!isMusicMuted) startMusic();
         });
         skipSpeedBtn.addEventListener('click', () => {
-            waveCount += 4;
-            baseSpeed = 16 + (waveCount - 1) * 0.9;
-            speed = baseSpeed;
-            updateHUD();
-            showFeedback(`⚡ Speed boosted to ${Math.round(speed)} m/s!`, 'border-amber-400');
+            waveCount += 4; baseSpeed = 16 + (waveCount - 1) * 0.9; speed = baseSpeed;
+            updateHUD(); showFeedback(`⚡ Speed boosted to ${Math.round(speed)} m/s!`, 'border-amber-400');
         });
 
-        // --- Start Screen: Add Player, Gate Mode & Music Tab ---
         if (startDeckSelect) {
             startDeckSelect.addEventListener('change', () => {
-                const p = getCurrentPlayer();
-                p.runDeckId = startDeckSelect.value;
-                savePlayers();
-                renderPlayerList();
+                const p = getCurrentPlayer(); p.runDeckId = startDeckSelect.value; savePlayers(); renderPlayerList();
             });
         }
         if (addPlayerBtn && newPlayerInput) {
-            const handleAddPlayer = () => {
-                const name = newPlayerInput.value.trim();
-                if (!name) return;
+            const handleAddPlayer = async () => {
+                const name = newPlayerInput.value.trim(); if (!name) return;
                 if (players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-                    startWarning.textContent = 'A player with that name already exists.';
-                    startWarning.classList.remove('hidden');
-                    return;
+                    startWarning.textContent = 'A player with that name already exists.'; startWarning.classList.remove('hidden'); return;
                 }
                 const newP = { name, highScore: 0, bestDistance: 0, points: 0, keys: 0, updatedAt: Date.now(), cards: cloneDefaultDeck(), deletedCards: [], deletedCardIds: {} };
-                ensurePlayerDecks(newP);
-                players.push(newP);
-                currentPlayerName = newP.name;
-                newPlayerInput.value = '';
-                startWarning.classList.add('hidden');
-                savePlayers(newP, true);
-                renderPlayerList();
-                updateHUD();
+                ensurePlayerDecks(newP); players.push(newP); currentPlayerName = newP.name; newPlayerInput.value = ''; startWarning.classList.add('hidden');
+                const ok = await savePlayers(newP, true);
+                renderPlayerList(); updateHUD();
+                if (ok) showFeedback(`✅ Added ${name} & synced`, 'border-emerald-400');
             };
             addPlayerBtn.addEventListener('click', handleAddPlayer);
             newPlayerInput.addEventListener('keydown', e => { if (e.key === 'Enter') handleAddPlayer(); });
@@ -3024,41 +2716,24 @@
         document.querySelectorAll('.mode-opt').forEach(btn => {
             btn.addEventListener('click', () => {
                 const m = btn.getAttribute('data-mode');
-                if (m === 'picture' || m === 'english') {
-                    gateMode = m;
-                    try { localStorage.setItem(STORAGE_MODE_KEY, gateMode); } catch (e) {}
-                    syncModeUI();
-                }
+                if (m === 'picture' || m === 'english') { gateMode = m; try { localStorage.setItem(STORAGE_MODE_KEY, gateMode); } catch (e) {} syncModeUI(); }
             });
         });
-
         if (startMusicTabBtn && startMusicPanel && startMusicArrow) {
             startMusicTabBtn.addEventListener('click', () => {
-                const isHidden = startMusicPanel.classList.toggle('hidden');
-                startMusicArrow.textContent = isHidden ? '▾' : '▴';
+                const isHidden = startMusicPanel.classList.toggle('hidden'); startMusicArrow.textContent = isHidden ? '▾' : '▴';
             });
         }
 
-        // --- Teacher PIN (Auto-Unlock) & Manage Modal ---
         if (manageAddPlayerBtn && manageNewPlayerInput) {
-            const handleManageAddPlayer = () => {
-                const name = manageNewPlayerInput.value.trim();
-                if (!name) return;
-                if (players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-                    showFeedback('A student with that name already exists.', 'border-rose-400');
-                    return;
-                }
+            const handleManageAddPlayer = async () => {
+                const name = manageNewPlayerInput.value.trim(); if (!name) return;
+                if (players.some(p => p.name.toLowerCase() === name.toLowerCase())) { showFeedback('A student with that name already exists.', 'border-rose-400'); return; }
                 const newP = { name, highScore: 0, bestDistance: 0, points: 0, keys: 0, updatedAt: Date.now(), cards: cloneDefaultDeck(), deletedCards: [], deletedCardIds: {} };
-                ensurePlayerDecks(newP);
-                players.push(newP);
-                currentPlayerName = newP.name;
-                manageNewPlayerInput.value = '';
-                savePlayers(newP, true);
-                renderManagePlayers();
-                populateStudentSelect();
-                renderManageCards();
-                renderPlayerList();
-                updateHUD();
+                ensurePlayerDecks(newP); players.push(newP); currentPlayerName = newP.name; manageNewPlayerInput.value = '';
+                const ok = await savePlayers(newP, true);
+                renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList(); updateHUD();
+                if (ok) showFeedback(`✅ Added ${name} & synced`, 'border-emerald-400');
             };
             manageAddPlayerBtn.addEventListener('click', handleManageAddPlayer);
             manageNewPlayerInput.addEventListener('keydown', e => { if (e.key === 'Enter') handleManageAddPlayer(); });
@@ -3069,81 +2744,44 @@
             managePlayersList.innerHTML = '';
             players.forEach(p => {
                 ensurePlayerDecks(p);
-                const totalAll = getTotalCardsAcrossDecks(p);
-                const activeAll = getTotalActiveAcrossDecks(p);
+                const totalAll = getTotalCardsAcrossDecks(p), activeAll = getTotalActiveAcrossDecks(p);
                 const row = document.createElement('div');
                 row.className = 'flex flex-col gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5';
                 row.innerHTML = `
                     <div class="flex items-center justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                            <input type="text" maxlength="16" class="edit-name-input w-full px-2 py-0.5 rounded-lg border border-slate-300 bg-white font-bold text-sm text-slate-900 focus:outline-none focus:border-indigo-500" value="${escapeHtml(p.name)}" title="Edit student name" />
+                            <input type="text" maxlength="16" class="edit-name-input w-full px-2 py-0.5 rounded-lg border border-slate-300 bg-white font-bold text-sm text-slate-900 focus:outline-none focus:border-indigo-500" value="${escapeHtml(p.name)}" />
                             <div class="text-[11px] font-bold text-slate-500 mt-0.5">🏆 ${p.highScore || 0} · 🃏 ${activeAll}/${totalAll} active (${p.decks.length} deck${p.decks.length === 1 ? '' : 's'})</div>
                         </div>
                         <button class="del-player-btn px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-lg text-[11px] font-bold shrink-0">Delete</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-200 text-[11px] font-bold text-slate-700">
-                        <label class="flex items-center gap-1">🏅 Points:
-                            <input type="number" min="0" class="edit-points-input w-16 px-1.5 py-0.5 rounded-lg border border-slate-300 bg-white text-center font-bold" value="${p.points || 0}" />
-                        </label>
-                        <label class="flex items-center gap-1">🔑 Keys:
-                            <input type="number" min="0" class="edit-keys-input w-16 px-1.5 py-0.5 rounded-lg border border-slate-300 bg-white text-center font-bold" value="${p.keys || 0}" />
-                        </label>
+                        <label class="flex items-center gap-1">🏅 Points: <input type="number" min="0" class="edit-points-input w-16 px-1.5 py-0.5 rounded-lg border border-slate-300 bg-white text-center font-bold" value="${p.points || 0}" /></label>
+                        <label class="flex items-center gap-1">🔑 Keys: <input type="number" min="0" class="edit-keys-input w-16 px-1.5 py-0.5 rounded-lg border border-slate-300 bg-white text-center font-bold" value="${p.keys || 0}" /></label>
                         <button class="save-stats-btn ml-auto px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-white rounded-lg text-[11px] font-bold shrink-0">Save</button>
                     </div>`;
-                row.querySelector('.save-stats-btn').addEventListener('click', () => {
-                    const oldName = p.name;
-                    const newName = (row.querySelector('.edit-name-input').value || '').trim();
+                row.querySelector('.save-stats-btn').addEventListener('click', async () => {
+                    const oldName = p.name, newName = (row.querySelector('.edit-name-input').value || '').trim();
                     const newPts = Math.max(0, parseInt(row.querySelector('.edit-points-input').value, 10) || 0);
                     const newKeys = Math.max(0, parseInt(row.querySelector('.edit-keys-input').value, 10) || 0);
-                    if (!newName) {
-                        showFeedback('Student name cannot be empty!', 'border-rose-400');
-                        return;
-                    }
-                    if (newName.toLowerCase() !== oldName.toLowerCase() && players.some(x => x !== p && x.name.toLowerCase() === newName.toLowerCase())) {
-                        showFeedback('Another student already has that name!', 'border-rose-400');
-                        return;
-                    }
-                    if (newName !== oldName) {
-                        p.name = newName;
-                        if (currentPlayerName === oldName) currentPlayerName = newName;
-                    }
-                    p.points = newPts;
-                    p.keys = newKeys;
-                    savePlayers(p, true);
-                    if (newName !== oldName) {
-                        const oldId = playerDocId(oldName);
-                        const newId = playerDocId(newName);
-                        savePlayerToCloud(p).then(() => {
-                            if (oldId !== newId) deletePlayerFromCloud(oldName);
-                        });
-                    }
-                    renderManagePlayers();
-                    populateStudentSelect();
-                    renderManageCards();
-                    renderPlayerList();
-                    updateHUD();
-                    showFeedback(`✅ Updated ${p.name}: ${newPts} pts, ${newKeys} keys`, 'border-emerald-400');
+                    if (!newName) { showFeedback('Student name cannot be empty!', 'border-rose-400'); return; }
+                    if (newName.toLowerCase() !== oldName.toLowerCase() && players.some(x => x !== p && x.name.toLowerCase() === newName.toLowerCase())) { showFeedback('Another student already has that name!', 'border-rose-400'); return; }
+                    if (newName !== oldName) { p.name = newName; if (currentPlayerName === oldName) currentPlayerName = newName; }
+                    p.points = newPts; p.keys = newKeys;
+                    const ok = await savePlayers(p, true);
+                    if (newName !== oldName && playerDocId(oldName) !== playerDocId(newName)) deletePlayerFromCloud(oldName);
+                    renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList(); updateHUD();
+                    if (ok) showFeedback(`✅ Updated ${p.name}`, 'border-emerald-400');
                 });
                 row.querySelector('.del-player-btn').addEventListener('click', () => {
-                    if (players.length <= 1) {
-                        showFeedback('Keep at least 1 player!', 'border-rose-400');
-                        return;
-                    }
-                    players = players.filter(x => x.name !== p.name);
-                    trashPlayers.unshift(p);
-                    deletePlayerFromCloud(p.name);
-                    saveTrashToCloud(p);
+                    if (players.length <= 1) { showFeedback('Keep at least 1 player!', 'border-rose-400'); return; }
+                    players = players.filter(x => x.name !== p.name); trashPlayers.unshift(p);
+                    deletePlayerFromCloud(p.name); saveTrashToCloud(p);
                     if (currentPlayerName === p.name) currentPlayerName = players[0].name;
-                    savePlayers();
-                    renderManagePlayers();
-                    populateStudentSelect();
-                    renderManageCards();
-                    renderPlayerList();
-                    updateHUD();
+                    savePlayers(); renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList(); updateHUD();
                 });
                 managePlayersList.appendChild(row);
             });
-
             if (trashSection && trashCount && manageTrashList) {
                 trashCount.textContent = trashPlayers.length;
                 trashSection.classList.toggle('hidden', trashPlayers.length === 0);
@@ -3151,28 +2789,14 @@
                 trashPlayers.forEach((tp, idx) => {
                     const trow = document.createElement('div');
                     trow.className = 'flex items-center justify-between gap-2 bg-rose-50/70 border border-rose-200 rounded-xl p-2';
-                    trow.innerHTML = `
-                        <div class="min-w-0 flex-1">
-                            <div class="font-bold text-sm text-slate-800 truncate">${escapeHtml(tp.name)}</div>
-                            <div class="text-[10px] font-bold text-slate-500">🔑 ${tp.keys || 0} · 🏆 ${tp.highScore || 0}</div>
-                        </div>
-                        <button class="restore-player-btn px-2 py-1 bg-emerald-500 hover:bg-emerald-400 text-white rounded-lg text-[11px] font-bold">Restore</button>
-                        <button class="perm-del-player-btn px-2 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[11px] font-bold">✕</button>`;
+                    trow.innerHTML = `<div class="min-w-0 flex-1"><div class="font-bold text-sm text-slate-800 truncate">${escapeHtml(tp.name)}</div><div class="text-[10px] font-bold text-slate-500">🔑 ${tp.keys || 0} · 🏆 ${tp.highScore || 0}</div></div><button class="restore-player-btn px-2 py-1 bg-emerald-500 hover:bg-emerald-400 text-white rounded-lg text-[11px] font-bold">Restore</button><button class="perm-del-player-btn px-2 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[11px] font-bold">✕</button>`;
                     trow.querySelector('.restore-player-btn').addEventListener('click', () => {
-                        const restored = trashPlayers.splice(idx, 1)[0];
-                        players.push(restored);
-                        deleteTrashFromCloud(restored.name);
-                        savePlayers(restored, true);
-                        renderManagePlayers();
-                        populateStudentSelect();
-                        renderManageCards();
-                        renderPlayerList();
+                        const restored = trashPlayers.splice(idx, 1)[0]; players.push(restored);
+                        deleteTrashFromCloud(restored.name); savePlayers(restored, true);
+                        renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList();
                     });
                     trow.querySelector('.perm-del-player-btn').addEventListener('click', () => {
-                        const removed = trashPlayers.splice(idx, 1)[0];
-                        deleteTrashFromCloud(removed.name);
-                        savePlayers();
-                        renderManagePlayers();
+                        const removed = trashPlayers.splice(idx, 1)[0]; deleteTrashFromCloud(removed.name); savePlayers(); renderManagePlayers();
                     });
                     manageTrashList.appendChild(trow);
                 });
@@ -3180,46 +2804,22 @@
         }
 
         function unlockTeacherManage() {
-            pinModal.classList.add('hidden');
-            pinError.classList.add('hidden');
-            manageModal.classList.remove('hidden');
-            renderManagePlayers();
-            populateStudentSelect();
-            renderManageCards();
+            pinModal.classList.add('hidden'); pinError.classList.add('hidden'); manageModal.classList.remove('hidden');
+            renderManagePlayers(); populateStudentSelect(); renderManageCards();
         }
-        if (managePlayersBtn) {
-            managePlayersBtn.addEventListener('click', () => {
-                pinInput.value = '';
-                pinError.classList.add('hidden');
-                pinModal.classList.remove('hidden');
-                setTimeout(() => pinInput.focus(), 100);
-            });
-        }
+        managePlayersBtn?.addEventListener('click', () => { pinInput.value = ''; pinError.classList.add('hidden'); pinModal.classList.remove('hidden'); setTimeout(() => pinInput.focus(), 100); });
         document.getElementById('pin-cancel-btn')?.addEventListener('click', () => pinModal.classList.add('hidden'));
-        const submitPin = () => {
-            if (pinInput.value.trim() === String(teacherPin)) {
-                unlockTeacherManage();
-            } else {
-                pinError.classList.remove('hidden');
-            }
-        };
+        const submitPin = () => { if (pinInput.value.trim() === String(teacherPin)) unlockTeacherManage(); else pinError.classList.remove('hidden'); };
         document.getElementById('pin-submit-btn')?.addEventListener('click', submitPin);
         pinInput?.addEventListener('input', () => {
             const val = pinInput.value.trim();
-            if (val === String(teacherPin)) {
-                unlockTeacherManage();
-            } else if (val.length >= String(teacherPin).length) {
-                pinError.classList.remove('hidden');
-            } else {
-                pinError.classList.add('hidden');
-            }
+            if (val === String(teacherPin)) unlockTeacherManage();
+            else if (val.length >= String(teacherPin).length) pinError.classList.remove('hidden');
+            else pinError.classList.add('hidden');
         });
         pinInput?.addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
         document.getElementById('manage-close-btn')?.addEventListener('click', () => manageModal.classList.add('hidden'));
-        openDailyLogBtn?.addEventListener('click', () => {
-            renderDailyLog();
-            dailyLogModal?.classList.remove('hidden');
-        });
+        openDailyLogBtn?.addEventListener('click', () => { renderDailyLog(); dailyLogModal?.classList.remove('hidden'); });
         dailyLogCloseBtn?.addEventListener('click', () => dailyLogModal?.classList.add('hidden'));
         dailyLogStudentSelect?.addEventListener('change', renderDailyLog);
 
@@ -3228,9 +2828,7 @@
                 const target = tabBtn.getAttribute('data-tab');
                 document.querySelectorAll('.manage-tab').forEach(b => {
                     const active = b.getAttribute('data-tab') === target;
-                    b.className = active
-                        ? 'manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white'
-                        : 'manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700';
+                    b.className = active ? 'manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white' : 'manage-tab flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700';
                 });
                 document.getElementById('tab-players')?.classList.toggle('hidden', target !== 'players');
                 document.getElementById('tab-cards')?.classList.toggle('hidden', target !== 'cards');
@@ -3242,271 +2840,146 @@
 
         manageStudentSelect?.addEventListener('change', () => { resetCardForm(); renderManageCards(); });
         manageDeckSelect?.addEventListener('change', () => {
-            const p = getManagedPlayer();
-            ensurePlayerDecks(p);
+            const p = getManagedPlayer(); ensurePlayerDecks(p);
             const chosen = p.decks.find(d => d.id === manageDeckSelect.value);
-            if (chosen) {
-                p.activeDeckId = chosen.id;
-                p.cards = chosen.cards;
-                resetCardForm();
-                savePlayers(p);
-                renderManageCards();
-                renderPlayerList();
-            }
+            if (chosen) { p.activeDeckId = chosen.id; p.cards = chosen.cards; resetCardForm(); savePlayers(p); renderManageCards(); renderPlayerList(); }
         });
-        addDeckBtn?.addEventListener('click', () => {
+        addDeckBtn?.addEventListener('click', async () => {
             const name = (newDeckInput?.value || '').trim();
-            if (!name) {
-                if (newDeckInput) {
-                    newDeckInput.focus();
-                    newDeckInput.placeholder = 'Type deck name here...';
-                    newDeckInput.classList.add('ring-2', 'ring-amber-400');
-                    setTimeout(() => newDeckInput.classList.remove('ring-2', 'ring-amber-400'), 1400);
-                }
-                showFeedback('Type a name for the new deck first!', 'border-amber-400');
-                return;
-            }
-            const p = getManagedPlayer();
-            ensurePlayerDecks(p);
-            const now = Date.now();
-            const newId = 'deck_' + now + '_' + Math.random().toString(36).slice(2, 6);
+            if (!name) { showFeedback('Type a name for the new deck first!', 'border-amber-400'); return; }
+            const p = getManagedPlayer(); ensurePlayerDecks(p);
+            const now = Date.now(), newId = 'deck_' + now + '_' + Math.random().toString(36).slice(2, 6);
             p.decks.push({ id: newId, name, updatedAt: now, cards: [] });
-            p.activeDeckId = newId;
-            p.cards = p.decks[p.decks.length - 1].cards;
-            newDeckInput.value = '';
-            resetCardForm();
-            savePlayers(p, true);
-            renderManageCards();
-            renderPlayerList();
-            showFeedback(`📚 Created deck "${name}" for ${p.name}`, 'border-indigo-400');
+            p.activeDeckId = newId; p.cards = p.decks[p.decks.length - 1].cards;
+            newDeckInput.value = ''; resetCardForm();
+            renderManageCards(); renderPlayerList();
+            const ok = await savePlayers(p, true);
+            if (ok) showFeedback(`📚 Created & synced deck "${name}" for ${p.name}`, 'border-indigo-400');
         });
-        renameDeckBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer();
-            const activeDeck = getActiveDeck(p);
-            const newName = (renameDeckInput?.value || '').trim();
-            if (!newName) {
-                if (renameDeckInput) {
-                    renameDeckInput.focus();
-                    renameDeckInput.classList.add('ring-2', 'ring-amber-400');
-                    setTimeout(() => renameDeckInput.classList.remove('ring-2', 'ring-amber-400'), 1400);
-                }
-                showFeedback('Type a new name for the current deck first!', 'border-amber-400');
-                return;
-            }
-            activeDeck.name = newName;
-            activeDeck.updatedAt = Date.now();
-            savePlayers(p, true);
-            renderManageCards();
-            renderPlayerList();
-            showFeedback(`✏️ Renamed deck to "${newName}"`, 'border-indigo-400');
+        renameDeckBtn?.addEventListener('click', async () => {
+            const p = getManagedPlayer(), activeDeck = getActiveDeck(p), newName = (renameDeckInput?.value || '').trim();
+            if (!newName) { showFeedback('Type a new name for the current deck first!', 'border-amber-400'); return; }
+            activeDeck.name = newName; activeDeck.updatedAt = Date.now();
+            renderManageCards(); renderPlayerList();
+            const ok = await savePlayers(p, true);
+            if (ok) showFeedback(`✏️ Renamed & synced deck to "${newName}"`, 'border-indigo-400');
         });
-        renameDeckInput?.addEventListener('keydown', e => {
-            if (e.key === 'Enter') { e.preventDefault(); renameDeckBtn?.click(); }
-        });
-        newDeckInput?.addEventListener('keydown', e => {
-            if (e.key === 'Enter') { e.preventDefault(); addDeckBtn?.click(); }
-        });
-        deleteDeckBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer();
-            ensurePlayerDecks(p);
-            if (p.decks.length <= 1) {
-                showFeedback('Each student must keep at least 1 deck!', 'border-rose-400');
-                return;
-            }
-            const activeDeck = getActiveDeck(p);
-            const removedCards = Array.isArray(activeDeck.cards) ? activeDeck.cards : [];
-            const now = Date.now();
+        renameDeckInput?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); renameDeckBtn?.click(); } });
+        newDeckInput?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addDeckBtn?.click(); } });
+        deleteDeckBtn?.addEventListener('click', async () => {
+            const p = getManagedPlayer(); ensurePlayerDecks(p);
+            if (p.decks.length <= 1) { showFeedback('Each student must keep at least 1 deck!', 'border-rose-400'); return; }
+            const activeDeck = getActiveDeck(p), removedCards = Array.isArray(activeDeck.cards) ? activeDeck.cards : [], now = Date.now();
             ensurePlayerTombstones(p);
             if (removedCards.length > 0) {
                 if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
                 removedCards.forEach(c => {
-                    localRestoredIds.delete(String(c.id));
-                    p.deletedCardIds[c.id] = now;
+                    localRestoredIds.delete(String(c.id)); p.deletedCardIds[c.id] = now;
                     const binImg = String(c.img || '').trim().startsWith('data:') ? '' : String(c.img || '').trim();
                     p.deletedCards.unshift({ ...c, img: binImg, deletedAt: now, deckId: activeDeck.id });
                 });
             }
             p.decks = p.decks.filter(d => d.id !== activeDeck.id);
-            p.activeDeckId = p.decks[0].id;
-            p.cards = p.decks[0].cards;
-            resetCardForm();
-            savePlayers(p, true);
-            renderManageCards();
-            renderPlayerList();
-            showFeedback(`🗑️ Deleted deck "${activeDeck.name}"${removedCards.length ? ' (cards moved to Recycling Bin)' : ''}`, 'border-amber-400');
+            p.activeDeckId = p.decks[0].id; p.cards = p.decks[0].cards;
+            resetCardForm(); renderManageCards(); renderPlayerList();
+            const ok = await savePlayers(p, true);
+            if (ok) showFeedback(`🗑️ Deleted & synced deck "${activeDeck.name}"`, 'border-amber-400');
         });
 
-        // One-time Compress Existing Images button
         compressExistingImagesBtn?.addEventListener('click', async () => {
-            const p = getManagedPlayer();
-            ensurePlayerDecks(p);
-            let compressedCount = 0;
-            let bytesSaved = 0;
-            const loadImg = (src) => new Promise((resolve) => {
-                const im = new Image();
-                im.onload = () => resolve(im);
-                im.onerror = () => resolve(null);
-                im.src = src;
-            });
-            compressExistingImagesBtn.disabled = true;
-            compressExistingImagesBtn.textContent = '⏳ Compressing...';
+            const p = getManagedPlayer(); ensurePlayerDecks(p);
+            let compressedCount = 0, bytesSaved = 0;
+            const loadImg = (src) => new Promise((resolve) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = () => resolve(null); im.src = src; });
+            compressExistingImagesBtn.disabled = true; compressExistingImagesBtn.textContent = '⏳ Compressing...';
             for (const d of p.decks) {
                 for (const c of (d.cards || [])) {
                     if (c.img && c.img.startsWith('data:image/') && c.img.length > 50000) {
                         const im = await loadImg(c.img);
                         if (im) {
-                            const before = c.img.length;
-                            const afterUrl = compressImageElementToJpeg(im);
-                            if (afterUrl.length < before) {
-                                bytesSaved += (before - afterUrl.length);
-                                c.img = afterUrl;
-                                c.updatedAt = Date.now();
-                                compressedCount++;
-                            }
+                            const before = c.img.length, afterUrl = compressImageElementToJpeg(im);
+                            if (afterUrl.length < before) { bytesSaved += (before - afterUrl.length); c.img = afterUrl; c.updatedAt = Date.now(); compressedCount++; }
                         }
                     }
                 }
             }
-            savePlayers(p, true);
-            renderManageCards();
-            compressExistingImagesBtn.disabled = false;
-            compressExistingImagesBtn.textContent = '🗜️ Compress Existing Images';
-            showFeedback(`🗜️ Compressed ${compressedCount} image(s) for ${p.name}, saved ~${Math.round(bytesSaved / 1024)} KB!`, 'border-emerald-400');
+            await savePlayers(p, true); renderManageCards();
+            compressExistingImagesBtn.disabled = false; compressExistingImagesBtn.textContent = '🗜️ Compress Existing Images';
+            showFeedback(`🗜️ Compressed ${compressedCount} image(s), saved ~${Math.round(bytesSaved / 1024)} KB!`, 'border-emerald-400');
         });
 
-        // Clear Base64 Images button (keeps https:// URLs, words, decks, and recycling bin structure)
         clearBase64ImagesBtn?.addEventListener('click', async () => {
-            const p = getManagedPlayer();
-            ensurePlayerDecks(p);
-            const now = Date.now();
-            let clearedCount = 0;
+            const p = getManagedPlayer(); ensurePlayerDecks(p); const now = Date.now(); let clearedCount = 0;
             for (const d of p.decks) {
                 for (const c of (d.cards || [])) {
-                    if (c.img && String(c.img).trim().startsWith('data:')) {
-                        gateImageCache.delete(String(c.img).trim());
-                        c.img = '';
-                        c.updatedAt = now;
-                        clearedCount++;
-                    }
+                    if (c.img && String(c.img).trim().startsWith('data:')) { gateImageCache.delete(String(c.img).trim()); c.img = ''; c.updatedAt = now; clearedCount++; }
                 }
                 d.updatedAt = now;
             }
             if (Array.isArray(p.deletedCards)) {
-                for (const dc of p.deletedCards) {
-                    if (dc.img && String(dc.img).trim().startsWith('data:')) {
-                        dc.img = '';
-                        clearedCount++;
-                    }
-                }
+                for (const dc of p.deletedCards) { if (dc.img && String(dc.img).trim().startsWith('data:')) { dc.img = ''; clearedCount++; } }
             }
-            p.updatedAt = now;
-            try {
-                localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
-            } catch (e) {}
-            renderManageCards();
-            await writePlayerDirectToCloud(p, 'Clear Base64 Images');
-            showFeedback(`🧹 Cleared ${clearedCount} base64 image(s) for ${p.name} (URLs & words kept)`, 'border-emerald-400');
+            p.updatedAt = now; renderManageCards();
+            const ok = await savePlayers(p, true);
+            if (ok) showFeedback(`🧹 Cleared & synced ${clearedCount} base64 image(s)`, 'border-emerald-400');
         });
 
-        // Reorder Cards Modal wiring
         openReorderBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer();
-            reorderDraftCards = (p.cards || []).map(c => ({ ...c }));
-            reorderSelectedIds.clear();
-            renderReorderGrid();
-            reorderModal?.classList.remove('hidden');
+            const p = getManagedPlayer(); reorderDraftCards = (p.cards || []).map(c => ({ ...c }));
+            reorderSelectedIds.clear(); renderReorderGrid(); reorderModal?.classList.remove('hidden');
         });
-        reorderClearSelBtn?.addEventListener('click', () => {
-            reorderSelectedIds.clear();
-            renderReorderGrid();
-        });
-        reorderCancelBtn?.addEventListener('click', () => {
-            reorderModal?.classList.add('hidden');
-        });
-        reorderSaveBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer();
-            const activeDeck = getActiveDeck(p);
-            activeDeck.cards = reorderDraftCards.slice();
-            activeDeck.updatedAt = Date.now();
-            p.cards = activeDeck.cards;
-            savePlayers(p, true);
-            renderManageCards();
-            renderPlayerList();
-            reorderModal?.classList.add('hidden');
-            showFeedback(`✅ Saved new card order for "${activeDeck.name}"!`, 'border-emerald-400');
+        reorderClearSelBtn?.addEventListener('click', () => { reorderSelectedIds.clear(); renderReorderGrid(); });
+        reorderCancelBtn?.addEventListener('click', () => reorderModal?.classList.add('hidden'));
+        reorderSaveBtn?.addEventListener('click', async () => {
+            const p = getManagedPlayer(), activeDeck = getActiveDeck(p);
+            activeDeck.cards = reorderDraftCards.slice(); activeDeck.updatedAt = Date.now(); p.cards = activeDeck.cards;
+            renderManageCards(); renderPlayerList(); reorderModal?.classList.add('hidden');
+            const ok = await savePlayers(p, true);
+            if (ok) showFeedback(`✅ Saved & synced order for "${activeDeck.name}"!`, 'border-emerald-400');
         });
 
         copySourceStudentSelect?.addEventListener('change', renderCopySourceDeckSelect);
         copySourceDeckSelect?.addEventListener('change', renderCopySourceCards);
-        copySelectAllBtn?.addEventListener('click', () => {
-            copySourceCardsList?.querySelectorAll('.copy-card-cb').forEach(cb => { cb.checked = true; });
-            updateCopySelectedCount();
-        });
-        copyDeselectAllBtn?.addEventListener('click', () => {
-            copySourceCardsList?.querySelectorAll('.copy-card-cb').forEach(cb => { cb.checked = false; });
-            updateCopySelectedCount();
-        });
-        copySelectedCardsBtn?.addEventListener('click', () => {
-            const entries = copySourceCardsList?._entries || [];
-            const checked = Array.from(copySourceCardsList?.querySelectorAll('.copy-card-cb:checked') || []);
+        copySelectAllBtn?.addEventListener('click', () => { copySourceCardsList?.querySelectorAll('.copy-card-cb').forEach(cb => { cb.checked = true; }); updateCopySelectedCount(); });
+        copyDeselectAllBtn?.addEventListener('click', () => { copySourceCardsList?.querySelectorAll('.copy-card-cb').forEach(cb => { cb.checked = false; }); updateCopySelectedCount(); });
+        copySelectedCardsBtn?.addEventListener('click', async () => {
+            const entries = copySourceCardsList?._entries || [], checked = Array.from(copySourceCardsList?.querySelectorAll('.copy-card-cb:checked') || []);
             if (checked.length === 0) return;
-            const targetPlayer = getManagedPlayer();
-            const activeDeck = getActiveDeck(targetPlayer);
-            const now = Date.now();
+            const targetPlayer = getManagedPlayer(), activeDeck = getActiveDeck(targetPlayer), now = Date.now();
             const copies = checked.map((cb, i) => {
-                const idx = parseInt(cb.getAttribute('data-idx'), 10);
-                const src = entries[idx]?.card;
+                const src = entries[parseInt(cb.getAttribute('data-idx'), 10)]?.card;
                 if (!src) return null;
-                return {
-                    id: 'c_' + now + '_' + i + '_' + Math.random().toString(36).slice(2, 10),
-                    he: String(src.he || ''),
-                    en: String(src.en || ''),
-                    img: String(src.img || ''),
-                    active: true,
-                    updatedAt: now
-                };
+                return { id: 'c_' + now + '_' + i + '_' + Math.random().toString(36).slice(2, 10), he: String(src.he || ''), en: String(src.en || ''), img: String(src.img || ''), active: true, updatedAt: now };
             }).filter(Boolean);
             activeDeck.cards = [...(Array.isArray(activeDeck.cards) ? activeDeck.cards : []), ...copies];
-            activeDeck.updatedAt = now;
-            targetPlayer.cards = activeDeck.cards;
-            savePlayers(targetPlayer, true);
-            renderManageCards();
-            renderPlayerList();
-            showFeedback(`✅ Copied ${copies.length} independent card(s) into "${activeDeck.name}"!`, 'border-sky-400');
+            activeDeck.updatedAt = now; targetPlayer.cards = activeDeck.cards;
+            renderManageCards(); renderPlayerList();
+            const ok = await savePlayers(targetPlayer, true);
+            if (ok) showFeedback(`✅ Copied & synced ${copies.length} card(s) into "${activeDeck.name}"!`, 'border-sky-400');
         });
 
-        selectAllCardsBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer();
-            const now = Date.now();
-            p.cards.forEach(c => { c.active = true; c.updatedAt = now; });
-            syncActiveDeckFromCards(p);
-            savePlayers(p, true); renderManageCards(); renderPlayerList();
+        selectAllCardsBtn?.addEventListener('click', async () => {
+            const p = getManagedPlayer(), now = Date.now();
+            p.cards.forEach(c => { c.active = true; c.updatedAt = now; }); syncActiveDeckFromCards(p);
+            renderManageCards(); renderPlayerList(); await savePlayers(p, true);
         });
-        deselectAllCardsBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer();
-            const now = Date.now();
-            p.cards.forEach(c => { c.active = false; c.updatedAt = now; });
-            syncActiveDeckFromCards(p);
-            savePlayers(p, true); renderManageCards(); renderPlayerList();
+        deselectAllCardsBtn?.addEventListener('click', async () => {
+            const p = getManagedPlayer(), now = Date.now();
+            p.cards.forEach(c => { c.active = false; c.updatedAt = now; }); syncActiveDeckFromCards(p);
+            renderManageCards(); renderPlayerList(); await savePlayers(p, true);
         });
-        document.getElementById('reset-deck-btn')?.addEventListener('click', () => {
-            const p = getManagedPlayer();
-            const activeDeck = getActiveDeck(p);
-            const now = Date.now();
+        document.getElementById('reset-deck-btn')?.addEventListener('click', async () => {
+            const p = getManagedPlayer(), activeDeck = getActiveDeck(p), now = Date.now();
             ensurePlayerTombstones(p);
             if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
             (activeDeck.cards || []).forEach(c => {
-                localRestoredIds.delete(String(c.id));
-                p.deletedCardIds[c.id] = now;
+                localRestoredIds.delete(String(c.id)); p.deletedCardIds[c.id] = now;
                 const binImg = String(c.img || '').trim().startsWith('data:') ? '' : String(c.img || '').trim();
                 p.deletedCards.unshift({ ...c, img: binImg, deletedAt: now, deckId: activeDeck.id });
             });
-            activeDeck.cards = [];
-            activeDeck.updatedAt = now;
-            p.cards = [];
-            p.updatedAt = now;
-            savePlayers(p, true); renderManageCards(); renderPlayerList();
-            showFeedback(`♻️ Cleared "${activeDeck.name}" (cards moved to Recycling Bin)`, 'border-amber-400');
+            activeDeck.cards = []; activeDeck.updatedAt = now; p.cards = []; p.updatedAt = now;
+            renderManageCards(); renderPlayerList();
+            const ok = await savePlayers(p, true);
+            if (ok) showFeedback(`♻️ Cleared & synced "${activeDeck.name}"`, 'border-amber-400');
         });
 
         cardCancelEditBtn?.addEventListener('click', resetCardForm);
@@ -3515,25 +2988,16 @@
         window.addEventListener('paste', handleCardPaste);
 
         cardImgInput?.addEventListener('input', () => {
-            const url = cardImgInput.value.trim();
-            uploadedImgData = '';
-            if (url && /^https?:\/\//i.test(url)) {
-                cardImgPreview.src = url;
-                cardImgPreview.classList.remove('hidden');
-            } else if (!url) {
-                cardImgPreview.src = '';
-                cardImgPreview.classList.add('hidden');
-            }
+            const url = cardImgInput.value.trim(); uploadedImgData = '';
+            if (url && /^https?:\/\//i.test(url)) { cardImgPreview.src = url; cardImgPreview.classList.remove('hidden'); }
+            else if (!url) { cardImgPreview.src = ''; cardImgPreview.classList.add('hidden'); }
         });
 
-        cardSaveBtn?.addEventListener('click', () => {
-            const he = cardHeInput.value.trim();
-            const en = cardEnInput.value.trim();
+        cardSaveBtn?.addEventListener('click', async () => {
+            const he = cardHeInput.value.trim(), en = cardEnInput.value.trim();
             const img = (uploadedImgData || cardImgInput.value.trim() || (cardImgPreview && !cardImgPreview.classList.contains('hidden') && cardImgPreview.src.startsWith('data:') ? cardImgPreview.src : ''));
             if (!he) return;
-            const p = getManagedPlayer();
-            const activeDeck = getActiveDeck(p);
-            const now = Date.now();
+            const p = getManagedPlayer(), activeDeck = getActiveDeck(p), now = Date.now();
             ensurePlayerTombstones(p);
             if (editingCardId) {
                 const target = p.cards.find(c => c.id === editingCardId);
@@ -3541,58 +3005,29 @@
                     const oldImg = (target.img || '').trim();
                     if (oldImg && oldImg !== img) gateImageCache.delete(oldImg);
                     target.he = he; target.en = en; target.img = img; target.updatedAt = now;
-                    delete p.deletedCardIds[target.id];
-                    lockRestoredCardId(target.id, now);
+                    delete p.deletedCardIds[target.id]; lockRestoredCardId(target.id, now);
                 }
             } else {
-                const newId = 'c_' + now + '_' + Math.random().toString(36).slice(2, 6);
-                p.cards.push({ id: newId, he, en, img, active: true, updatedAt: now });
+                p.cards.push({ id: 'c_' + now + '_' + Math.random().toString(36).slice(2, 6), he, en, img, active: true, updatedAt: now });
             }
-            activeDeck.updatedAt = now;
-            p.updatedAt = now;
-            syncActiveDeckFromCards(p);
-            resetCardForm();
-            savePlayers(p, true);
-            renderManageCards();
-            renderPlayerList();
-            if (cardPasteZone) cardPasteZone.textContent = '📋 Click here & press Ctrl+V / Cmd+V to paste an image (URLs recommended for cloud sync)';
-            showFeedback('✅ Card saved!', 'border-emerald-400');
+            activeDeck.updatedAt = now; p.updatedAt = now; syncActiveDeckFromCards(p); resetCardForm();
+            renderManageCards(); renderPlayerList();
+            const ok = await savePlayers(p, true);
+            if (ok) showFeedback('✅ Card saved & synced!', 'border-emerald-400');
         });
 
-        // --- Flexible Batch Import & Preview ---
         function parseBatchText(raw, format) {
             const lines = String(raw || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
             const results = [];
-
             const hasSeparators = lines.some(l => l.includes('\t') || l.includes('|'));
-            const looksLike3Line = format === 'auto'
-                && lines.length >= 3
-                && lines.length % 3 === 0
-                && !hasSeparators
-                && /^https?:\/\//i.test(lines[2]);
-
-            const looksLike2Line = format === 'auto'
-                && !looksLike3Line
-                && !hasSeparators
-                && lines.length >= 2
-                && lines.length % 2 === 0
-                && lines.every((l, idx) => idx % 2 === 0 ? /[\u0590-\u05FF]/.test(l) : !/^https?:\/\//i.test(l));
-
+            const looksLike3Line = format === 'auto' && lines.length >= 3 && lines.length % 3 === 0 && !hasSeparators && /^https?:\/\//i.test(lines[2]);
+            const looksLike2Line = format === 'auto' && !looksLike3Line && !hasSeparators && lines.length >= 2 && lines.length % 2 === 0 && lines.every((l, idx) => idx % 2 === 0 ? /[\u0590-\u05FF]/.test(l) : !/^https?:\/\//i.test(l));
             if (format === '3line' || looksLike3Line) {
-                for (let i = 0; i < lines.length; i += 3) {
-                    const he = lines[i] || '';
-                    const en = lines[i + 1] || '';
-                    const img = lines[i + 2] || '';
-                    if (he) results.push({ he, en, img, active: true });
-                }
+                for (let i = 0; i < lines.length; i += 3) if (lines[i]) results.push({ he: lines[i] || '', en: lines[i + 1] || '', img: lines[i + 2] || '', active: true });
                 return results;
             }
             if (format === '2line' || looksLike2Line) {
-                for (let i = 0; i < lines.length; i += 2) {
-                    const he = lines[i] || '';
-                    const en = lines[i + 1] || '';
-                    if (he) results.push({ he, en, img: '', active: true });
-                }
+                for (let i = 0; i < lines.length; i += 2) if (lines[i]) results.push({ he: lines[i] || '', en: lines[i + 1] || '', img: '', active: true });
                 return results;
             }
             for (const line of lines) {
@@ -3601,22 +3036,15 @@
                 const cols = parts.map(s => s.trim()).filter((s, i) => i === 0 ? s.length > 0 : true);
                 if (!cols[0]) continue;
                 if (/^(hebrew|word|term|עברית)$/i.test(cols[0]) && /^(english|translation|meaning)$/i.test(cols[1] || '')) continue;
-                if (cols.length === 1 && /^https?:\/\//i.test(cols[0]) && results.length > 0 && !results[results.length - 1].img) {
-                    results[results.length - 1].img = cols[0];
-                    continue;
-                }
-                if (format === '2col') {
-                    const enVal = isTabOrPipe ? (cols[1] || '') : cols.slice(1).join(', ').trim();
-                    results.push({ he: cols[0], en: enVal, img: '', active: true });
-                } else if (format === '3col') {
-                    results.push({ he: cols[0], en: cols[1] || '', img: cols[2] || '', active: true });
-                } else {
+                if (cols.length === 1 && /^https?:\/\//i.test(cols[0]) && results.length > 0 && !results[results.length - 1].img) { results[results.length - 1].img = cols[0]; continue; }
+                if (format === '2col') results.push({ he: cols[0], en: isTabOrPipe ? (cols[1] || '') : cols.slice(1).join(', ').trim(), img: '', active: true });
+                else if (format === '3col') results.push({ he: cols[0], en: cols[1] || '', img: cols[2] || '', active: true });
+                else {
                     const lastCol = cols.length >= 2 ? cols[cols.length - 1] : '';
                     const hasUrlAtEnd = /^https?:\/\//i.test(lastCol);
                     const img = hasUrlAtEnd ? lastCol : '';
                     const enCols = hasUrlAtEnd ? cols.slice(1, -1) : cols.slice(1);
-                    const en = isTabOrPipe ? (enCols[0] || '') : enCols.join(', ').trim();
-                    results.push({ he: cols[0], en, img, active: true });
+                    results.push({ he: cols[0], en: isTabOrPipe ? (enCols[0] || '') : enCols.join(', ').trim(), img, active: true });
                 }
             }
             return results;
@@ -3629,13 +3057,11 @@
         batchInput?.addEventListener('input', updateBatchCount);
         batchFormatSelect?.addEventListener('change', updateBatchCount);
         batchFileInput?.addEventListener('change', e => {
-            const file = e.target.files?.[0];
-            if (!file) return;
+            const file = e.target.files?.[0]; if (!file) return;
             const reader = new FileReader();
             reader.onload = ev => { batchInput.value = ev.target.result || ''; updateBatchCount(); };
             reader.readAsText(file);
         });
-
         batchPreviewBtn?.addEventListener('click', () => {
             stagedBatchCards = parseBatchText(batchInput?.value || '', batchFormatSelect?.value || 'auto');
             if (stagedBatchCards.length === 0) return;
@@ -3644,84 +3070,38 @@
             stagedBatchCards.forEach(c => {
                 const item = document.createElement('div');
                 item.className = 'flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg p-1.5';
-                item.innerHTML = `
-                    <div class="w-9 h-9 rounded-md bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center text-sm">
-                        ${c.img ? `<img src="${escapeHtml(c.img)}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
-                    </div>
-                    <div class="flex-1 min-w-0">
-                        <div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${escapeHtml(c.he)}</div>
-                        <div class="text-[11px] text-slate-500 truncate">${escapeHtml(c.en || '(No translation)')}</div>
-                    </div>`;
+                item.innerHTML = `<div class="w-9 h-9 rounded-md bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center text-sm">${c.img ? `<img src="${escapeHtml(c.img)}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}</div><div class="flex-1 min-w-0"><div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${escapeHtml(c.he)}</div><div class="text-[11px] text-slate-500 truncate">${escapeHtml(c.en || '(No translation)')}</div></div>`;
                 batchPreviewList.appendChild(item);
             });
             batchPreviewPanel.classList.remove('hidden');
         });
-        batchRejectBtn?.addEventListener('click', () => {
-            stagedBatchCards = [];
-            batchPreviewPanel.classList.add('hidden');
-        });
-        batchImportBtn?.addEventListener('click', () => {
-            if (stagedBatchCards.length === 0) {
-                stagedBatchCards = parseBatchText(batchInput?.value || '', batchFormatSelect?.value || 'auto');
-            }
-            if (stagedBatchCards.length === 0) {
-                showFeedback('No cards found to import. Check the format dropdown!', 'border-rose-400');
-                return;
-            }
-            const p = getManagedPlayer();
-            const activeDeck = getActiveDeck(p);
-            const now = Date.now();
-            const withIds = stagedBatchCards.map((c, idx) => ({
-                id: 'c_' + now + '_' + idx + '_' + Math.random().toString(36).slice(2, 6),
-                he: c.he, en: c.en, img: c.img, active: true, updatedAt: now
-            }));
-            if (batchModeSelect?.value === 'replace') {
-                activeDeck.cards = withIds;
-            } else {
-                activeDeck.cards = [...(Array.isArray(activeDeck.cards) ? activeDeck.cards : []), ...withIds];
-            }
-            activeDeck.updatedAt = now;
-            p.cards = activeDeck.cards;
-            p.updatedAt = now;
+        batchRejectBtn?.addEventListener('click', () => { stagedBatchCards = []; batchPreviewPanel.classList.add('hidden'); });
+        batchImportBtn?.addEventListener('click', async () => {
+            if (stagedBatchCards.length === 0) stagedBatchCards = parseBatchText(batchInput?.value || '', batchFormatSelect?.value || 'auto');
+            if (stagedBatchCards.length === 0) { showFeedback('No cards found to import. Check the format dropdown!', 'border-rose-400'); return; }
+            const p = getManagedPlayer(), activeDeck = getActiveDeck(p), now = Date.now();
+            const withIds = stagedBatchCards.map((c, idx) => ({ id: 'c_' + now + '_' + idx + '_' + Math.random().toString(36).slice(2, 6), he: c.he, en: c.en, img: c.img, active: true, updatedAt: now }));
+            activeDeck.cards = batchModeSelect?.value === 'replace' ? withIds : [...(Array.isArray(activeDeck.cards) ? activeDeck.cards : []), ...withIds];
+            activeDeck.updatedAt = now; p.cards = activeDeck.cards; p.updatedAt = now;
             const importedCount = withIds.length;
-            stagedBatchCards = [];
-            batchInput.value = '';
-            batchPreviewPanel.classList.add('hidden');
-            updateBatchCount();
-            savePlayers(p, true);
-            renderManageCards();
-            renderPlayerList();
-            showFeedback(`✅ Imported ${importedCount} card(s) into "${activeDeck.name}"!`, 'border-emerald-400');
+            stagedBatchCards = []; batchInput.value = ''; batchPreviewPanel.classList.add('hidden'); updateBatchCount();
+            renderManageCards(); renderPlayerList();
+            const ok = await savePlayers(p, true);
+            if (ok) showFeedback(`✅ Imported & synced ${importedCount} card(s) into "${activeDeck.name}"!`, 'border-emerald-400');
         });
 
-        // --- Change Teacher PIN ---
         document.getElementById('save-pin-btn')?.addEventListener('click', () => {
-            const p1 = newPinInput.value.trim();
-            const p2 = confirmPinInput.value.trim();
+            const p1 = newPinInput.value.trim(), p2 = confirmPinInput.value.trim();
             pinSaveMsg.classList.remove('hidden');
-            if (!p1 || p1 !== p2) {
-                pinSaveMsg.className = 'text-xs font-bold text-center text-rose-600';
-                pinSaveMsg.textContent = 'PINs must match and cannot be empty.';
-                return;
-            }
-            teacherPin = p1;
-            try { localStorage.setItem(STORAGE_PIN_KEY, teacherPin); } catch (e) {}
+            if (!p1 || p1 !== p2) { pinSaveMsg.className = 'text-xs font-bold text-center text-rose-600'; pinSaveMsg.textContent = 'PINs must match and cannot be empty.'; return; }
+            teacherPin = p1; try { localStorage.setItem(STORAGE_PIN_KEY, teacherPin); } catch (e) {}
             savePinToCloud(teacherPin);
-            newPinInput.value = '';
-            confirmPinInput.value = '';
-            pinSaveMsg.className = 'text-xs font-bold text-center text-emerald-600';
-            pinSaveMsg.textContent = '✅ PIN updated!';
+            newPinInput.value = ''; confirmPinInput.value = '';
+            pinSaveMsg.className = 'text-xs font-bold text-center text-emerald-600'; pinSaveMsg.textContent = '✅ PIN updated!';
         });
 
-        loadState();
-        loadCloudQueue();
-        loadDailyActivity();
-        syncModeUI();
-        syncMusicButtonsUI();
-        renderPlayerList();
-        updateHUD();
-        initCloudSync();
-
+        loadState(); loadCloudQueue(); loadDailyActivity();
+        syncModeUI(); syncMusicButtonsUI(); renderPlayerList(); updateHUD(); initCloudSync();
         window.onload = function () { animate(); };
     </script>
 </body>
