@@ -862,9 +862,9 @@
         function sanitizeCardsList(arr) {
             return Array.isArray(arr) ? arr.map((c, idx) => {
                 let img = String(c.img || '').trim();
-                if (img.startsWith('data:') && img.length > 220000) img = '';
+                if (img.startsWith('data:') && img.length > 150000) img = '';
                 return {
-                    id: c.id || ('c_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
+                    id: c.id || ('c_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
                     he: String(c.he || '').trim(),
                     en: String(c.en || '').trim(),
                     img,
@@ -877,17 +877,18 @@
             ensurePlayerDecks(playerObj);
             syncActiveDeckFromCards(playerObj);
             const decks = playerObj.decks.map(d => ({
-                id: String(d.id || ('deck_' + Math.random().toString(36).slice(2, 6))),
+                id: String(d.id || ('deck_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))),
                 name: String(d.name || 'Default Deck').trim(),
                 cards: sanitizeCardsList(d.cards)
             }));
             const activeDeckId = decks.some(d => d.id === playerObj.activeDeckId) ? playerObj.activeDeckId : decks[0].id;
             const activeDeck = decks.find(d => d.id === activeDeckId) || decks[0];
+            // Strip base64 data images from recycling bin cards so multi-deck profiles stay under Firestore's 1 MB limit
             const deletedCards = pruneExpiredDeletedCards(playerObj.deletedCards).map((c, idx) => {
                 let img = String(c.img || '').trim();
-                if (img.startsWith('data:') && img.length > 220000) img = '';
+                if (img.startsWith('data:')) img = '';
                 return {
-                    id: c.id || ('d_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
+                    id: c.id || ('d_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
                     he: String(c.he || '').trim(),
                     en: String(c.en || '').trim(),
                     img,
@@ -903,12 +904,21 @@
                 keys: Number(playerObj.keys) || 0,
                 bestStreak: Number(playerObj.bestStreak) || 0,
                 totalCorrect: Number(playerObj.totalCorrect) || 0,
-                updatedAt: Date.now(),
+                updatedAt: Number(playerObj.updatedAt) || Date.now(),
                 activeDeckId,
                 decks,
                 cards: activeDeck.cards,
                 deletedCards
             };
+        }
+
+        function escapeHtml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         function loadCloudQueue() {
@@ -1045,7 +1055,11 @@
                         cloudUser = cred.user;
                     }
                 } catch (authErr) {
-                    cloudUser = { uid: 'direct' };
+                    console.warn('Firebase auth failed:', authErr);
+                    cloudUser = null;
+                    cloudReady = false;
+                    setSyncStatus('⚠️ Offline — sign-in blocked (local only)');
+                    return;
                 }
                 cloudReady = true;
                 setSyncStatus('☁️ Connected — syncing...');
@@ -1053,6 +1067,7 @@
 
                 const playersCol = collection(db, 'artifacts', appId, 'public', 'data', 'players');
                 onSnapshot(playersCol, (snapshot) => {
+                    if (snapshot.metadata.hasPendingWrites) return;
                     const cloudPlayers = [];
                     snapshot.forEach(d => {
                         const data = d.data();
@@ -1063,6 +1078,7 @@
                                 bestDistance: Number(data.bestDistance) || 0,
                                 points: Number(data.points) || 0,
                                 keys: Number(data.keys) || 0,
+                                updatedAt: Number(data.updatedAt) || 0,
                                 activeDeckId: data.activeDeckId || null,
                                 decks: Array.isArray(data.decks) ? data.decks.map(dk => ({
                                     id: String(dk.id || ('deck_' + Math.random().toString(36).slice(2, 6))),
@@ -1079,12 +1095,21 @@
                     const trashIds = new Set(trashPlayers.map(tp => playerDocId(tp.name)));
                     const filteredCloud = cloudPlayers.filter(p => !trashIds.has(playerDocId(p.name)));
                     if (filteredCloud.length > 0) {
-                        players = filteredCloud;
+                        const localById = new Map(players.map(lp => [playerDocId(lp.name), lp]));
+                        players = filteredCloud.map(cp => {
+                            const localP = localById.get(playerDocId(cp.name));
+                            if (localP && (Number(localP.updatedAt) || 0) > (Number(cp.updatedAt) || 0)) {
+                                return localP;
+                            }
+                            return cp;
+                        });
                         if (!players.some(p => p.name === currentPlayerName)) currentPlayerName = players[0].name;
                         try {
                             localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
                             localStorage.setItem(STORAGE_CURRENT_KEY, currentPlayerName);
-                        } catch (e) {}
+                        } catch (e) {
+                            showFeedback('⚠️ Browser storage is full — some local changes may not save.', 'border-rose-400');
+                        }
                         renderPlayerList();
                         updateHUD();
                         if (!manageModal.classList.contains('hidden')) {
@@ -1096,6 +1121,7 @@
 
                 const trashCol = collection(db, 'artifacts', appId, 'public', 'data', 'trash');
                 onSnapshot(trashCol, (snapshot) => {
+                    if (snapshot.metadata.hasPendingWrites) return;
                     const cloudTrash = [];
                     snapshot.forEach(d => {
                         const data = d.data();
@@ -1137,6 +1163,7 @@
 
                 const pinRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'teacher');
                 onSnapshot(pinRef, (snap) => {
+                    if (snap.metadata.hasPendingWrites) return;
                     if (snap.exists() && snap.data().pin) teacherPin = String(snap.data().pin);
                 }, (err) => console.warn('PIN sync error:', err));
 
@@ -1228,21 +1255,26 @@
                     const t = parseInt(savedTrack, 10);
                     if (!Number.isNaN(t) && t >= -1 && t < 10) { selectedTrack = t; isMusicMuted = t < 0; }
                 }
-                const savedSfx = localStorage.getItem(STORAGE_SFX_KEY);
-                if (savedSfx !== null) isSfxEnabled = savedSfx === 'true';
-            } catch (e) { console.warn(e); }
+            } catch (e) {
+                console.warn('loadState error:', e);
+            }
         }
 
-        function savePlayers() {
+        function savePlayers(targetPlayer = null) {
             players.forEach(p => syncActiveDeckFromCards(p));
+            const toSync = targetPlayer ? [targetPlayer] : [getCurrentPlayer()];
+            toSync.forEach(p => { if (p) p.updatedAt = Date.now(); });
             try {
                 localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(players));
                 localStorage.setItem(STORAGE_TRASH_KEY, JSON.stringify(trashPlayers));
                 localStorage.setItem(STORAGE_CURRENT_KEY, currentPlayerName);
-            } catch (e) { console.warn(e); }
+            } catch (e) {
+                console.warn(e);
+                showFeedback('⚠️ Browser storage is full! Try removing or compressing images.', 'border-rose-400');
+            }
             clearTimeout(cloudSaveTimer);
             cloudSaveTimer = setTimeout(() => {
-                players.forEach(p => savePlayerToCloud(p));
+                toSync.forEach(p => { if (p) savePlayerToCloud(p); });
                 flushCloudQueue();
             }, 120);
         }
@@ -1318,7 +1350,7 @@
                     : 'w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-indigo-200 hover:bg-indigo-100 flex flex-col gap-0.5';
                 btn.innerHTML = `
                     <div class="flex justify-between items-center w-full">
-                        <span class="truncate text-sm">${p.name}</span>
+                        <span class="truncate text-sm">${escapeHtml(p.name)}</span>
                         <span class="text-[10px] opacity-85 shrink-0">${activeAll}/${totalAll} active (${p.decks.length} deck${p.decks.length === 1 ? '' : 's'})</span>
                     </div>
                     <div class="flex items-center gap-3 text-[11px] ${active ? 'text-indigo-100' : 'text-slate-600'}">
@@ -1374,7 +1406,7 @@
                 const row = document.createElement('div');
                 const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
                 row.className = `flex justify-between items-center px-2.5 py-1 rounded-lg ${p.name === currentPlayerName ? 'bg-indigo-200/80 text-indigo-950' : 'bg-white text-slate-700'}`;
-                row.innerHTML = `<span>${medal} ${p.name}</span><span>🔑 ${p.keys || 0} · 🏆 ${p.highScore || 0}</span>`;
+                row.innerHTML = `<span>${medal} ${escapeHtml(p.name)}</span><span>🔑 ${p.keys || 0} · 🏆 ${p.highScore || 0}</span>`;
                 leaderboardList.appendChild(row);
             });
         }
@@ -1594,11 +1626,11 @@
                 row.innerHTML = `
                     <input type="checkbox" class="copy-card-cb w-4 h-4 accent-sky-600 shrink-0" data-idx="${idx}" />
                     <div class="w-8 h-8 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-sm">
-                        ${card.img ? `<img src="${card.img}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
+                        ${card.img ? `<img src="${escapeHtml(card.img)}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
                     </div>
                     <div class="flex-1 min-w-0">
-                        <div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${card.he}</div>
-                        <div class="text-[10px] text-slate-500 truncate">${card.en || '(No translation)'} · ${owner} (${deckName})</div>
+                        <div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${escapeHtml(card.he)}</div>
+                        <div class="text-[10px] text-slate-500 truncate">${escapeHtml(card.en || '(No translation)')} · ${escapeHtml(owner)} (${escapeHtml(deckName)})</div>
                     </div>`;
                 row.querySelector('.copy-card-cb').addEventListener('change', updateCopySelectedCount);
                 copySourceCardsList.appendChild(row);
@@ -1636,17 +1668,17 @@
                     <input type="checkbox" class="toggle-active-cb w-4 h-4 accent-emerald-600 shrink-0 cursor-pointer" ${isActive ? 'checked' : ''} title="Include this card in student's run" />
                     <span class="text-[10px] font-bold text-slate-400 w-5 text-center shrink-0">${idx + 1}</span>
                     <div class="w-10 h-10 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-lg">
-                        ${c.img ? `<img src="${c.img}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
+                        ${c.img ? `<img src="${escapeHtml(c.img)}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
                     </div>
                     <div class="flex-1 min-w-0">
-                        <div class="hebrew-font font-bold text-sm text-slate-900 truncate" dir="rtl">${c.he}</div>
-                        <div class="text-xs text-slate-500 truncate">${c.en || '(No translation)'}</div>
+                        <div class="hebrew-font font-bold text-sm text-slate-900 truncate" dir="rtl">${escapeHtml(c.he)}</div>
+                        <div class="text-xs text-slate-500 truncate">${escapeHtml(c.en || '(No translation)')}</div>
                     </div>
                     <button class="edit-card-btn px-2 py-1 bg-indigo-100 text-indigo-800 rounded-lg text-[11px] font-bold">Edit</button>
                     <button class="del-card-btn px-2 py-1 bg-rose-100 text-rose-800 rounded-lg text-[11px] font-bold">Del</button>`;
                 row.querySelector('.toggle-active-cb').addEventListener('change', (e) => {
                     c.active = e.target.checked;
-                    savePlayers(); renderManageCards(); renderPlayerList();
+                    savePlayers(p); renderManageCards(); renderPlayerList();
                 });
                 row.querySelector('.edit-card-btn').addEventListener('click', () => {
                     editingCardId = c.id; uploadedImgData = '';
@@ -1668,7 +1700,10 @@
                     syncActiveDeckFromCards(p);
                     if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
                     p.deletedCards.unshift({ ...c, deletedAt: Date.now() });
-                    savePlayers(); renderManageCards(); renderPlayerList();
+                    savePlayers(p);
+                    renderManageCards();
+                    renderPlayerList();
+                    showFeedback('♻️ Card moved to Recycling Bin', 'border-amber-400');
                 });
                 manageCardsList.appendChild(row);
             });
@@ -1684,11 +1719,11 @@
                     trow.className = 'flex items-center gap-2 bg-rose-50/70 border border-rose-200 rounded-xl p-2';
                     trow.innerHTML = `
                         <div class="w-9 h-9 rounded-lg bg-white overflow-hidden shrink-0 flex items-center justify-center text-sm border border-rose-100">
-                            ${dc.img ? `<img src="${dc.img}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
+                            ${dc.img ? `<img src="${escapeHtml(dc.img)}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
                         </div>
                         <div class="flex-1 min-w-0">
-                            <div class="hebrew-font font-bold text-sm text-slate-800 truncate" dir="rtl">${dc.he}</div>
-                            <div class="text-[10px] font-bold text-slate-500 truncate">${dc.en || '(No translation)'} · ${daysLeft}d left</div>
+                            <div class="hebrew-font font-bold text-sm text-slate-800 truncate" dir="rtl">${escapeHtml(dc.he)}</div>
+                            <div class="text-[10px] font-bold text-slate-500 truncate">${escapeHtml(dc.en || '(No translation)')} · ${daysLeft}d left</div>
                         </div>
                         <button class="restore-card-btn px-2 py-1 bg-emerald-500 hover:bg-emerald-400 text-white rounded-lg text-[11px] font-bold">♻️ Restore</button>
                         <button class="perm-del-card-btn px-2 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[11px] font-bold">✕</button>`;
@@ -1697,11 +1732,11 @@
                         delete restored.deletedAt;
                         p.cards.push(restored);
                         syncActiveDeckFromCards(p);
-                        savePlayers(); renderManageCards(); renderPlayerList();
+                        savePlayers(p); renderManageCards(); renderPlayerList();
                     });
                     trow.querySelector('.perm-del-card-btn').addEventListener('click', () => {
                         p.deletedCards.splice(idx, 1);
-                        savePlayers(); renderManageCards();
+                        savePlayers(p); renderManageCards();
                     });
                     manageCardTrashList.appendChild(trow);
                 });
@@ -1728,11 +1763,11 @@
                         <span class="text-[10px] font-extrabold text-slate-400">#${idx + 1}</span>
                     </div>
                     <div class="w-12 h-12 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-lg border border-slate-200">
-                        ${c.img ? `<img src="${c.img}" class="w-full h-full object-cover pointer-events-none" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
+                        ${c.img ? `<img src="${escapeHtml(c.img)}" class="w-full h-full object-cover pointer-events-none" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
                     </div>
                     <div class="w-full text-center min-w-0">
-                        <div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${c.he}</div>
-                        <div class="text-[10px] text-slate-500 truncate">${c.en || '(No translation)'}</div>
+                        <div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${escapeHtml(c.he)}</div>
+                        <div class="text-[10px] text-slate-500 truncate">${escapeHtml(c.en || '(No translation)')}</div>
                     </div>`;
                 cardEl.querySelector('.reorder-cb').addEventListener('change', (e) => {
                     if (e.target.checked) reorderSelectedIds.add(c.id);
@@ -2764,7 +2799,7 @@
                 row.innerHTML = `
                     <div class="flex items-center justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                            <input type="text" maxlength="16" class="edit-name-input w-full px-2 py-0.5 rounded-lg border border-slate-300 bg-white font-bold text-sm text-slate-900 focus:outline-none focus:border-indigo-500" value="${p.name}" title="Edit student name" />
+                            <input type="text" maxlength="16" class="edit-name-input w-full px-2 py-0.5 rounded-lg border border-slate-300 bg-white font-bold text-sm text-slate-900 focus:outline-none focus:border-indigo-500" value="${escapeHtml(p.name)}" title="Edit student name" />
                             <div class="text-[11px] font-bold text-slate-500 mt-0.5">🏆 ${p.highScore || 0} · 🃏 ${activeAll}/${totalAll} active (${p.decks.length} deck${p.decks.length === 1 ? '' : 's'})</div>
                         </div>
                         <button class="del-player-btn px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-lg text-[11px] font-bold shrink-0">Delete</button>
@@ -2841,7 +2876,7 @@
                     trow.className = 'flex items-center justify-between gap-2 bg-rose-50/70 border border-rose-200 rounded-xl p-2';
                     trow.innerHTML = `
                         <div class="min-w-0 flex-1">
-                            <div class="font-bold text-sm text-slate-800 truncate">${tp.name}</div>
+                            <div class="font-bold text-sm text-slate-800 truncate">${escapeHtml(tp.name)}</div>
                             <div class="text-[10px] font-bold text-slate-500">🔑 ${tp.keys || 0} · 🏆 ${tp.highScore || 0}</div>
                         </div>
                         <button class="restore-player-btn px-2 py-1 bg-emerald-500 hover:bg-emerald-400 text-white rounded-lg text-[11px] font-bold">Restore</button>
@@ -2937,7 +2972,7 @@
                 p.activeDeckId = chosen.id;
                 p.cards = chosen.cards;
                 resetCardForm();
-                savePlayers();
+                savePlayers(p);
                 renderManageCards();
                 renderPlayerList();
             }
@@ -2962,7 +2997,7 @@
             p.cards = p.decks[p.decks.length - 1].cards;
             newDeckInput.value = '';
             resetCardForm();
-            savePlayers();
+            savePlayers(p);
             renderManageCards();
             renderPlayerList();
             showFeedback(`📚 Created deck "${name}" for ${p.name}`, 'border-indigo-400');
@@ -2981,7 +3016,7 @@
                 return;
             }
             activeDeck.name = newName;
-            savePlayers();
+            savePlayers(p);
             renderManageCards();
             renderPlayerList();
             showFeedback(`✏️ Renamed deck to "${newName}"`, 'border-indigo-400');
@@ -3009,7 +3044,7 @@
             p.activeDeckId = p.decks[0].id;
             p.cards = p.decks[0].cards;
             resetCardForm();
-            savePlayers();
+            savePlayers(p);
             renderManageCards();
             renderPlayerList();
             showFeedback(`🗑️ Deleted deck "${activeDeck.name}"${removedCards.length ? ' (cards moved to Recycling Bin)' : ''}`, 'border-amber-400');
@@ -3073,7 +3108,7 @@
             const activeDeck = getActiveDeck(p);
             activeDeck.cards = reorderDraftCards.slice();
             p.cards = activeDeck.cards;
-            savePlayers();
+            savePlayers(p);
             renderManageCards();
             renderPlayerList();
             reorderModal?.classList.add('hidden');
@@ -3101,7 +3136,7 @@
                 const src = entries[idx]?.card;
                 if (!src) return null;
                 return {
-                    id: 'c_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 6),
+                    id: 'c_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 10),
                     he: String(src.he || ''),
                     en: String(src.en || ''),
                     img: String(src.img || ''),
@@ -3110,7 +3145,7 @@
             }).filter(Boolean);
             activeDeck.cards = [...(Array.isArray(activeDeck.cards) ? activeDeck.cards : []), ...copies];
             targetPlayer.cards = activeDeck.cards;
-            savePlayers();
+            savePlayers(targetPlayer);
             renderManageCards();
             renderPlayerList();
             showFeedback(`✅ Copied ${copies.length} independent card(s) into "${activeDeck.name}"!`, 'border-sky-400');
@@ -3120,13 +3155,13 @@
             const p = getManagedPlayer();
             p.cards.forEach(c => c.active = true);
             syncActiveDeckFromCards(p);
-            savePlayers(); renderManageCards(); renderPlayerList();
+            savePlayers(p); renderManageCards(); renderPlayerList();
         });
         deselectAllCardsBtn?.addEventListener('click', () => {
             const p = getManagedPlayer();
             p.cards.forEach(c => c.active = false);
             syncActiveDeckFromCards(p);
-            savePlayers(); renderManageCards(); renderPlayerList();
+            savePlayers(p); renderManageCards(); renderPlayerList();
         });
         document.getElementById('reset-deck-btn')?.addEventListener('click', () => {
             const p = getManagedPlayer();
@@ -3135,7 +3170,7 @@
             p.cards.forEach(c => p.deletedCards.unshift({ ...c, deletedAt: Date.now() }));
             activeDeck.cards = [];
             p.cards = activeDeck.cards;
-            savePlayers(); renderManageCards(); renderPlayerList();
+            savePlayers(p); renderManageCards(); renderPlayerList();
             showFeedback(`♻️ Cleared "${activeDeck.name}" (cards moved to Recycling Bin)`, 'border-amber-400');
         });
 
@@ -3174,8 +3209,7 @@
             }
             syncActiveDeckFromCards(p);
             resetCardForm();
-            savePlayers();
-            savePlayerToCloud(p);
+            savePlayers(p);
             renderManageCards();
             renderPlayerList();
             if (cardPasteZone) cardPasteZone.textContent = '📋 Click here & press Ctrl+V / Cmd+V to paste an image from Google';
@@ -3269,11 +3303,11 @@
                 item.className = 'flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg p-1.5';
                 item.innerHTML = `
                     <div class="w-9 h-9 rounded-md bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center text-sm">
-                        ${c.img ? `<img src="${c.img}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
+                        ${c.img ? `<img src="${escapeHtml(c.img)}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
                     </div>
                     <div class="flex-1 min-w-0">
-                        <div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${c.he}</div>
-                        <div class="text-[11px] text-slate-500 truncate">${c.en || '(No translation)'}</div>
+                        <div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${escapeHtml(c.he)}</div>
+                        <div class="text-[11px] text-slate-500 truncate">${escapeHtml(c.en || '(No translation)')}</div>
                     </div>`;
                 batchPreviewList.appendChild(item);
             });
@@ -3308,7 +3342,7 @@
             batchInput.value = '';
             batchPreviewPanel.classList.add('hidden');
             updateBatchCount();
-            savePlayers();
+            savePlayers(p);
             renderManageCards();
             renderPlayerList();
             showFeedback(`✅ Imported ${importedCount} card(s) into "${activeDeck.name}"!`, 'border-emerald-400');
