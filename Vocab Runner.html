@@ -211,6 +211,7 @@
                         <input id="manage-new-player-input" type="text" maxlength="16" placeholder="Add new student name..." class="flex-1 min-w-0 px-3 py-1.5 rounded-xl border-2 border-indigo-200 bg-white text-sm font-bold text-slate-800 focus:outline-none focus:border-indigo-500" />
                         <button id="manage-add-player-btn" type="button" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shrink-0">+ Add</button>
                     </div>
+                    <button id="open-daily-log-btn" type="button" class="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300 font-bold text-xs rounded-xl transition">📊 Daily Log</button>
                     <div id="manage-players-list" class="flex flex-col gap-2"></div>
                     <div id="trash-section" class="hidden mt-2 pt-3 border-t-2 border-dashed border-slate-300 flex flex-col gap-2">
                         <div class="flex items-center justify-between">
@@ -249,6 +250,7 @@
                                     <button id="add-deck-btn" type="button" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shrink-0">+ Create</button>
                                 </div>
                             </div>
+                            <button id="compress-existing-images-btn" type="button" class="w-full py-1.5 bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-800 font-bold text-[11px] rounded-xl transition">🗜️ Compress Existing Images</button>
                         </div>
                     </div>
 
@@ -304,7 +306,7 @@
                                 <option value="replace">Replace All cards</option>
                             </select>
                         </div>
-                        <textarea id="batch-input" rows="4" placeholder="Paste 2 columns (Hebrew, English) or 3 columns (Hebrew, English, https://...)" class="w-full px-2.5 py-2 rounded-xl border-2 border-amber-200 text-xs font-mono bg-white focus:outline-none focus:border-amber-500"></textarea>
+                        <textarea id="batch-input" rows="4" placeholder="Paste 2 columns (Hebrew, English), 2-line alternating, or 3-line with URL" class="w-full px-2.5 py-2 rounded-xl border-2 border-amber-200 text-xs font-mono bg-white focus:outline-none focus:border-amber-500"></textarea>
                         <div class="flex items-center justify-between gap-2 text-xs">
                             <label class="cursor-pointer bg-white border border-amber-300 px-2.5 py-1 rounded-lg font-bold text-amber-900 hover:bg-amber-100">
                                 📄 Upload CSV/TSV
@@ -331,8 +333,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 px-1">
                         <span class="text-xs font-bold text-slate-600">Cards (<span id="manage-card-count">0</span>) · <span id="manage-active-count" class="text-emerald-700">0 active</span></span>
                         <div class="flex items-center gap-1.5 flex-wrap">
-                            <button id="compress-existing-images-btn" type="button" class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-800 hover:bg-amber-200 border border-amber-300">🗜️ Compress Existing Images</button>
-                            <button id="open-reorder-modal-btn" type="button" class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 hover:bg-indigo-200 border border-indigo-300">↕️ Reorder Cards</button>
+                            <button id="open-reorder-btn" type="button" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 hover:bg-indigo-200">↕️ Reorder Cards</button>
                             <button id="select-all-cards-btn" type="button" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 hover:bg-emerald-200">Select All</button>
                             <button id="deselect-all-cards-btn" type="button" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300">Deselect All</button>
                             <button id="reset-deck-btn" type="button" class="text-[11px] font-bold text-rose-600 hover:underline ml-1">Clear Deck</button>
@@ -362,22 +363,39 @@
         </div>
     </div>
 
-    <!-- Reorder Cards Modal (Drag & Drop + Multi-Select) -->
+    <!-- Reorder Cards Modal (Compact 5-per-row Drag & Drop + Multi-Select) -->
     <div id="reorder-modal" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-[60]">
-        <div class="bg-white rounded-3xl shadow-2xl p-4 sm:p-5 w-full max-w-5xl border-4 border-indigo-500 max-h-[94dvh] flex flex-col">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2 shrink-0">
+        <div class="bg-white rounded-3xl shadow-2xl p-4 sm:p-5 w-full max-w-5xl border-4 border-indigo-500 max-h-[92dvh] flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3 shrink-0">
                 <div>
                     <h2 class="text-lg sm:text-xl font-bold text-slate-900">↕️ Reorder Cards</h2>
-                    <p class="text-[11px] font-bold text-slate-500" id="reorder-subtitle">Drag any card to reorder, or check multiple cards and drag them together.</p>
+                    <p class="text-[11px] font-bold text-slate-500">Drag a single card, or check multiple cards to move them together. Green line shows exact drop spot.</p>
                 </div>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                    <span id="reorder-selected-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200">0 selected</span>
-                    <button id="reorder-clear-sel-btn" type="button" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">Clear Selection</button>
-                    <button id="reorder-cancel-btn" type="button" class="px-3 py-1 bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-xs rounded-xl">Cancel</button>
-                    <button id="reorder-save-btn" type="button" class="px-3.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow">✅ Save Order</button>
+                <div class="flex items-center gap-2">
+                    <button id="reorder-clear-sel-btn" type="button" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">Clear Selection</button>
+                    <button id="reorder-cancel-btn" type="button" class="px-3 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-xs rounded-xl">Cancel</button>
+                    <button id="reorder-save-btn" type="button" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl">Save Order</button>
                 </div>
             </div>
             <div id="reorder-cards-grid" class="overflow-y-auto flex-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5 p-2 bg-slate-50 rounded-2xl border border-slate-200"></div>
+        </div>
+    </div>
+
+    <!-- Daily Activity Log Modal (Teacher Mode) -->
+    <div id="daily-log-modal" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-[65]">
+        <div class="bg-white rounded-3xl shadow-2xl p-4 sm:p-5 w-full max-w-lg border-4 border-indigo-500 max-h-[88dvh] flex flex-col">
+            <div class="flex items-center justify-between gap-2 mb-3 shrink-0">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-bold text-slate-900">📊 Daily Activity Log</h2>
+                    <p class="text-[11px] font-bold text-slate-500">Per-student local date summary</p>
+                </div>
+                <button id="daily-log-close-btn" type="button" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl">✕ Close</button>
+            </div>
+            <div class="mb-3 shrink-0">
+                <label for="daily-log-student-select" class="text-[11px] font-bold uppercase text-indigo-600 block mb-1">Student:</label>
+                <select id="daily-log-student-select" class="w-full px-3 py-1.5 rounded-xl border-2 border-indigo-200 bg-white font-bold text-sm text-slate-800"></select>
+            </div>
+            <div id="daily-log-list" class="overflow-y-auto flex-1 flex flex-col gap-2 pr-1"></div>
         </div>
     </div>
 
@@ -649,6 +667,7 @@
         const addDeckBtn = document.getElementById('add-deck-btn');
         const renameDeckBtn = document.getElementById('rename-deck-btn');
         const deleteDeckBtn = document.getElementById('delete-deck-btn');
+        const compressExistingImagesBtn = document.getElementById('compress-existing-images-btn');
         const copySourceStudentSelect = document.getElementById('copy-source-student-select');
         const copySourceDeckSelect = document.getElementById('copy-source-deck-select');
         const copySourceControls = document.getElementById('copy-source-controls');
@@ -660,20 +679,14 @@
         const manageCardsList = document.getElementById('manage-cards-list');
         const manageCardCount = document.getElementById('manage-card-count');
         const manageActiveCount = document.getElementById('manage-active-count');
-        const selectAllCardsBtn = document.getElementById('select-all-cards-btn');
-        const deselectAllCardsBtn = document.getElementById('deselect-all-cards-btn');
-        const compressExistingImagesBtn = document.getElementById('compress-existing-images-btn');
-        const openReorderModalBtn = document.getElementById('open-reorder-modal-btn');
+        const openReorderBtn = document.getElementById('open-reorder-btn');
         const reorderModal = document.getElementById('reorder-modal');
-        const reorderSubtitle = document.getElementById('reorder-subtitle');
-        const reorderSelectedBadge = document.getElementById('reorder-selected-badge');
+        const reorderCardsGrid = document.getElementById('reorder-cards-grid');
         const reorderClearSelBtn = document.getElementById('reorder-clear-sel-btn');
         const reorderCancelBtn = document.getElementById('reorder-cancel-btn');
         const reorderSaveBtn = document.getElementById('reorder-save-btn');
-        const reorderCardsGrid = document.getElementById('reorder-cards-grid');
-        let reorderDraftCards = [];
-        let reorderSelectedIds = new Set();
-        let reorderDraggingIds = [];
+        const selectAllCardsBtn = document.getElementById('select-all-cards-btn');
+        const deselectAllCardsBtn = document.getElementById('deselect-all-cards-btn');
         const cardTrashSection = document.getElementById('card-trash-section');
         const cardTrashStudentName = document.getElementById('card-trash-student-name');
         const cardTrashCount = document.getElementById('card-trash-count');
@@ -698,7 +711,15 @@
         const batchPreviewList = document.getElementById('batch-preview-list');
         const batchRejectBtn = document.getElementById('batch-reject-btn');
         const batchImportBtn = document.getElementById('batch-import-btn');
+        const openDailyLogBtn = document.getElementById('open-daily-log-btn');
+        const dailyLogModal = document.getElementById('daily-log-modal');
+        const dailyLogCloseBtn = document.getElementById('daily-log-close-btn');
+        const dailyLogStudentSelect = document.getElementById('daily-log-student-select');
+        const dailyLogList = document.getElementById('daily-log-list');
         let stagedBatchCards = [];
+        let reorderDraftCards = [];
+        let reorderSelectedIds = new Set();
+        let draggedCardId = null;
         const newPinInput = document.getElementById('new-pin-input');
         const confirmPinInput = document.getElementById('confirm-pin-input');
         const pinSaveMsg = document.getElementById('pin-save-msg');
@@ -712,6 +733,7 @@
         const STORAGE_MUSIC_KEY = 'hebrewVocabRunner_musicTrack_v2';
         const STORAGE_SFX_KEY = 'hebrewVocabRunner_sfxEnabled_v2';
         const STORAGE_CLOUD_QUEUE_KEY = 'hebrewVocabRunner_cloudQueue_v1';
+        const STORAGE_DAILY_ACTIVITY_KEY = 'hebrewVocabRunner_dailyActivity_v1';
 
         const initialPlayer = { name: 'Player 1', highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck(), deletedCards: [] };
         ensurePlayerDecks(initialPlayer);
@@ -725,6 +747,7 @@
         let pendingCloudQueue = [];
         let isFlushingCloudQueue = false;
         let cloudSaveTimer = null;
+        let dailyActivityMap = {};
 
         // --- Audio State ---
         let audioCtx = null, isMusicMuted = false, isSfxEnabled = true, selectedTrack = 0, musicInterval = null, musicStep = 0, lastStepPhase = 0;
@@ -738,10 +761,108 @@
         let currentTargetWord = null, currentTargetLane = 1;
         let activeGates = [], activeObstacles = [], activeKeys = [];
 
+        // --- Daily Activity Helpers ---
+        function getLocalDateKey(ts = Date.now()) {
+            const d = new Date(ts);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        function dailyActivityDocId(studentName, dateKey) {
+            return `${encodeURIComponent(String(studentName || '').trim().toLowerCase())}__${dateKey}`;
+        }
+        function loadDailyActivity() {
+            try {
+                const raw = localStorage.getItem(STORAGE_DAILY_ACTIVITY_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                dailyActivityMap = (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (e) { dailyActivityMap = {}; }
+        }
+        function saveDailyActivityLocal() {
+            try { localStorage.setItem(STORAGE_DAILY_ACTIVITY_KEY, JSON.stringify(dailyActivityMap)); } catch (e) {}
+        }
+        async function saveDailyActivityToCloud(entry) {
+            if (!entry || !entry.docId) return;
+            const payload = {
+                studentName: entry.studentName,
+                dateKey: entry.dateKey,
+                game: 'vocab_runner',
+                correctCount: Number(entry.correctCount) || 0,
+                attemptCount: Number(entry.attemptCount) || 0,
+                pointsEarned: Number(entry.pointsEarned) || 0,
+                lastActiveAt: Number(entry.lastActiveAt) || Date.now()
+            };
+            if (!cloudReady || !cloudUser || !db) {
+                enqueueCloudOp({ kind: 'daily_activity', id: entry.docId, payload });
+                return;
+            }
+            try {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'daily_activity', entry.docId), payload);
+                removeQueuedCloudOp('daily_activity', entry.docId);
+            } catch (e) {
+                enqueueCloudOp({ kind: 'daily_activity', id: entry.docId, payload });
+            }
+        }
+        function recordDailyActivity(studentName, { correctDelta = 0, attemptDelta = 0, pointsDelta = 0 } = {}) {
+            const cleanName = String(studentName || '').trim();
+            if (!cleanName) return;
+            const dateKey = getLocalDateKey();
+            const docId = dailyActivityDocId(cleanName, dateKey);
+            const existing = dailyActivityMap[docId] || {
+                docId, studentName: cleanName, dateKey, game: 'vocab_runner',
+                correctCount: 0, attemptCount: 0, pointsEarned: 0, lastActiveAt: Date.now()
+            };
+            existing.correctCount = (Number(existing.correctCount) || 0) + (Number(correctDelta) || 0);
+            existing.attemptCount = (Number(existing.attemptCount) || 0) + (Number(attemptDelta) || 0);
+            existing.pointsEarned = (Number(existing.pointsEarned) || 0) + (Number(pointsDelta) || 0);
+            existing.lastActiveAt = Date.now();
+            dailyActivityMap[docId] = existing;
+            saveDailyActivityLocal();
+            saveDailyActivityToCloud(existing);
+            if (dailyLogModal && !dailyLogModal.classList.contains('hidden')) renderDailyLog();
+        }
+        function renderDailyLog() {
+            if (!dailyLogStudentSelect || !dailyLogList) return;
+            const prev = dailyLogStudentSelect.value;
+            dailyLogStudentSelect.innerHTML = '';
+            players.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.name; opt.textContent = p.name;
+                dailyLogStudentSelect.appendChild(opt);
+            });
+            const selectedName = players.some(p => p.name === prev) ? prev : currentPlayerName;
+            dailyLogStudentSelect.value = selectedName;
+            const targetKey = encodeURIComponent(selectedName.trim().toLowerCase());
+            const rows = Object.values(dailyActivityMap)
+                .filter(r => r && r.game === 'vocab_runner' && encodeURIComponent(String(r.studentName || '').trim().toLowerCase()) === targetKey)
+                .sort((a, b) => String(b.dateKey).localeCompare(String(a.dateKey)));
+            dailyLogList.innerHTML = '';
+            if (rows.length === 0) {
+                dailyLogList.innerHTML = '<div class="text-xs font-bold text-slate-500 text-center py-6 bg-slate-50 rounded-2xl border border-slate-200">No daily activity recorded yet for this student.</div>';
+                return;
+            }
+            rows.forEach(r => {
+                const attempts = Number(r.attemptCount) || 0;
+                const correct = Number(r.correctCount) || 0;
+                const acc = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
+                const lastActive = r.lastActiveAt ? new Date(Number(r.lastActiveAt)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--';
+                const card = document.createElement('div');
+                card.className = 'flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-3';
+                card.innerHTML = `
+                    <div>
+                        <div class="font-bold text-sm text-slate-900">${r.dateKey}</div>
+                        <div class="text-[11px] font-bold text-slate-500">Last active: ${lastActive}</div>
+                    </div>
+                    <div class="text-right text-xs font-bold">
+                        <div class="text-indigo-700">${correct} / ${attempts} (${acc}%)</div>
+                        <div class="text-emerald-700">🏅 +${Number(r.pointsEarned) || 0} pts</div>
+                    </div>`;
+                dailyLogList.appendChild(card);
+            });
+        }
+
         function sanitizeCardsList(arr) {
             return Array.isArray(arr) ? arr.map((c, idx) => {
                 let img = String(c.img || '').trim();
-                if (img.startsWith('data:') && img.length > 180000) img = '';
+                if (img.startsWith('data:') && img.length > 220000) img = '';
                 return {
                     id: c.id || ('c_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
                     he: String(c.he || '').trim(),
@@ -764,7 +885,7 @@
             const activeDeck = decks.find(d => d.id === activeDeckId) || decks[0];
             const deletedCards = pruneExpiredDeletedCards(playerObj.deletedCards).map((c, idx) => {
                 let img = String(c.img || '').trim();
-                if (img.startsWith('data:') && img.length > 180000) img = '';
+                if (img.startsWith('data:') && img.length > 220000) img = '';
                 return {
                     id: c.id || ('d_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
                     he: String(c.he || '').trim(),
@@ -828,6 +949,8 @@
                         await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'trash', op.id));
                     } else if (op.kind === 'pin') {
                         await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'teacher'), op.payload);
+                    } else if (op.kind === 'daily_activity') {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'daily_activity', op.id), op.payload);
                     }
                     removeQueuedCloudOp(op.kind, op.id);
                 } catch (err) { console.warn('Retry flush failed for op:', op.kind, err); }
@@ -922,11 +1045,11 @@
                         cloudUser = cred.user;
                     }
                 } catch (authErr) {
-                    console.warn('Auth skipped or disabled:', authErr);
                     cloudUser = { uid: 'direct' };
                 }
                 cloudReady = true;
                 setSyncStatus('☁️ Connected — syncing...');
+                flushCloudQueue();
 
                 const playersCol = collection(db, 'artifacts', appId, 'public', 'data', 'players');
                 onSnapshot(playersCol, (snapshot) => {
@@ -1016,6 +1139,28 @@
                 onSnapshot(pinRef, (snap) => {
                     if (snap.exists() && snap.data().pin) teacherPin = String(snap.data().pin);
                 }, (err) => console.warn('PIN sync error:', err));
+
+                const activityCol = collection(db, 'artifacts', appId, 'public', 'data', 'daily_activity');
+                onSnapshot(activityCol, (snapshot) => {
+                    snapshot.forEach(d => {
+                        const data = d.data();
+                        if (data && data.game === 'vocab_runner' && data.studentName && data.dateKey) {
+                            const docId = d.id || dailyActivityDocId(data.studentName, data.dateKey);
+                            dailyActivityMap[docId] = {
+                                docId,
+                                studentName: String(data.studentName).trim(),
+                                dateKey: String(data.dateKey).trim(),
+                                game: 'vocab_runner',
+                                correctCount: Number(data.correctCount) || 0,
+                                attemptCount: Number(data.attemptCount) || 0,
+                                pointsEarned: Number(data.pointsEarned) || 0,
+                                lastActiveAt: Number(data.lastActiveAt) || Date.now()
+                            };
+                        }
+                    });
+                    saveDailyActivityLocal();
+                    if (dailyLogModal && !dailyLogModal.classList.contains('hidden')) renderDailyLog();
+                }, () => {});
             } catch (err) {
                 setSyncStatus('💻 Local mode (this device only)');
             }
@@ -1254,29 +1399,37 @@
             cardHeInput.value = ''; cardEnInput.value = ''; cardImgInput.value = '';
             cardImgPreview.classList.add('hidden'); cardImgPreview.src = '';
         }
+
+        function compressImageElementToJpeg(img) {
+            const max = 400;
+            const scale = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round((img.width || 1) * scale));
+            c.height = Math.max(1, Math.round((img.height || 1) * scale));
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            let dataUrl = c.toDataURL('image/jpeg', 0.72);
+            if (dataUrl.length > 200000) {
+                dataUrl = c.toDataURL('image/jpeg', 0.55);
+            }
+            return dataUrl;
+        }
+
         function processImageFileToCard(file) {
             if (!file) return;
             const reader = new FileReader();
             reader.onload = ev => {
                 const img = new Image();
                 img.onload = () => {
-                    const c = document.createElement('canvas');
-                    const max = 400, scale = Math.min(1, max / Math.max(img.width, img.height));
-                    c.width = Math.max(1, Math.round(img.width * scale));
-                    c.height = Math.max(1, Math.round(img.height * scale));
-                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-                    let compressed = c.toDataURL('image/jpeg', 0.72);
-                    // Re-compress once at lower quality if still over ~200 KB
-                    if (compressed.length > 200000) {
-                        compressed = c.toDataURL('image/jpeg', 0.55);
-                    }
-                    uploadedImgData = compressed;
-                    cardImgInput.value = ''; cardImgPreview.src = uploadedImgData; cardImgPreview.classList.remove('hidden');
+                    uploadedImgData = compressImageElementToJpeg(img);
+                    cardImgInput.value = '';
+                    cardImgPreview.src = uploadedImgData;
+                    cardImgPreview.classList.remove('hidden');
                 };
                 img.src = ev.target.result;
             };
             reader.readAsDataURL(file);
         }
+
         function handleCardPaste(e) {
             if (manageModal.classList.contains('hidden')) return;
             const items = (e.clipboardData || window.clipboardData)?.items;
@@ -1469,7 +1622,7 @@
                 row.className = `flex items-center gap-2 border rounded-xl p-2 ${isActive ? 'bg-white border-emerald-300' : 'bg-slate-50 border-slate-200 opacity-75'}`;
                 row.innerHTML = `
                     <input type="checkbox" class="toggle-active-cb w-4 h-4 accent-emerald-600 shrink-0 cursor-pointer" ${isActive ? 'checked' : ''} title="Include this card in student's run" />
-                    <span class="text-[11px] font-bold text-slate-400 w-5 text-center shrink-0">${idx + 1}.</span>
+                    <span class="text-[10px] font-bold text-slate-400 w-5 text-center shrink-0">${idx + 1}</span>
                     <div class="w-10 h-10 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-lg">
                         ${c.img ? `<img src="${c.img}" class="w-full h-full object-cover" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
                     </div>
@@ -1543,6 +1696,84 @@
             }
 
             renderCopySourcePanel();
+        }
+
+        // --- Compact 5-per-row Reorder Cards Modal ---
+        function renderReorderGrid() {
+            if (!reorderCardsGrid) return;
+            reorderCardsGrid.innerHTML = '';
+            reorderDraftCards.forEach((c, idx) => {
+                const isSelected = reorderSelectedIds.has(c.id);
+                const cardEl = document.createElement('div');
+                cardEl.draggable = true;
+                cardEl.dataset.cardId = c.id;
+                cardEl.className = `relative flex flex-col items-center gap-1 p-1.5 rounded-xl border-2 cursor-grab active:cursor-grabbing transition select-none ${
+                    isSelected ? 'bg-indigo-50 border-indigo-500 shadow-md' : 'bg-white border-slate-200 hover:border-indigo-300'
+                }`;
+                cardEl.innerHTML = `
+                    <div class="w-full flex items-center justify-between gap-1">
+                        <input type="checkbox" class="reorder-cb w-3.5 h-3.5 accent-indigo-600 cursor-pointer shrink-0" ${isSelected ? 'checked' : ''} />
+                        <span class="text-[10px] font-extrabold text-slate-400">#${idx + 1}</span>
+                    </div>
+                    <div class="w-12 h-12 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-lg border border-slate-200">
+                        ${c.img ? `<img src="${c.img}" class="w-full h-full object-cover pointer-events-none" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
+                    </div>
+                    <div class="w-full text-center min-w-0">
+                        <div class="hebrew-font font-bold text-xs text-slate-900 truncate" dir="rtl">${c.he}</div>
+                        <div class="text-[10px] text-slate-500 truncate">${c.en || '(No translation)'}</div>
+                    </div>`;
+                cardEl.querySelector('.reorder-cb').addEventListener('change', (e) => {
+                    if (e.target.checked) reorderSelectedIds.add(c.id);
+                    else reorderSelectedIds.delete(c.id);
+                    renderReorderGrid();
+                });
+                cardEl.addEventListener('dragstart', (e) => {
+                    draggedCardId = c.id;
+                    if (!reorderSelectedIds.has(c.id)) {
+                        reorderSelectedIds.clear();
+                        reorderSelectedIds.add(c.id);
+                    }
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', c.id);
+                    cardEl.classList.add('opacity-50');
+                });
+                cardEl.addEventListener('dragend', () => {
+                    draggedCardId = null;
+                    cardEl.classList.remove('opacity-50');
+                    reorderCardsGrid.querySelectorAll('[data-card-id]').forEach(el => {
+                        el.style.boxShadow = '';
+                    });
+                });
+                cardEl.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    if (!draggedCardId || c.id === draggedCardId) return;
+                    const rect = cardEl.getBoundingClientRect();
+                    const insertAfter = e.clientX > rect.left + rect.width / 2;
+                    reorderCardsGrid.querySelectorAll('[data-card-id]').forEach(el => { el.style.boxShadow = ''; });
+                    cardEl.style.boxShadow = insertAfter ? '4px 0 0 0 #10b981' : '-4px 0 0 0 #10b981';
+                    cardEl.dataset.insertAfter = insertAfter ? '1' : '0';
+                });
+                cardEl.addEventListener('dragleave', () => {
+                    cardEl.style.boxShadow = '';
+                });
+                cardEl.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    const insertAfter = cardEl.dataset.insertAfter === '1';
+                    cardEl.style.boxShadow = '';
+                    if (!draggedCardId || c.id === draggedCardId) return;
+                    const movingIds = reorderSelectedIds.size > 0 ? reorderSelectedIds : new Set([draggedCardId]);
+                    if (movingIds.has(c.id)) return;
+                    const movingCards = reorderDraftCards.filter(x => movingIds.has(x.id));
+                    const remaining = reorderDraftCards.filter(x => !movingIds.has(x.id));
+                    let targetIndex = remaining.findIndex(x => x.id === c.id);
+                    if (targetIndex < 0) return;
+                    if (insertAfter) targetIndex++;
+                    remaining.splice(targetIndex, 0, ...movingCards);
+                    reorderDraftCards = remaining;
+                    renderReorderGrid();
+                });
+                reorderCardsGrid.appendChild(cardEl);
+            });
         }
 
         // --- Audio Synthesizer (10 Tracks) ---
@@ -1750,7 +1981,9 @@
             const minObsBuffer = 24;
 
             const isPositionClear = (candidateZ, lane) => {
-                if (activeGates.some(g => Math.abs(g.mesh.position.z - candidateZ) < minGateBuffer)) return false;
+                if (activeGates.some(g => Math.abs(g.mesh.position.z - candidateZ) < minGateBuffer)) {
+                    return false;
+                }
                 for (const obs of activeObstacles) {
                     const obsZ = obs.mesh.position.z;
                     const halfL = obs.type === 'train' ? (obs.length / 2 + (obs.hasRamp ? 6 : 2)) : 6;
@@ -1770,7 +2003,10 @@
                 const laneOrder = shuffleArray([0, 1, 2]);
                 for (const lane of laneOrder) {
                     if (isPositionClear(candidateZ, lane)) {
-                        chosenZ = candidateZ; chosenLane = lane; foundClearSpot = true; break;
+                        chosenZ = candidateZ;
+                        chosenLane = lane;
+                        foundClearSpot = true;
+                        break;
                     }
                 }
                 if (foundClearSpot) break;
@@ -1795,7 +2031,9 @@
             activeObstacles.forEach(obs => {
                 if (obs.lane === chosenLane && obs.type === 'train') {
                     const halfL = obs.length / 2 + (obs.hasRamp ? 5.5 : 1.5);
-                    if (Math.abs(obs.mesh.position.z - chosenZ) < halfL + 4) baseY = Math.max(baseY, obs.height + 1.85);
+                    if (Math.abs(obs.mesh.position.z - chosenZ) < halfL + 4) {
+                        baseY = Math.max(baseY, obs.height + 1.85);
+                    }
                 }
             });
 
@@ -1807,7 +2045,7 @@
             showFeedback('🔑 5 IN A ROW! Grab the BLUE KEY ahead! 🏃‍♂️', 'border-sky-400');
         }
 
-        // --- Gate & Obstacle Spawners ---
+        // --- Gate Image Cache & Spawners ---
         const gateImageCache = new Map();
 
         function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
@@ -1831,6 +2069,14 @@
             const drawFrame = () => { ctx.strokeStyle = '#4f46e5'; ctx.lineWidth = 28; ctx.strokeRect(14, 14, 484, 484); };
             const tex = new THREE.CanvasTexture(c);
 
+            const drawImageToGate = (img) => {
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512);
+                const pad = 28, box = 512 - pad * 2, ratio = Math.max(box / img.width, box / img.height);
+                const w = img.width * ratio, h = img.height * ratio, x = pad + (box - w) / 2, y = pad + (box - h) / 2;
+                ctx.save(); ctx.beginPath(); ctx.rect(pad, pad, box, box); ctx.clip(); ctx.drawImage(img, x, y, w, h); ctx.restore();
+                drawFrame(); tex.needsUpdate = true;
+            };
+
             if (gateMode === 'english') {
                 ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512); drawFrame();
                 const enText = (item.en && !/^https?:\/\//i.test(item.en)) ? item.en : '(No translation)';
@@ -1851,52 +2097,52 @@
                     ctx.fillText('No Image', 256, 336);
                     tex.needsUpdate = true;
                 };
-                const drawImgToGate = (imgEl) => {
-                    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512);
-                    const pad = 28, box = 512 - pad * 2, ratio = Math.max(box / imgEl.width, box / imgEl.height);
-                    const w = imgEl.width * ratio, h = imgEl.height * ratio, x = pad + (box - w) / 2, y = pad + (box - h) / 2;
-                    ctx.save(); ctx.beginPath(); ctx.rect(pad, pad, box, box); ctx.clip(); ctx.drawImage(imgEl, x, y, w, h); ctx.restore();
-                    drawFrame(); tex.needsUpdate = true;
-                };
                 const rawUrl = (item.img || '').trim();
-                const cachedImg = rawUrl ? gateImageCache.get(rawUrl) : null;
-                if (cachedImg && cachedImg.complete && cachedImg.naturalWidth > 0) {
-                    drawImgToGate(cachedImg);
+                if (!rawUrl || (!/^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith('data:'))) {
+                    drawPlaceholder();
+                } else if (gateImageCache.has(rawUrl)) {
+                    const cached = gateImageCache.get(rawUrl);
+                    if (cached && cached.complete && cached.naturalWidth > 0) drawImageToGate(cached);
+                    else drawPlaceholder();
                 } else {
                     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512); drawFrame();
                     ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 52px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                     ctx.fillText('Loading...', 256, 256);
-                    if (!rawUrl || (!/^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith('data:'))) {
-                        drawPlaceholder();
-                    } else {
-                        const img = new Image();
-                        let attempt = 0;
-                        let settled = false;
-                        const timeoutId = setTimeout(() => {
-                            if (!settled) { settled = true; drawPlaceholder(); }
-                        }, 4000);
-                        const tryLoad = (url) => {
-                            if (!url.startsWith('data:')) img.crossOrigin = 'anonymous';
-                            else img.removeAttribute('crossorigin');
-                            img.src = url;
-                        };
-                        img.onload = () => {
-                            if (settled) return;
-                            settled = true; clearTimeout(timeoutId);
-                            gateImageCache.set(rawUrl, img);
-                            drawImgToGate(img);
-                        };
-                        img.onerror = () => {
-                            if (settled) return;
-                            attempt++;
-                            if (attempt === 1 && !rawUrl.startsWith('data:')) {
-                                tryLoad('https://images.weserv.nl/?url=' + encodeURIComponent(rawUrl.replace(/^https?:\/\//i, '')));
-                            } else {
-                                settled = true; clearTimeout(timeoutId); drawPlaceholder();
-                            }
-                        };
-                        tryLoad(rawUrl);
-                    }
+                    tex.needsUpdate = true;
+
+                    const isData = rawUrl.startsWith('data:');
+                    const img = new Image();
+                    let attempt = 0;
+                    let finished = false;
+                    const timer = setTimeout(() => {
+                        if (!finished) {
+                            finished = true;
+                            drawPlaceholder();
+                        }
+                    }, 4000);
+                    const tryLoad = (url) => {
+                        if (!isData) img.crossOrigin = 'anonymous';
+                        img.src = url;
+                    };
+                    img.onload = () => {
+                        if (finished) return;
+                        finished = true;
+                        clearTimeout(timer);
+                        gateImageCache.set(rawUrl, img);
+                        drawImageToGate(img);
+                    };
+                    img.onerror = () => {
+                        if (finished) return;
+                        attempt++;
+                        if (attempt === 1 && !isData) {
+                            tryLoad('https://images.weserv.nl/?url=' + encodeURIComponent(rawUrl.replace(/^https?:\/\//i, '')));
+                        } else {
+                            finished = true;
+                            clearTimeout(timer);
+                            drawPlaceholder();
+                        }
+                    };
+                    tryLoad(rawUrl);
                 }
             }
 
@@ -2213,13 +2459,17 @@
                                 const p = getCurrentPlayer();
                                 score += 10; correctStreak++; keyStreak++; heartStreak++;
                                 let msg = `✅ ${currentTargetWord.he}!`;
-                                if (correctStreak >= 2) { correctStreak = 0; p.points = (p.points || 0) + 1; msg += ' +1 🏅 Point!'; }
+                                let pointsEarnedNow = 0;
+                                if (correctStreak >= 2) { correctStreak = 0; p.points = (p.points || 0) + 1; pointsEarnedNow = 1; msg += ' +1 🏅 Point!'; }
+                                recordDailyActivity(p.name, { correctDelta: 1, attemptDelta: 1, pointsDelta: pointsEarnedNow });
                                 if (keyStreak >= 5) { keyStreak = 0; spawnBlueKeyOnTrack(); }
                                 if (heartStreak >= 3) { heartStreak = 0; if (lives < 3) { lives++; msg += ' +1 ❤️'; } }
                                 sfx.correct(); updateHUD();
                                 showFeedback(msg, 'border-emerald-400');
                                 setTimeout(() => { if (isRunning) savePlayers(); }, 500);
                             } else {
+                                const p = getCurrentPlayer();
+                                recordDailyActivity(p.name, { correctDelta: 0, attemptDelta: 1, pointsDelta: 0 });
                                 sfx.miss();
                                 registerMistake(`Wrong gate! Look for: ${currentTargetWord.he}`);
                             }
@@ -2251,20 +2501,46 @@
                 return;
             }
             startWarning.classList.add('hidden');
-            ensureAudio(); clearEntities();
-            waveSpawnPending = false; isRunning = true; isPaused = false; isCountingDown = false;
-            score = 0; lives = 3; correctStreak = 0; keyStreak = 0; heartStreak = 0; waveCount = 1;
-            baseSpeed = 16; speed = 16; distanceTraveled = 0; announcedNewDistRecord = false;
-            currentLane = 1; playerY = 0; velocityY = 0; isJumping = false; duckTimer = 0; invulnTimer = 0;
-            player.position.set(LANE_X[1], 0, 0); player.visible = true;
-            startScreen.classList.add('hidden'); pauseScreen.classList.add('hidden');
-            gameoverScreen.classList.add('hidden'); hud.classList.remove('hidden'); touchControls.classList.remove('hidden');
-            updateHUD(); spawnNextWave(); if (!isMusicMuted) startMusic();
+            ensureAudio();
+            clearEntities();
+            waveSpawnPending = false;
+            isRunning = true;
+            isPaused = false;
+            isCountingDown = false;
+            score = 0;
+            lives = 3;
+            correctStreak = 0;
+            keyStreak = 0;
+            heartStreak = 0;
+            waveCount = 1;
+            baseSpeed = 16;
+            speed = 16;
+            distanceTraveled = 0;
+            announcedNewDistRecord = false;
+            currentLane = 1;
+            playerY = 0;
+            velocityY = 0;
+            isJumping = false;
+            duckTimer = 0;
+            invulnTimer = 0;
+            player.position.set(LANE_X[1], 0, 0);
+            player.visible = true;
+
+            startScreen.classList.add('hidden');
+            pauseScreen.classList.add('hidden');
+            gameoverScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+            touchControls.classList.remove('hidden');
+
+            updateHUD();
+            spawnNextWave();
+            if (!isMusicMuted) startMusic();
         }
 
         function pauseGame() {
             if (!isRunning || isPaused || isCountingDown) return;
-            isPaused = true; stopMusic();
+            isPaused = true;
+            stopMusic();
             const p = getCurrentPlayer();
             pauseKeys.textContent = p.keys || 0;
             pauseBest.textContent = Math.max(p.highScore || 0, score);
@@ -2277,70 +2553,116 @@
         function resumeGame() {
             if (!isRunning || !isPaused) return;
             pauseScreen.classList.add('hidden');
-            isCountingDown = true; let count = 3;
-            countdownText.textContent = count; countdownOverlay.classList.remove('hidden');
+            isCountingDown = true;
+            let count = 3;
+            countdownText.textContent = count;
+            countdownOverlay.classList.remove('hidden');
             clearInterval(countdownTimer);
             countdownTimer = setInterval(() => {
                 count--;
                 if (count <= 0) {
-                    clearInterval(countdownTimer); countdownOverlay.classList.add('hidden');
-                    isCountingDown = false; isPaused = false; clock.getDelta();
+                    clearInterval(countdownTimer);
+                    countdownOverlay.classList.add('hidden');
+                    isCountingDown = false;
+                    isPaused = false;
+                    clock.getDelta();
                     if (!isMusicMuted) startMusic();
-                } else countdownText.textContent = count;
+                } else {
+                    countdownText.textContent = count;
+                }
             }, 650);
         }
 
         function registerMistake(msg) {
-            correctStreak = 0; keyStreak = 0; heartStreak = 0; lives--; invulnTimer = 1.6;
-            showFeedback(msg || 'Ouch!', 'border-rose-400'); updateHUD();
-            if (lives <= 0) { sfx.crash(); endGame(); }
+            correctStreak = 0;
+            keyStreak = 0;
+            heartStreak = 0;
+            lives--;
+            invulnTimer = 1.6;
+            showFeedback(msg || 'Ouch!', 'border-rose-400');
+            updateHUD();
+            if (lives <= 0) {
+                sfx.crash();
+                endGame();
+            }
         }
 
         function endGame() {
-            isRunning = false; isPaused = false; isCountingDown = false; clearInterval(countdownTimer); stopMusic();
-            hud.classList.add('hidden'); touchControls.classList.add('hidden');
-            pauseScreen.classList.add('hidden'); countdownOverlay.classList.add('hidden');
+            isRunning = false;
+            isPaused = false;
+            isCountingDown = false;
+            clearInterval(countdownTimer);
+            stopMusic();
+            hud.classList.add('hidden');
+            touchControls.classList.add('hidden');
+            pauseScreen.classList.add('hidden');
+            countdownOverlay.classList.add('hidden');
+
             const p = getCurrentPlayer();
             const isNewHigh = score > (p.highScore || 0);
             if (isNewHigh) p.highScore = score;
             savePlayers();
+
             finalPoints.textContent = p.points || 0;
             finalBest.textContent = p.highScore || 0;
             finalKeys.textContent = p.keys || 0;
             newHighscoreBadge.classList.toggle('hidden', !isNewHigh);
             keyContinueBtn.classList.toggle('hidden', (p.keys || 0) <= 0);
             previewContinueBtn.classList.toggle('hidden', !isPreviewEnv);
-            renderLeaderboard(); gameoverScreen.classList.remove('hidden');
+            renderLeaderboard();
+            gameoverScreen.classList.remove('hidden');
         }
 
         startBtn.addEventListener('click', startGame);
         pauseBtn.addEventListener('click', pauseGame);
         resumeBtn.addEventListener('click', resumeGame);
         quitToMenuBtn.addEventListener('click', () => {
-            isRunning = false; isPaused = false; stopMusic(); clearEntities();
-            hud.classList.add('hidden'); touchControls.classList.add('hidden');
-            pauseScreen.classList.add('hidden'); startScreen.classList.remove('hidden');
+            isRunning = false; isPaused = false; stopMusic();
+            clearEntities();
+            hud.classList.add('hidden');
+            touchControls.classList.add('hidden');
+            pauseScreen.classList.add('hidden');
+            startScreen.classList.remove('hidden');
             renderPlayerList();
         });
         restartBtn.addEventListener('click', startGame);
         switchPlayerBtn.addEventListener('click', () => {
-            gameoverScreen.classList.add('hidden'); startScreen.classList.remove('hidden'); renderPlayerList();
+            gameoverScreen.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+            renderPlayerList();
         });
         keyContinueBtn.addEventListener('click', () => {
             const p = getCurrentPlayer();
             if ((p.keys || 0) <= 0) return;
-            p.keys--; savePlayers(); lives = 3; invulnTimer = 2.0;
-            gameoverScreen.classList.add('hidden'); hud.classList.remove('hidden'); touchControls.classList.remove('hidden');
-            isRunning = true; isPaused = false; updateHUD(); if (!isMusicMuted) startMusic();
+            p.keys--;
+            savePlayers();
+            lives = 3;
+            invulnTimer = 2.0;
+            gameoverScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+            touchControls.classList.remove('hidden');
+            isRunning = true;
+            isPaused = false;
+            updateHUD();
+            if (!isMusicMuted) startMusic();
         });
         previewContinueBtn.addEventListener('click', () => {
-            lives = 3; invulnTimer = 2.0;
-            gameoverScreen.classList.add('hidden'); hud.classList.remove('hidden'); touchControls.classList.remove('hidden');
-            isRunning = true; isPaused = false; updateHUD(); if (!isMusicMuted) startMusic();
+            lives = 3;
+            invulnTimer = 2.0;
+            gameoverScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+            touchControls.classList.remove('hidden');
+            isRunning = true;
+            isPaused = false;
+            updateHUD();
+            if (!isMusicMuted) startMusic();
         });
         skipSpeedBtn.addEventListener('click', () => {
-            waveCount += 4; baseSpeed = 16 + (waveCount - 1) * 0.9; speed = baseSpeed;
-            updateHUD(); showFeedback(`⚡ Speed boosted to ${Math.round(speed)} m/s!`, 'border-amber-400');
+            waveCount += 4;
+            baseSpeed = 16 + (waveCount - 1) * 0.9;
+            speed = baseSpeed;
+            updateHUD();
+            showFeedback(`⚡ Speed boosted to ${Math.round(speed)} m/s!`, 'border-amber-400');
         });
 
         // --- Start Screen: Add Player, Gate Mode & Music Tab ---
@@ -2348,7 +2670,8 @@
             startDeckSelect.addEventListener('change', () => {
                 const p = getCurrentPlayer();
                 p.runDeckId = startDeckSelect.value;
-                savePlayers(); renderPlayerList();
+                savePlayers();
+                renderPlayerList();
             });
         }
         if (addPlayerBtn && newPlayerInput) {
@@ -2357,12 +2680,18 @@
                 if (!name) return;
                 if (players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
                     startWarning.textContent = 'A player with that name already exists.';
-                    startWarning.classList.remove('hidden'); return;
+                    startWarning.classList.remove('hidden');
+                    return;
                 }
                 const newP = { name, highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck(), deletedCards: [] };
-                ensurePlayerDecks(newP); players.push(newP); currentPlayerName = newP.name;
-                newPlayerInput.value = ''; startWarning.classList.add('hidden');
-                savePlayers(); renderPlayerList(); updateHUD();
+                ensurePlayerDecks(newP);
+                players.push(newP);
+                currentPlayerName = newP.name;
+                newPlayerInput.value = '';
+                startWarning.classList.add('hidden');
+                savePlayers();
+                renderPlayerList();
+                updateHUD();
             };
             addPlayerBtn.addEventListener('click', handleAddPlayer);
             newPlayerInput.addEventListener('keydown', e => { if (e.key === 'Enter') handleAddPlayer(); });
@@ -2386,18 +2715,26 @@
             });
         }
 
-        // --- Teacher PIN & Manage Modal ---
+        // --- Teacher PIN (Auto-Unlock) & Manage Modal ---
         if (manageAddPlayerBtn && manageNewPlayerInput) {
             const handleManageAddPlayer = () => {
                 const name = manageNewPlayerInput.value.trim();
                 if (!name) return;
                 if (players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-                    showFeedback('A student with that name already exists.', 'border-rose-400'); return;
+                    showFeedback('A student with that name already exists.', 'border-rose-400');
+                    return;
                 }
                 const newP = { name, highScore: 0, bestDistance: 0, points: 0, keys: 0, cards: cloneDefaultDeck(), deletedCards: [] };
-                ensurePlayerDecks(newP); players.push(newP); currentPlayerName = newP.name;
+                ensurePlayerDecks(newP);
+                players.push(newP);
+                currentPlayerName = newP.name;
                 manageNewPlayerInput.value = '';
-                savePlayers(); renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList(); updateHUD();
+                savePlayers();
+                renderManagePlayers();
+                populateStudentSelect();
+                renderManageCards();
+                renderPlayerList();
+                updateHUD();
             };
             manageAddPlayerBtn.addEventListener('click', handleManageAddPlayer);
             manageNewPlayerInput.addEventListener('keydown', e => { if (e.key === 'Enter') handleManageAddPlayer(); });
@@ -2434,28 +2771,51 @@
                     const newName = (row.querySelector('.edit-name-input').value || '').trim();
                     const newPts = Math.max(0, parseInt(row.querySelector('.edit-points-input').value, 10) || 0);
                     const newKeys = Math.max(0, parseInt(row.querySelector('.edit-keys-input').value, 10) || 0);
-                    if (!newName) { showFeedback('Student name cannot be empty!', 'border-rose-400'); return; }
+                    if (!newName) {
+                        showFeedback('Student name cannot be empty!', 'border-rose-400');
+                        return;
+                    }
                     if (newName.toLowerCase() !== oldName.toLowerCase() && players.some(x => x !== p && x.name.toLowerCase() === newName.toLowerCase())) {
-                        showFeedback('Another student already has that name!', 'border-rose-400'); return;
+                        showFeedback('Another student already has that name!', 'border-rose-400');
+                        return;
                     }
                     if (newName !== oldName) {
                         p.name = newName;
                         if (currentPlayerName === oldName) currentPlayerName = newName;
                     }
-                    p.points = newPts; p.keys = newKeys; savePlayers();
+                    p.points = newPts;
+                    p.keys = newKeys;
+                    savePlayers();
                     if (newName !== oldName) {
-                        const oldId = playerDocId(oldName); const newId = playerDocId(newName);
-                        savePlayerToCloud(p).then(() => { if (oldId !== newId) deletePlayerFromCloud(oldName); });
+                        const oldId = playerDocId(oldName);
+                        const newId = playerDocId(newName);
+                        savePlayerToCloud(p).then(() => {
+                            if (oldId !== newId) deletePlayerFromCloud(oldName);
+                        });
                     }
-                    renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList(); updateHUD();
+                    renderManagePlayers();
+                    populateStudentSelect();
+                    renderManageCards();
+                    renderPlayerList();
+                    updateHUD();
                     showFeedback(`✅ Updated ${p.name}: ${newPts} pts, ${newKeys} keys`, 'border-emerald-400');
                 });
                 row.querySelector('.del-player-btn').addEventListener('click', () => {
-                    if (players.length <= 1) { showFeedback('Keep at least 1 player!', 'border-rose-400'); return; }
+                    if (players.length <= 1) {
+                        showFeedback('Keep at least 1 player!', 'border-rose-400');
+                        return;
+                    }
                     players = players.filter(x => x.name !== p.name);
-                    trashPlayers.unshift(p); deletePlayerFromCloud(p.name); saveTrashToCloud(p);
+                    trashPlayers.unshift(p);
+                    deletePlayerFromCloud(p.name);
+                    saveTrashToCloud(p);
                     if (currentPlayerName === p.name) currentPlayerName = players[0].name;
-                    savePlayers(); renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList(); updateHUD();
+                    savePlayers();
+                    renderManagePlayers();
+                    populateStudentSelect();
+                    renderManageCards();
+                    renderPlayerList();
+                    updateHUD();
                 });
                 managePlayersList.appendChild(row);
             });
@@ -2476,34 +2836,68 @@
                         <button class="perm-del-player-btn px-2 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[11px] font-bold">✕</button>`;
                     trow.querySelector('.restore-player-btn').addEventListener('click', () => {
                         const restored = trashPlayers.splice(idx, 1)[0];
-                        players.push(restored); deleteTrashFromCloud(restored.name);
-                        savePlayers(); renderManagePlayers(); populateStudentSelect(); renderManageCards(); renderPlayerList();
+                        players.push(restored);
+                        deleteTrashFromCloud(restored.name);
+                        savePlayers();
+                        renderManagePlayers();
+                        populateStudentSelect();
+                        renderManageCards();
+                        renderPlayerList();
                     });
                     trow.querySelector('.perm-del-player-btn').addEventListener('click', () => {
                         const removed = trashPlayers.splice(idx, 1)[0];
-                        deleteTrashFromCloud(removed.name); savePlayers(); renderManagePlayers();
+                        deleteTrashFromCloud(removed.name);
+                        savePlayers();
+                        renderManagePlayers();
                     });
                     manageTrashList.appendChild(trow);
                 });
             }
         }
 
+        function unlockTeacherManage() {
+            pinModal.classList.add('hidden');
+            pinError.classList.add('hidden');
+            manageModal.classList.remove('hidden');
+            renderManagePlayers();
+            populateStudentSelect();
+            renderManageCards();
+        }
         if (managePlayersBtn) {
             managePlayersBtn.addEventListener('click', () => {
-                pinInput.value = ''; pinError.classList.add('hidden'); pinModal.classList.remove('hidden');
+                pinInput.value = '';
+                pinError.classList.add('hidden');
+                pinModal.classList.remove('hidden');
                 setTimeout(() => pinInput.focus(), 100);
             });
         }
         document.getElementById('pin-cancel-btn')?.addEventListener('click', () => pinModal.classList.add('hidden'));
         const submitPin = () => {
             if (pinInput.value.trim() === String(teacherPin)) {
-                pinModal.classList.add('hidden'); manageModal.classList.remove('hidden');
-                renderManagePlayers(); populateStudentSelect(); renderManageCards();
-            } else pinError.classList.remove('hidden');
+                unlockTeacherManage();
+            } else {
+                pinError.classList.remove('hidden');
+            }
         };
         document.getElementById('pin-submit-btn')?.addEventListener('click', submitPin);
+        pinInput?.addEventListener('input', () => {
+            const val = pinInput.value.trim();
+            if (val === String(teacherPin)) {
+                unlockTeacherManage();
+            } else if (val.length >= String(teacherPin).length) {
+                pinError.classList.remove('hidden');
+            } else {
+                pinError.classList.add('hidden');
+            }
+        });
         pinInput?.addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
         document.getElementById('manage-close-btn')?.addEventListener('click', () => manageModal.classList.add('hidden'));
+        openDailyLogBtn?.addEventListener('click', () => {
+            renderDailyLog();
+            dailyLogModal?.classList.remove('hidden');
+        });
+        dailyLogCloseBtn?.addEventListener('click', () => dailyLogModal?.classList.add('hidden'));
+        dailyLogStudentSelect?.addEventListener('change', renderDailyLog);
 
         document.querySelectorAll('.manage-tab').forEach(tabBtn => {
             tabBtn.addEventListener('click', () => {
@@ -2524,48 +2918,75 @@
 
         manageStudentSelect?.addEventListener('change', () => { resetCardForm(); renderManageCards(); });
         manageDeckSelect?.addEventListener('change', () => {
-            const p = getManagedPlayer(); ensurePlayerDecks(p);
+            const p = getManagedPlayer();
+            ensurePlayerDecks(p);
             const chosen = p.decks.find(d => d.id === manageDeckSelect.value);
             if (chosen) {
-                p.activeDeckId = chosen.id; p.cards = chosen.cards;
-                resetCardForm(); savePlayers(); renderManageCards(); renderPlayerList();
+                p.activeDeckId = chosen.id;
+                p.cards = chosen.cards;
+                resetCardForm();
+                savePlayers();
+                renderManageCards();
+                renderPlayerList();
             }
         });
         addDeckBtn?.addEventListener('click', () => {
             const name = (newDeckInput?.value || '').trim();
             if (!name) {
                 if (newDeckInput) {
-                    newDeckInput.focus(); newDeckInput.placeholder = 'Type deck name here...';
+                    newDeckInput.focus();
+                    newDeckInput.placeholder = 'Type deck name here...';
                     newDeckInput.classList.add('ring-2', 'ring-amber-400');
                     setTimeout(() => newDeckInput.classList.remove('ring-2', 'ring-amber-400'), 1400);
                 }
-                showFeedback('Type a name for the new deck first!', 'border-amber-400'); return;
+                showFeedback('Type a name for the new deck first!', 'border-amber-400');
+                return;
             }
-            const p = getManagedPlayer(); ensurePlayerDecks(p);
+            const p = getManagedPlayer();
+            ensurePlayerDecks(p);
             const newId = 'deck_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
             p.decks.push({ id: newId, name, cards: [] });
-            p.activeDeckId = newId; p.cards = p.decks[p.decks.length - 1].cards;
-            newDeckInput.value = ''; resetCardForm(); savePlayers(); renderManageCards(); renderPlayerList();
+            p.activeDeckId = newId;
+            p.cards = p.decks[p.decks.length - 1].cards;
+            newDeckInput.value = '';
+            resetCardForm();
+            savePlayers();
+            renderManageCards();
+            renderPlayerList();
             showFeedback(`📚 Created deck "${name}" for ${p.name}`, 'border-indigo-400');
         });
         renameDeckBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer(); const activeDeck = getActiveDeck(p);
+            const p = getManagedPlayer();
+            const activeDeck = getActiveDeck(p);
             const newName = (renameDeckInput?.value || '').trim();
             if (!newName) {
                 if (renameDeckInput) {
-                    renameDeckInput.focus(); renameDeckInput.classList.add('ring-2', 'ring-amber-400');
+                    renameDeckInput.focus();
+                    renameDeckInput.classList.add('ring-2', 'ring-amber-400');
                     setTimeout(() => renameDeckInput.classList.remove('ring-2', 'ring-amber-400'), 1400);
                 }
-                showFeedback('Type a new name for the current deck first!', 'border-amber-400'); return;
+                showFeedback('Type a new name for the current deck first!', 'border-amber-400');
+                return;
             }
-            activeDeck.name = newName; savePlayers(); renderManageCards(); renderPlayerList();
+            activeDeck.name = newName;
+            savePlayers();
+            renderManageCards();
+            renderPlayerList();
             showFeedback(`✏️ Renamed deck to "${newName}"`, 'border-indigo-400');
         });
-        renameDeckInput?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); renameDeckBtn?.click(); } });
-        newDeckInput?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addDeckBtn?.click(); } });
+        renameDeckInput?.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); renameDeckBtn?.click(); }
+        });
+        newDeckInput?.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); addDeckBtn?.click(); }
+        });
         deleteDeckBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer(); ensurePlayerDecks(p);
-            if (p.decks.length <= 1) { showFeedback('Each student must keep at least 1 deck!', 'border-rose-400'); return; }
+            const p = getManagedPlayer();
+            ensurePlayerDecks(p);
+            if (p.decks.length <= 1) {
+                showFeedback('Each student must keep at least 1 deck!', 'border-rose-400');
+                return;
+            }
             const activeDeck = getActiveDeck(p);
             const removedCards = Array.isArray(activeDeck.cards) ? activeDeck.cards : [];
             if (removedCards.length > 0) {
@@ -2573,10 +2994,80 @@
                 removedCards.forEach(c => p.deletedCards.unshift({ ...c, deletedAt: Date.now() }));
             }
             p.decks = p.decks.filter(d => d.id !== activeDeck.id);
-            p.activeDeckId = p.decks[0].id; p.cards = p.decks[0].cards;
-            resetCardForm(); savePlayers(); renderManageCards(); renderPlayerList();
+            p.activeDeckId = p.decks[0].id;
+            p.cards = p.decks[0].cards;
+            resetCardForm();
+            savePlayers();
+            renderManageCards();
+            renderPlayerList();
             showFeedback(`🗑️ Deleted deck "${activeDeck.name}"${removedCards.length ? ' (cards moved to Recycling Bin)' : ''}`, 'border-amber-400');
         });
+
+        // One-time Compress Existing Images button
+        compressExistingImagesBtn?.addEventListener('click', async () => {
+            let compressedCount = 0;
+            let bytesSaved = 0;
+            const loadImg = (src) => new Promise((resolve) => {
+                const im = new Image();
+                im.onload = () => resolve(im);
+                im.onerror = () => resolve(null);
+                im.src = src;
+            });
+            compressExistingImagesBtn.disabled = true;
+            compressExistingImagesBtn.textContent = '⏳ Compressing...';
+            for (const pl of players) {
+                ensurePlayerDecks(pl);
+                for (const d of pl.decks) {
+                    for (const c of (d.cards || [])) {
+                        if (c.img && c.img.startsWith('data:image/') && c.img.length > 50000) {
+                            const im = await loadImg(c.img);
+                            if (im) {
+                                const before = c.img.length;
+                                const afterUrl = compressImageElementToJpeg(im);
+                                if (afterUrl.length < before) {
+                                    bytesSaved += (before - afterUrl.length);
+                                    c.img = afterUrl;
+                                    compressedCount++;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            savePlayers();
+            renderManageCards();
+            compressExistingImagesBtn.disabled = false;
+            compressExistingImagesBtn.textContent = '🗜️ Compress Existing Images';
+            showFeedback(`🗜️ Compressed ${compressedCount} image(s), saved ~${Math.round(bytesSaved / 1024)} KB!`, 'border-emerald-400');
+        });
+
+        // Reorder Cards Modal wiring
+        openReorderBtn?.addEventListener('click', () => {
+            const p = getManagedPlayer();
+            reorderDraftCards = (p.cards || []).map(c => ({ ...c }));
+            reorderSelectedIds.clear();
+            renderReorderGrid();
+            reorderModal?.classList.remove('hidden');
+        });
+        reorderClearSelBtn?.addEventListener('click', () => {
+            reorderSelectedIds.clear();
+            renderReorderGrid();
+        });
+        reorderCancelBtn?.addEventListener('click', () => {
+            reorderModal?.classList.add('hidden');
+        });
+        reorderSaveBtn?.addEventListener('click', () => {
+            const p = getManagedPlayer();
+            const activeDeck = getActiveDeck(p);
+            activeDeck.cards = reorderDraftCards.slice();
+            p.cards = activeDeck.cards;
+            savePlayers();
+            renderManageCards();
+            renderPlayerList();
+            reorderModal?.classList.add('hidden');
+            showFeedback(`✅ Saved new card order for "${activeDeck.name}"!`, 'border-emerald-400');
+        });
+
         copySourceStudentSelect?.addEventListener('change', renderCopySourceDeckSelect);
         copySourceDeckSelect?.addEventListener('change', renderCopySourceCards);
         copySelectAllBtn?.addEventListener('click', () => {
@@ -2599,239 +3090,39 @@
                 if (!src) return null;
                 return {
                     id: 'c_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 6),
-                    he: String(src.he || ''), en: String(src.en || ''), img: String(src.img || ''), active: true
+                    he: String(src.he || ''),
+                    en: String(src.en || ''),
+                    img: String(src.img || ''),
+                    active: true
                 };
             }).filter(Boolean);
             activeDeck.cards = [...(Array.isArray(activeDeck.cards) ? activeDeck.cards : []), ...copies];
             targetPlayer.cards = activeDeck.cards;
-            savePlayers(); renderManageCards(); renderPlayerList();
-            showFeedback(`✅ Copied ${copies.length} independent card(s) to bottom of "${activeDeck.name}"!`, 'border-sky-400');
+            savePlayers();
+            renderManageCards();
+            renderPlayerList();
+            showFeedback(`✅ Copied ${copies.length} independent card(s) into "${activeDeck.name}"!`, 'border-sky-400');
         });
 
         selectAllCardsBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer(); p.cards.forEach(c => c.active = true);
-            syncActiveDeckFromCards(p); savePlayers(); renderManageCards(); renderPlayerList();
+            const p = getManagedPlayer();
+            p.cards.forEach(c => c.active = true);
+            syncActiveDeckFromCards(p);
+            savePlayers(); renderManageCards(); renderPlayerList();
         });
         deselectAllCardsBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer(); p.cards.forEach(c => c.active = false);
-            syncActiveDeckFromCards(p); savePlayers(); renderManageCards(); renderPlayerList();
-        });
-
-        function compressDataUrl(dataUrl) {
-            return new Promise((resolve) => {
-                const img = new Image();
-                img.onload = () => {
-                    const c = document.createElement('canvas');
-                    const max = 400, scale = Math.min(1, max / Math.max(img.width, img.height));
-                    c.width = Math.max(1, Math.round(img.width * scale));
-                    c.height = Math.max(1, Math.round(img.height * scale));
-                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-                    let compressed = c.toDataURL('image/jpeg', 0.72);
-                    if (compressed.length > 200000) {
-                        compressed = c.toDataURL('image/jpeg', 0.55);
-                    }
-                    resolve(compressed.length < dataUrl.length ? compressed : dataUrl);
-                };
-                img.onerror = () => resolve(dataUrl);
-                img.src = dataUrl;
-            });
-        }
-
-        compressExistingImagesBtn?.addEventListener('click', async () => {
-            const origText = compressExistingImagesBtn.textContent;
-            compressExistingImagesBtn.disabled = true;
-            compressExistingImagesBtn.textContent = '⏳ Compressing...';
-            let compressedCount = 0;
-            let bytesSaved = 0;
-            try {
-                for (const p of players) {
-                    ensurePlayerDecks(p);
-                    for (const d of p.decks) {
-                        const cards = Array.isArray(d.cards) ? d.cards : [];
-                        for (const c of cards) {
-                            if (c.img && c.img.startsWith('data:image/') && c.img.length > 50000) {
-                                const before = c.img.length;
-                                const nextImg = await compressDataUrl(c.img);
-                                if (nextImg.length < before) {
-                                    c.img = nextImg;
-                                    compressedCount++;
-                                    bytesSaved += (before - nextImg.length);
-                                }
-                            }
-                        }
-                    }
-                    if (Array.isArray(p.deletedCards)) {
-                        for (const dc of p.deletedCards) {
-                            if (dc.img && dc.img.startsWith('data:image/') && dc.img.length > 50000) {
-                                const before = dc.img.length;
-                                const nextImg = await compressDataUrl(dc.img);
-                                if (nextImg.length < before) {
-                                    dc.img = nextImg;
-                                    compressedCount++;
-                                    bytesSaved += (before - nextImg.length);
-                                }
-                            }
-                        }
-                    }
-                    syncActiveDeckFromCards(p);
-                }
-                if (compressedCount > 0) {
-                    savePlayers();
-                    renderManageCards();
-                    renderPlayerList();
-                    const kbSaved = Math.round(bytesSaved / 1024);
-                    showFeedback(`🗜️ Compressed ${compressedCount} image(s) (saved ~${kbSaved} KB)!`, 'border-emerald-400');
-                } else {
-                    showFeedback('✅ All existing images are already compact!', 'border-indigo-400');
-                }
-            } catch (err) {
-                console.warn('Compress existing images failed:', err);
-                showFeedback('⚠️ Could not compress some images.', 'border-rose-400');
-            } finally {
-                compressExistingImagesBtn.disabled = false;
-                compressExistingImagesBtn.textContent = origText;
-            }
-        });
-
-        // --- Reorder Cards Modal (Drag & Drop + Multi-Select Group Move) ---
-        function updateReorderSelectedBadge() {
-            if (reorderSelectedBadge) reorderSelectedBadge.textContent = `${reorderSelectedIds.size} selected`;
-        }
-        function clearReorderDropIndicators() {
-            if (!reorderCardsGrid) return;
-            reorderCardsGrid.querySelectorAll('.drop-indicator-left, .drop-indicator-right').forEach(node => {
-                node.classList.remove('drop-indicator-left', 'drop-indicator-right');
-                node.style.boxShadow = '';
-            });
-        }
-        function renderReorderGrid() {
-            if (!reorderCardsGrid) return;
-            reorderCardsGrid.innerHTML = '';
-            updateReorderSelectedBadge();
-            reorderDraftCards.forEach((c, idx) => {
-                const isSel = reorderSelectedIds.has(c.id);
-                const el = document.createElement('div');
-                el.draggable = true;
-                el.dataset.id = c.id;
-                el.dataset.idx = String(idx);
-                el.className = `relative flex flex-col gap-1 p-1.5 rounded-xl border-2 cursor-grab active:cursor-grabbing select-none transition ${
-                    isSel ? 'bg-indigo-50 border-indigo-500 shadow-sm' : 'bg-white border-slate-200 hover:border-indigo-300'
-                }`;
-                el.innerHTML = `
-                    <div class="flex items-center justify-between gap-1 w-full">
-                        <label class="flex items-center gap-1 cursor-pointer">
-                            <input type="checkbox" class="reorder-cb w-3.5 h-3.5 accent-indigo-600 shrink-0 cursor-pointer" ${isSel ? 'checked' : ''} title="Select to move together" />
-                            <span class="text-[10px] font-bold text-slate-500">${idx + 1}.</span>
-                        </label>
-                        <span class="text-slate-400 text-[11px] leading-none pointer-events-none" title="Drag handle">⠿</span>
-                    </div>
-                    <div class="flex items-center gap-1.5 min-w-0 pointer-events-none">
-                        <div class="w-8 h-8 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center text-xs border border-slate-200">
-                            ${c.img ? `<img src="${c.img}" class="w-full h-full object-cover pointer-events-none" onerror="this.parentElement.textContent='🖼️'" />` : '🖼️'}
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <div class="hebrew-font font-bold text-xs text-slate-900 truncate leading-tight" dir="rtl">${c.he}</div>
-                            <div class="text-[10px] text-slate-500 truncate leading-tight">${c.en || '(No translation)'}</div>
-                        </div>
-                    </div>`;
-
-                const cb = el.querySelector('.reorder-cb');
-                cb.addEventListener('click', (e) => e.stopPropagation());
-                cb.addEventListener('change', (e) => {
-                    if (e.target.checked) reorderSelectedIds.add(c.id);
-                    else reorderSelectedIds.delete(c.id);
-                    renderReorderGrid();
-                });
-
-                el.addEventListener('dragstart', (e) => {
-                    if (reorderSelectedIds.has(c.id)) {
-                        reorderDraggingIds = reorderDraftCards.filter(item => reorderSelectedIds.has(item.id)).map(item => item.id);
-                    } else {
-                        reorderDraggingIds = [c.id];
-                    }
-                    if (e.dataTransfer) {
-                        e.dataTransfer.effectAllowed = 'move';
-                        e.dataTransfer.setData('text/plain', c.id);
-                    }
-                    el.classList.add('opacity-40');
-                });
-                el.addEventListener('dragend', () => {
-                    el.classList.remove('opacity-40');
-                    clearReorderDropIndicators();
-                });
-                el.addEventListener('dragover', (e) => {
-                    e.preventDefault();
-                    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-                    const rect = el.getBoundingClientRect();
-                    const insertAfter = (e.clientX - rect.left) > (rect.width / 2);
-                    clearReorderDropIndicators();
-                    if (insertAfter) {
-                        el.classList.add('drop-indicator-right');
-                        el.style.boxShadow = '4px 0 0 0 #10b981';
-                    } else {
-                        el.classList.add('drop-indicator-left');
-                        el.style.boxShadow = '-4px 0 0 0 #10b981';
-                    }
-                    el.dataset.insertAfter = insertAfter ? '1' : '0';
-                });
-                el.addEventListener('dragleave', () => {
-                    el.classList.remove('drop-indicator-left', 'drop-indicator-right');
-                    el.style.boxShadow = '';
-                });
-                el.addEventListener('drop', (e) => {
-                    e.preventDefault();
-                    const insertAfter = el.dataset.insertAfter === '1';
-                    clearReorderDropIndicators();
-                    if (reorderDraggingIds.length === 0) return;
-                    const draggingSet = new Set(reorderDraggingIds);
-                    if (draggingSet.has(c.id)) return;
-                    const moving = reorderDraftCards.filter(item => draggingSet.has(item.id));
-                    const remaining = reorderDraftCards.filter(item => !draggingSet.has(item.id));
-                    let targetIdx = remaining.findIndex(item => item.id === c.id);
-                    if (targetIdx === -1) return;
-                    if (insertAfter) targetIdx += 1;
-                    remaining.splice(targetIdx, 0, ...moving);
-                    reorderDraftCards = remaining;
-                    reorderDraggingIds = [];
-                    renderReorderGrid();
-                });
-
-                reorderCardsGrid.appendChild(el);
-            });
-        }
-        openReorderModalBtn?.addEventListener('click', () => {
             const p = getManagedPlayer();
-            const activeDeck = getActiveDeck(p);
-            reorderDraftCards = Array.isArray(p.cards) ? p.cards.slice() : [];
-            reorderSelectedIds.clear();
-            reorderDraggingIds = [];
-            if (reorderSubtitle) {
-                reorderSubtitle.textContent = `Deck: "${activeDeck.name}" (${reorderDraftCards.length} cards) — drag any card or check multiple cards to move together.`;
-            }
-            renderReorderGrid();
-            reorderModal?.classList.remove('hidden');
-        });
-        reorderClearSelBtn?.addEventListener('click', () => {
-            reorderSelectedIds.clear(); renderReorderGrid();
-        });
-        reorderCancelBtn?.addEventListener('click', () => {
-            reorderModal?.classList.add('hidden');
-        });
-        reorderSaveBtn?.addEventListener('click', () => {
-            const p = getManagedPlayer();
-            const activeDeck = getActiveDeck(p);
-            activeDeck.cards = reorderDraftCards.slice();
-            p.cards = activeDeck.cards;
+            p.cards.forEach(c => c.active = false);
+            syncActiveDeckFromCards(p);
             savePlayers(); renderManageCards(); renderPlayerList();
-            reorderModal?.classList.add('hidden');
-            showFeedback(`✅ Saved new card order for "${activeDeck.name}"!`, 'border-emerald-400');
         });
-
         document.getElementById('reset-deck-btn')?.addEventListener('click', () => {
-            const p = getManagedPlayer(); const activeDeck = getActiveDeck(p);
+            const p = getManagedPlayer();
+            const activeDeck = getActiveDeck(p);
             if (!Array.isArray(p.deletedCards)) p.deletedCards = [];
             p.cards.forEach(c => p.deletedCards.unshift({ ...c, deletedAt: Date.now() }));
-            activeDeck.cards = []; p.cards = activeDeck.cards;
+            activeDeck.cards = [];
+            p.cards = activeDeck.cards;
             savePlayers(); renderManageCards(); renderPlayerList();
             showFeedback(`♻️ Cleared "${activeDeck.name}" (cards moved to Recycling Bin)`, 'border-amber-400');
         });
@@ -2842,11 +3133,14 @@
         window.addEventListener('paste', handleCardPaste);
 
         cardImgInput?.addEventListener('input', () => {
-            const url = cardImgInput.value.trim(); uploadedImgData = '';
+            const url = cardImgInput.value.trim();
+            uploadedImgData = '';
             if (url && /^https?:\/\//i.test(url)) {
-                cardImgPreview.src = url; cardImgPreview.classList.remove('hidden');
+                cardImgPreview.src = url;
+                cardImgPreview.classList.remove('hidden');
             } else if (!url) {
-                cardImgPreview.src = ''; cardImgPreview.classList.add('hidden');
+                cardImgPreview.src = '';
+                cardImgPreview.classList.add('hidden');
             }
         });
 
@@ -2858,36 +3152,55 @@
             const p = getManagedPlayer();
             if (editingCardId) {
                 const target = p.cards.find(c => c.id === editingCardId);
-                if (target) { target.he = he; target.en = en; target.img = img; }
+                if (target) {
+                    const oldImg = (target.img || '').trim();
+                    if (oldImg && oldImg !== img) gateImageCache.delete(oldImg);
+                    target.he = he; target.en = en; target.img = img;
+                }
             } else {
                 p.cards.push({ id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), he, en, img, active: true });
             }
-            syncActiveDeckFromCards(p); resetCardForm(); savePlayers(); renderManageCards(); renderPlayerList();
+            syncActiveDeckFromCards(p);
+            resetCardForm();
+            savePlayers();
+            savePlayerToCloud(p);
+            renderManageCards();
+            renderPlayerList();
+            showFeedback('✅ Card saved!', 'border-emerald-400');
         });
 
         // --- Flexible Batch Import & Preview ---
         function parseBatchText(raw, format) {
             const lines = String(raw || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
             const results = [];
-            const hasHebrew = s => /[\u0590-\u05FF]/.test(s);
+
+            const hasSeparators = lines.some(l => l.includes('\t') || l.includes('|'));
             const looksLike3Line = format === 'auto'
-                && lines.length >= 3 && lines.length % 3 === 0
-                && !lines.some(l => l.includes('\t') || l.includes('|'))
+                && lines.length >= 3
+                && lines.length % 3 === 0
+                && !hasSeparators
                 && /^https?:\/\//i.test(lines[2]);
+
             const looksLike2Line = format === 'auto'
-                && lines.length >= 2 && lines.length % 2 === 0
-                && !lines.some(l => l.includes('\t') || l.includes('|') || l.includes(','))
-                && hasHebrew(lines[0]) && !/^https?:\/\//i.test(lines[1]);
+                && !looksLike3Line
+                && !hasSeparators
+                && lines.length >= 2
+                && lines.length % 2 === 0
+                && lines.every((l, idx) => idx % 2 === 0 ? /[\u0590-\u05FF]/.test(l) : !/^https?:\/\//i.test(l));
+
             if (format === '3line' || looksLike3Line) {
                 for (let i = 0; i < lines.length; i += 3) {
-                    const he = lines[i] || '', en = lines[i + 1] || '', img = lines[i + 2] || '';
+                    const he = lines[i] || '';
+                    const en = lines[i + 1] || '';
+                    const img = lines[i + 2] || '';
                     if (he) results.push({ he, en, img, active: true });
                 }
                 return results;
             }
             if (format === '2line' || looksLike2Line) {
                 for (let i = 0; i < lines.length; i += 2) {
-                    const he = lines[i] || '', en = lines[i + 1] || '';
+                    const he = lines[i] || '';
+                    const en = lines[i + 1] || '';
                     if (he) results.push({ he, en, img: '', active: true });
                 }
                 return results;
@@ -2899,7 +3212,8 @@
                 if (!cols[0]) continue;
                 if (/^(hebrew|word|term|עברית)$/i.test(cols[0]) && /^(english|translation|meaning)$/i.test(cols[1] || '')) continue;
                 if (cols.length === 1 && /^https?:\/\//i.test(cols[0]) && results.length > 0 && !results[results.length - 1].img) {
-                    results[results.length - 1].img = cols[0]; continue;
+                    results[results.length - 1].img = cols[0];
+                    continue;
                 }
                 if (format === '2col') {
                     const enVal = isTabOrPipe ? (cols[1] || '') : cols.slice(1).join(', ').trim();
@@ -2925,7 +3239,8 @@
         batchInput?.addEventListener('input', updateBatchCount);
         batchFormatSelect?.addEventListener('change', updateBatchCount);
         batchFileInput?.addEventListener('change', e => {
-            const file = e.target.files?.[0]; if (!file) return;
+            const file = e.target.files?.[0];
+            if (!file) return;
             const reader = new FileReader();
             reader.onload = ev => { batchInput.value = ev.target.result || ''; updateBatchCount(); };
             reader.readAsText(file);
@@ -2952,46 +3267,68 @@
             batchPreviewPanel.classList.remove('hidden');
         });
         batchRejectBtn?.addEventListener('click', () => {
-            stagedBatchCards = []; batchPreviewPanel.classList.add('hidden');
+            stagedBatchCards = [];
+            batchPreviewPanel.classList.add('hidden');
         });
         batchImportBtn?.addEventListener('click', () => {
             if (stagedBatchCards.length === 0) {
                 stagedBatchCards = parseBatchText(batchInput?.value || '', batchFormatSelect?.value || 'auto');
             }
             if (stagedBatchCards.length === 0) {
-                showFeedback('No cards found to import. Check the format dropdown!', 'border-rose-400'); return;
+                showFeedback('No cards found to import. Check the format dropdown!', 'border-rose-400');
+                return;
             }
-            const p = getManagedPlayer(); const activeDeck = getActiveDeck(p);
+            const p = getManagedPlayer();
+            const activeDeck = getActiveDeck(p);
             const withIds = stagedBatchCards.map((c, idx) => ({
                 id: 'c_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6),
                 he: c.he, en: c.en, img: c.img, active: true
             }));
-            if (batchModeSelect?.value === 'replace') activeDeck.cards = withIds;
-            else activeDeck.cards = [...(Array.isArray(activeDeck.cards) ? activeDeck.cards : []), ...withIds];
+            if (batchModeSelect?.value === 'replace') {
+                activeDeck.cards = withIds;
+            } else {
+                activeDeck.cards = [...(Array.isArray(activeDeck.cards) ? activeDeck.cards : []), ...withIds];
+            }
             p.cards = activeDeck.cards;
             const importedCount = withIds.length;
-            stagedBatchCards = []; batchInput.value = ''; batchPreviewPanel.classList.add('hidden');
-            updateBatchCount(); savePlayers(); renderManageCards(); renderPlayerList();
-            showFeedback(`✅ Imported ${importedCount} card(s) to bottom of "${activeDeck.name}"!`, 'border-emerald-400');
+            stagedBatchCards = [];
+            batchInput.value = '';
+            batchPreviewPanel.classList.add('hidden');
+            updateBatchCount();
+            savePlayers();
+            renderManageCards();
+            renderPlayerList();
+            showFeedback(`✅ Imported ${importedCount} card(s) into "${activeDeck.name}"!`, 'border-emerald-400');
         });
 
         // --- Change Teacher PIN ---
         document.getElementById('save-pin-btn')?.addEventListener('click', () => {
-            const p1 = newPinInput.value.trim(); const p2 = confirmPinInput.value.trim();
+            const p1 = newPinInput.value.trim();
+            const p2 = confirmPinInput.value.trim();
             pinSaveMsg.classList.remove('hidden');
             if (!p1 || p1 !== p2) {
                 pinSaveMsg.className = 'text-xs font-bold text-center text-rose-600';
-                pinSaveMsg.textContent = 'PINs must match and cannot be empty.'; return;
+                pinSaveMsg.textContent = 'PINs must match and cannot be empty.';
+                return;
             }
             teacherPin = p1;
             try { localStorage.setItem(STORAGE_PIN_KEY, teacherPin); } catch (e) {}
             savePinToCloud(teacherPin);
-            newPinInput.value = ''; confirmPinInput.value = '';
+            newPinInput.value = '';
+            confirmPinInput.value = '';
             pinSaveMsg.className = 'text-xs font-bold text-center text-emerald-600';
             pinSaveMsg.textContent = '✅ PIN updated!';
         });
 
-        loadState(); loadCloudQueue(); syncModeUI(); syncMusicButtonsUI(); renderPlayerList(); updateHUD(); initCloudSync();
+        loadState();
+        loadCloudQueue();
+        loadDailyActivity();
+        syncModeUI();
+        syncMusicButtonsUI();
+        renderPlayerList();
+        updateHUD();
+        initCloudSync();
+
         window.onload = function () { animate(); };
     </script>
 </body>
