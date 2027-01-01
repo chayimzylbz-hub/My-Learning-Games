@@ -1284,8 +1284,11 @@
       }
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
+      const customKey = `feedback:${fileKey}`;
+      const customTakes = getCustomTakes(customKey);
+      const customSrc = customTakes.length ? pickStudentPinnedOrRandomTake(customKey, customTakes) : null;
       const basePath = `audio/feedback/${encodeURIComponent(fileKey)}`;
-      const src = pickRandomTakeUrl(basePath);
+      const src = customSrc || pickRandomTakeUrl(basePath);
       const audio = new Audio(src);
       activeAudio = audio;
       let finished = false;
